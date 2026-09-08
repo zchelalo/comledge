@@ -1,0 +1,51 @@
+name: comledge
+
+services:
+  db:
+    image: postgres:17.6
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-comledge}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-comledge}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - comledge-db-data:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: ../apps/api
+      dockerfile: .docker/Dockerfile
+    working_dir: /usr/src/app
+    env_file:
+      - ../apps/api/.env
+    environment:
+      PORT: 8000
+      DB_HOST: db
+    volumes:
+      - ../apps/api:/usr/src/app
+      - comledge-go-mod:/go/pkg/mod
+      - comledge-go-cache:/root/.cache/go-build
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  adminer:
+    image: adminer
+    ports:
+      - "127.0.0.1:${ADMINER_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  comledge-db-data:
+  comledge-go-mod:
+  comledge-go-cache:
