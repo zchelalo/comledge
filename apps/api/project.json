@@ -1,0 +1,39 @@
+{
+  "name": "api",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/api",
+  "projectType": "application",
+  "targets": {
+    "env": {
+      "executor": "nx:run-commands",
+      "options": {"command": "test -f apps/api/.env || cp apps/api/.env.example apps/api/.env"}
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["env"],
+      "options": {"command": "docker compose -f .docker/compose.yml up --build api", "cwd": "."}
+    },
+    "down": {
+      "executor": "nx:run-commands",
+      "options": {"command": "docker compose -f .docker/compose.yml down", "cwd": "."}
+    },
+    "logs": {
+      "executor": "nx:run-commands",
+      "options": {"command": "docker compose -f .docker/compose.yml logs -f api", "cwd": "."}
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {"command": "mkdir -p bin && go build -buildvcs=false -o bin/comledge-api ./cmd", "cwd": "apps/api"},
+      "outputs": ["{projectRoot}/bin"]
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {"command": "CGO_ENABLED=1 go test -race ./...", "cwd": "apps/api"}
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {"command": "test -z \"$(gofmt -l .)\"", "cwd": "apps/api"}
+    }
+  },
+  "tags": ["scope:api", "type:app"]
+}
