@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.nx/
+.vite/
+coverage/
+.env
+apps/api/.env
+apps/api/tmp/
+apps/api/bin/
+apps/api/keys/
+*.pem
+terraform.tfstate*
+.terraform/
