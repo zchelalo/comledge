@@ -1,0 +1,6 @@
+{
+  "name": "comledge-web-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {"e2e": "playwright test"}
+}

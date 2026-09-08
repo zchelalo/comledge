@@ -1,0 +1,9 @@
+{
+  "name": "web-e2e",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "targets": {
+    "e2e": {"executor": "nx:run-commands", "options": {"cwd": "apps/web-e2e", "command": "pnpm exec playwright test"}}
+  },
+  "tags": ["scope:web", "type:e2e"]
+}
