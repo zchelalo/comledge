@@ -1,0 +1,33 @@
+# Product overview
+
+Comledge helps a company create, organize, search, maintain, and govern its
+internal knowledge. It can document norms, nomenclature, procedures, guides,
+architecture, ADRs, and structured tasks.
+
+Each installation currently represents one company. Multi-tenancy is a future
+architectural option and is not part of the current data model.
+
+## Core concepts
+
+- An **article** is the permanent identity of a document.
+- A **version** owns the document content and its publication state.
+- An **article type** describes what the document is, such as a guide or ADR.
+- An **article level** describes sensitivity and access, such as Internal or
+  Confidential.
+- A **section** organizes navigation independently from type and level.
+- A **role** is a configurable collection of permissions assigned to users.
+- Permissions can be global, scoped by type, scoped by level, or scoped to an
+  individual article.
+
+The backend is the authorization boundary. The web UI may improve usability but
+must never be trusted to enforce access.
+
+## Design principles
+
+- Configuration is data wherever possible; types, levels, roles, and sections
+  are not application enums.
+- Access is denied by default.
+- Published and archived versions are immutable.
+- References belong to versions, so draft references do not affect the current
+  published document.
+- Important mutations produce append-only audit events.

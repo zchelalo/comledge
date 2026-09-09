@@ -7,3 +7,7 @@
 - When adding or changing a PostgreSQL enum, update `apps/api/pkg/enums` in the same change.
 - Validate progressively: format/lint, tests, typecheck, and build.
 - Follow the guidelines in `docs/guidelines/`.
+- Leave a blank line between top-level functions, methods, types, interfaces, and assertions.
+- Persistence adapters must use the typed error contract described in `docs/guidelines/go-ports-and-adapters.md`; do not expose raw database errors or `fmt.Errorf` errors through ports.
+- Before changing product behavior, authorization, article lifecycle, or customization, read the applicable files under `docs/product/` and `docs/architecture/`.
+- Do not invent authorization precedence, permission keys, multi-tenancy behavior, workflow behavior, or custom-field semantics; update the canonical documentation when those decisions change.

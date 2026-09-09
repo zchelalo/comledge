@@ -1,0 +1,64 @@
+# Authorization model
+
+Authorization is evaluated by the backend for every operation. The UI is not an
+authorization boundary. Access is denied unless an effective allow exists.
+
+## Scope precedence
+
+For one permission, the scopes are evaluated from most specific to least
+specific:
+
+1. Direct user rule on the article.
+2. Role rule on the article.
+3. Owner capabilities configured by the article type.
+4. Direct user rules for article level or type.
+5. Role rules for article level or type.
+6. Direct user global rule.
+7. Role global rule.
+8. Deny by default.
+
+An explicit rule at a more specific scope prevents lower scopes from changing
+the result. Type and level have equal priority: a deny in either one wins.
+
+Within the same scope, a direct user rule takes precedence over role rules. If
+multiple applicable roles disagree, `deny` wins. If a scope has no applicable
+rule, evaluation continues to the next scope.
+
+Permissions are independent. Having `article.edit` does not imply
+`article.view`; a use case must require every capability it needs.
+
+## Exceptional administrator
+
+`system.admin` is an application-controlled permission assigned directly to
+exceptional users. It bypasses normal ACL resolution, but does not bypass:
+
+- authentication;
+- data and domain invariants;
+- version immutability;
+- transaction and audit requirements;
+- soft deletion semantics.
+
+Granting or removing this permission requires an existing `system.admin` user and
+must be audited.
+
+## Security requirements
+
+Authorization must be applied before returning lists, search results, versions,
+exports, references, backlinks, or audit data. The API must not reveal the
+existence, title, content, or metadata of an inaccessible article.
+
+Soft-deleted users and roles do not contribute permissions.
+
+## Initial permission catalog
+
+The application owns the catalog. The initial intended keys are:
+
+- `system.admin`
+- `article.create`, `article.view`, `article.edit`, `article.publish`
+- `article.archive`, `article.delete`, `article.export`
+- `article.manage_permissions`, `article.reassign_owner`
+- `article.view_audit`, `article.assign`, `article.change_status`
+- `section.manage`, `article_type.manage`, `article_level.manage`
+- `user.manage`, `role.manage`
+
+The catalog is not yet fully implemented; see [implementation status](implementation-status.md).
