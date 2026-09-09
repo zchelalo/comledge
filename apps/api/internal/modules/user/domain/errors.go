@@ -1,0 +1,13 @@
+package domain
+
+import "errors"
+
+var (
+	ErrInvalidUserID       = errors.New("invalid user id")
+	ErrInvalidRoleID       = errors.New("invalid role id")
+	ErrInvalidPermissionID = errors.New("invalid permission id")
+	ErrInvalidUserEmail    = errors.New("invalid user email")
+	ErrInvalidName         = errors.New("invalid name")
+	ErrInvalidKey          = errors.New("invalid key")
+	ErrUserDeleted         = errors.New("user is deleted")
+)
