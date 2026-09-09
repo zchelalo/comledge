@@ -8,4 +8,20 @@ The API is a single Go process. `internal/modules` separates domain ownership; t
 - Migrations will be managed with `golang-migrate` when the first schema exists.
 - PostgreSQL enum values must not be hardcoded in Go. Use the matching typed constants from `pkg/enums`.
 - Every new or changed PostgreSQL enum must update `pkg/enums` in the same change.
+- Business modules are `auth`, `user`, `article`, and `audit`; `internal/shared` is technical infrastructure only.
+- A module may use its own `domain` and `ports`, but must not import another business module.
+- PostgreSQL queries belong to the owning module at `adapters/persistence/postgres/queries` and are generated with sqlc into `internal/db/sqlc/<module>`.
+- A query must implement a port method or support the persistence adapter for that module; do not create a shared SQL query package.
 - Do not add logic to a scaffold just to fill directories.
+
+## Formatting and errors
+
+- Leave a blank line between every top-level function, method, type, interface, and compile-time interface assertion. `gofmt` does not add these blank lines automatically.
+- Persistence adapters must not expose raw `pgx`, `pgconn`, driver, or other infrastructure errors through a port.
+- Do not use `fmt.Errorf` as the public error returned by a persistence adapter. It may be used internally only when the resulting error is immediately translated into the application's typed error contract.
+- Translate database errors with `internal/db/pgerrors.Map`, preserving the original cause for logging and `errors.Is`/`errors.As`.
+- Use the typed port errors for expected not-found conditions. Updates using `:execrows` must treat zero affected rows as the corresponding not-found error.
+- Use `apperror.ErrMapping` for invalid or inconsistent persisted data encountered during rehydration. This is an internal error, not invalid client input.
+- Use typed invalid-argument errors for invalid limits, cursors, and other adapter inputs; do not return an unclassified formatting error.
+- HTTP adapters and routers must translate application errors with `response.WriteAppError`. Never serialize `err.Error()` directly to clients, because it may contain infrastructure details.
+- Preserve error causes internally while exposing only the safe `Code` and `Message` defined by the application error.
