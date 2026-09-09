@@ -1,0 +1,14 @@
+package ports
+
+import (
+	"context"
+
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
+)
+
+type CatalogStore interface {
+	ArticleTypeByID(ctx context.Context, id domain.ArticleTypeID) (domain.ArticleType, error)
+	ArticleLevelByID(ctx context.Context, id domain.ArticleLevelID) (domain.ArticleLevel, error)
+	ListArticleTypes(ctx context.Context, search, cursor string, limit int32) ([]domain.ArticleType, string, error)
+	ListArticleLevels(ctx context.Context, cursor string, limit int32) ([]domain.ArticleLevel, string, error)
+}
