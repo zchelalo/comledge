@@ -1,0 +1,52 @@
+-- name: CreateArticle :exec
+INSERT INTO articles (id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);
+
+-- name: GetArticleByID :one
+SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at
+FROM articles
+WHERE id = $1
+  AND deleted_at IS NULL;
+
+-- name: ListArticles :many
+SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at
+FROM articles a
+LEFT JOIN article_versions v ON v.id = a.published_version_id AND v.article_id = a.id
+WHERE a.deleted_at IS NULL
+  AND (sqlc.narg(section_id)::uuid IS NULL OR a.section_id = sqlc.narg(section_id)::uuid)
+  AND (sqlc.narg(article_type_id)::uuid IS NULL OR a.article_type_id = sqlc.narg(article_type_id)::uuid)
+  AND (sqlc.narg(article_level_id)::uuid IS NULL OR a.article_level_id = sqlc.narg(article_level_id)::uuid)
+  AND (sqlc.narg(owner_id)::uuid IS NULL OR a.owner_id = sqlc.narg(owner_id)::uuid)
+  AND (sqlc.narg(cursor_id)::uuid IS NULL OR a.id < sqlc.narg(cursor_id)::uuid)
+  AND (sqlc.narg(search)::text IS NULL OR COALESCE(v.title, '') ILIKE '%' || sqlc.narg(search)::text || '%' OR COALESCE(v.content_text, '') ILIKE '%' || sqlc.narg(search)::text || '%')
+ORDER BY a.id DESC
+LIMIT sqlc.arg(limit_count)::int;
+
+-- name: ListArticlesPrevious :many
+SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at
+FROM articles a
+LEFT JOIN article_versions v ON v.id = a.published_version_id AND v.article_id = a.id
+WHERE a.deleted_at IS NULL
+  AND (sqlc.narg(section_id)::uuid IS NULL OR a.section_id = sqlc.narg(section_id)::uuid)
+  AND (sqlc.narg(article_type_id)::uuid IS NULL OR a.article_type_id = sqlc.narg(article_type_id)::uuid)
+  AND (sqlc.narg(article_level_id)::uuid IS NULL OR a.article_level_id = sqlc.narg(article_level_id)::uuid)
+  AND (sqlc.narg(owner_id)::uuid IS NULL OR a.owner_id = sqlc.narg(owner_id)::uuid)
+  AND a.id > sqlc.arg(cursor_id)::uuid
+  AND (sqlc.narg(search)::text IS NULL OR COALESCE(v.title, '') ILIKE '%' || sqlc.narg(search)::text || '%' OR COALESCE(v.content_text, '') ILIKE '%' || sqlc.narg(search)::text || '%')
+ORDER BY a.id ASC
+LIMIT sqlc.arg(limit_count)::int;
+
+-- name: UpdateArticle :execrows
+UPDATE articles
+SET slug = $2,
+    article_type_id = $3,
+    article_level_id = $4,
+    section_id = $5,
+    owner_id = $6,
+    published_version_id = $7,
+    draft_version_id = $8,
+    sort_order = $9,
+    updated_at = $10,
+    archived_at = $11,
+    deleted_at = $12
+WHERE id = $1;

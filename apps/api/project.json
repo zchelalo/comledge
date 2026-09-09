@@ -26,6 +26,11 @@
       "options": {"command": "mkdir -p bin && go build -buildvcs=false -o bin/comledge-api ./cmd", "cwd": "apps/api"},
       "outputs": ["{projectRoot}/bin"]
     },
+    "sqlc": {
+      "executor": "nx:run-commands",
+      "options": {"command": "sqlc generate", "cwd": "apps/api"},
+      "outputs": ["{projectRoot}/internal/db/sqlc"]
+    },
     "test": {
       "executor": "nx:run-commands",
       "options": {"command": "CGO_ENABLED=1 go test -race ./...", "cwd": "apps/api"}
