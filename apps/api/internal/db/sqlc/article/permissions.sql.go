@@ -51,13 +51,87 @@ func (q *Queries) RemoveArticleUserPermission(ctx context.Context, arg RemoveArt
 	return result.RowsAffected(), nil
 }
 
-const setArticleRolePermission = `-- name: SetArticleRolePermission :exec
+const removeRoleArticleLevelPermission = `-- name: RemoveRoleArticleLevelPermission :execrows
+DELETE FROM role_article_level_permissions WHERE role_id=$1 AND article_level_id=$2 AND permission_id=$3
+`
+
+type RemoveRoleArticleLevelPermissionParams struct {
+	RoleID         uuid.UUID `json:"role_id"`
+	ArticleLevelID uuid.UUID `json:"article_level_id"`
+	PermissionID   uuid.UUID `json:"permission_id"`
+}
+
+func (q *Queries) RemoveRoleArticleLevelPermission(ctx context.Context, arg RemoveRoleArticleLevelPermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeRoleArticleLevelPermission, arg.RoleID, arg.ArticleLevelID, arg.PermissionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const removeRoleArticleTypePermission = `-- name: RemoveRoleArticleTypePermission :execrows
+DELETE FROM role_article_type_permissions WHERE role_id=$1 AND article_type_id=$2 AND permission_id=$3
+`
+
+type RemoveRoleArticleTypePermissionParams struct {
+	RoleID        uuid.UUID `json:"role_id"`
+	ArticleTypeID uuid.UUID `json:"article_type_id"`
+	PermissionID  uuid.UUID `json:"permission_id"`
+}
+
+func (q *Queries) RemoveRoleArticleTypePermission(ctx context.Context, arg RemoveRoleArticleTypePermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeRoleArticleTypePermission, arg.RoleID, arg.ArticleTypeID, arg.PermissionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const removeUserArticleLevelPermission = `-- name: RemoveUserArticleLevelPermission :execrows
+DELETE FROM user_article_level_permissions WHERE user_id=$1 AND article_level_id=$2 AND permission_id=$3
+`
+
+type RemoveUserArticleLevelPermissionParams struct {
+	UserID         uuid.UUID `json:"user_id"`
+	ArticleLevelID uuid.UUID `json:"article_level_id"`
+	PermissionID   uuid.UUID `json:"permission_id"`
+}
+
+func (q *Queries) RemoveUserArticleLevelPermission(ctx context.Context, arg RemoveUserArticleLevelPermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeUserArticleLevelPermission, arg.UserID, arg.ArticleLevelID, arg.PermissionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const removeUserArticleTypePermission = `-- name: RemoveUserArticleTypePermission :execrows
+DELETE FROM user_article_type_permissions WHERE user_id=$1 AND article_type_id=$2 AND permission_id=$3
+`
+
+type RemoveUserArticleTypePermissionParams struct {
+	UserID        uuid.UUID `json:"user_id"`
+	ArticleTypeID uuid.UUID `json:"article_type_id"`
+	PermissionID  uuid.UUID `json:"permission_id"`
+}
+
+func (q *Queries) RemoveUserArticleTypePermission(ctx context.Context, arg RemoveUserArticleTypePermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeUserArticleTypePermission, arg.UserID, arg.ArticleTypeID, arg.PermissionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setArticleRolePermission = `-- name: SetArticleRolePermission :execrows
 INSERT INTO article_role_permissions (article_id, role_id, permission_id, effect, granted_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (article_id, role_id, permission_id) DO UPDATE
 SET effect = EXCLUDED.effect,
     granted_by = EXCLUDED.granted_by,
     updated_at = EXCLUDED.updated_at
+WHERE article_role_permissions.effect IS DISTINCT FROM EXCLUDED.effect
+   OR article_role_permissions.granted_by IS DISTINCT FROM EXCLUDED.granted_by
 `
 
 type SetArticleRolePermissionParams struct {
@@ -70,8 +144,8 @@ type SetArticleRolePermissionParams struct {
 	UpdatedAt    pgtype.Timestamptz     `json:"updated_at"`
 }
 
-func (q *Queries) SetArticleRolePermission(ctx context.Context, arg SetArticleRolePermissionParams) error {
-	_, err := q.db.Exec(ctx, setArticleRolePermission,
+func (q *Queries) SetArticleRolePermission(ctx context.Context, arg SetArticleRolePermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setArticleRolePermission,
 		arg.ArticleID,
 		arg.RoleID,
 		arg.PermissionID,
@@ -80,16 +154,21 @@ func (q *Queries) SetArticleRolePermission(ctx context.Context, arg SetArticleRo
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
-const setArticleUserPermission = `-- name: SetArticleUserPermission :exec
+const setArticleUserPermission = `-- name: SetArticleUserPermission :execrows
 INSERT INTO article_user_permissions (article_id, user_id, permission_id, effect, granted_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (article_id, user_id, permission_id) DO UPDATE
 SET effect = EXCLUDED.effect,
     granted_by = EXCLUDED.granted_by,
     updated_at = EXCLUDED.updated_at
+WHERE article_user_permissions.effect IS DISTINCT FROM EXCLUDED.effect
+   OR article_user_permissions.granted_by IS DISTINCT FROM EXCLUDED.granted_by
 `
 
 type SetArticleUserPermissionParams struct {
@@ -102,8 +181,8 @@ type SetArticleUserPermissionParams struct {
 	UpdatedAt    pgtype.Timestamptz     `json:"updated_at"`
 }
 
-func (q *Queries) SetArticleUserPermission(ctx context.Context, arg SetArticleUserPermissionParams) error {
-	_, err := q.db.Exec(ctx, setArticleUserPermission,
+func (q *Queries) SetArticleUserPermission(ctx context.Context, arg SetArticleUserPermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setArticleUserPermission,
 		arg.ArticleID,
 		arg.UserID,
 		arg.PermissionID,
@@ -112,5 +191,136 @@ func (q *Queries) SetArticleUserPermission(ctx context.Context, arg SetArticleUs
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setRoleArticleLevelPermission = `-- name: SetRoleArticleLevelPermission :execrows
+INSERT INTO role_article_level_permissions (role_id, article_level_id, permission_id, effect, created_at, updated_at)
+VALUES ($1,$2,$3,$4,$5,$6)
+ON CONFLICT (role_id, article_level_id, permission_id) DO UPDATE SET effect=EXCLUDED.effect, updated_at=EXCLUDED.updated_at
+WHERE role_article_level_permissions.effect IS DISTINCT FROM EXCLUDED.effect
+`
+
+type SetRoleArticleLevelPermissionParams struct {
+	RoleID         uuid.UUID              `json:"role_id"`
+	ArticleLevelID uuid.UUID              `json:"article_level_id"`
+	PermissionID   uuid.UUID              `json:"permission_id"`
+	Effect         enums.PermissionEffect `json:"effect"`
+	CreatedAt      pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) SetRoleArticleLevelPermission(ctx context.Context, arg SetRoleArticleLevelPermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setRoleArticleLevelPermission,
+		arg.RoleID,
+		arg.ArticleLevelID,
+		arg.PermissionID,
+		arg.Effect,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setRoleArticleTypePermission = `-- name: SetRoleArticleTypePermission :execrows
+INSERT INTO role_article_type_permissions (role_id, article_type_id, permission_id, effect, created_at, updated_at)
+VALUES ($1,$2,$3,$4,$5,$6)
+ON CONFLICT (role_id, article_type_id, permission_id) DO UPDATE SET effect=EXCLUDED.effect, updated_at=EXCLUDED.updated_at
+WHERE role_article_type_permissions.effect IS DISTINCT FROM EXCLUDED.effect
+`
+
+type SetRoleArticleTypePermissionParams struct {
+	RoleID        uuid.UUID              `json:"role_id"`
+	ArticleTypeID uuid.UUID              `json:"article_type_id"`
+	PermissionID  uuid.UUID              `json:"permission_id"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) SetRoleArticleTypePermission(ctx context.Context, arg SetRoleArticleTypePermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setRoleArticleTypePermission,
+		arg.RoleID,
+		arg.ArticleTypeID,
+		arg.PermissionID,
+		arg.Effect,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setUserArticleLevelPermission = `-- name: SetUserArticleLevelPermission :execrows
+INSERT INTO user_article_level_permissions (user_id, article_level_id, permission_id, effect, granted_by, created_at, updated_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7)
+ON CONFLICT (user_id, article_level_id, permission_id) DO UPDATE SET effect=EXCLUDED.effect, granted_by=EXCLUDED.granted_by, updated_at=EXCLUDED.updated_at
+WHERE user_article_level_permissions.effect IS DISTINCT FROM EXCLUDED.effect OR user_article_level_permissions.granted_by IS DISTINCT FROM EXCLUDED.granted_by
+`
+
+type SetUserArticleLevelPermissionParams struct {
+	UserID         uuid.UUID              `json:"user_id"`
+	ArticleLevelID uuid.UUID              `json:"article_level_id"`
+	PermissionID   uuid.UUID              `json:"permission_id"`
+	Effect         enums.PermissionEffect `json:"effect"`
+	GrantedBy      uuid.UUID              `json:"granted_by"`
+	CreatedAt      pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) SetUserArticleLevelPermission(ctx context.Context, arg SetUserArticleLevelPermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserArticleLevelPermission,
+		arg.UserID,
+		arg.ArticleLevelID,
+		arg.PermissionID,
+		arg.Effect,
+		arg.GrantedBy,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setUserArticleTypePermission = `-- name: SetUserArticleTypePermission :execrows
+INSERT INTO user_article_type_permissions (user_id, article_type_id, permission_id, effect, granted_by, created_at, updated_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7)
+ON CONFLICT (user_id, article_type_id, permission_id) DO UPDATE SET effect=EXCLUDED.effect, granted_by=EXCLUDED.granted_by, updated_at=EXCLUDED.updated_at
+WHERE user_article_type_permissions.effect IS DISTINCT FROM EXCLUDED.effect OR user_article_type_permissions.granted_by IS DISTINCT FROM EXCLUDED.granted_by
+`
+
+type SetUserArticleTypePermissionParams struct {
+	UserID        uuid.UUID              `json:"user_id"`
+	ArticleTypeID uuid.UUID              `json:"article_type_id"`
+	PermissionID  uuid.UUID              `json:"permission_id"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	GrantedBy     uuid.UUID              `json:"granted_by"`
+	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) SetUserArticleTypePermission(ctx context.Context, arg SetUserArticleTypePermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserArticleTypePermission,
+		arg.UserID,
+		arg.ArticleTypeID,
+		arg.PermissionID,
+		arg.Effect,
+		arg.GrantedBy,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

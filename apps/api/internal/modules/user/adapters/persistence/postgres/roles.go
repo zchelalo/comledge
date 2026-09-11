@@ -8,6 +8,7 @@ import (
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
+	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 	"uuid"
@@ -16,12 +17,15 @@ import (
 type roleQueries interface {
 	CreateRole(context.Context, userdb.CreateRoleParams) error
 	GetRoleByID(context.Context, uuid.UUID) (userdb.Role, error)
+	GetRoleByIDForUpdate(context.Context, uuid.UUID) (userdb.Role, error)
 	ListRoles(context.Context, userdb.ListRolesParams) ([]userdb.Role, error)
 	UpdateRole(context.Context, userdb.UpdateRoleParams) (int64, error)
 }
 type RoleRepository struct{ q roleQueries }
 
-func NewRoleRepository(db userdb.DBTX) *RoleRepository { return &RoleRepository{q: userdb.New(db)} }
+func NewRoleRepository(db userdb.DBTX) *RoleRepository {
+	return &RoleRepository{q: userdb.New(tx.NewContextDBTX(db))}
+}
 
 var _ ports.RoleStore = (*RoleRepository)(nil)
 
@@ -43,6 +47,21 @@ func (r *RoleRepository) ByID(c context.Context, id domain.RoleID) (domain.Role,
 	x, e := roleFrom(v)
 	if e != nil {
 		return domain.Role{}, apperror.ErrMapping.At("user.RoleRepository.ByID").Because(e)
+	}
+	return x, nil
+}
+
+func (r *RoleRepository) ByIDForUpdate(c context.Context, id domain.RoleID) (domain.Role, error) {
+	v, e := r.q.GetRoleByIDForUpdate(c, id.UUID())
+	if errors.Is(e, pgx.ErrNoRows) {
+		return domain.Role{}, ports.ErrRoleNotFound
+	}
+	if e != nil {
+		return domain.Role{}, pgerrors.Map("user.RoleRepository.ByIDForUpdate", e)
+	}
+	x, e := roleFrom(v)
+	if e != nil {
+		return domain.Role{}, apperror.ErrMapping.At("user.RoleRepository.ByIDForUpdate").Because(e)
 	}
 	return x, nil
 }

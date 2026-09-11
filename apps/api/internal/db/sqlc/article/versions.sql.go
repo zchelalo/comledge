@@ -81,6 +81,34 @@ func (q *Queries) GetVersionByID(ctx context.Context, id uuid.UUID) (ArticleVers
 	return i, err
 }
 
+const getVersionByIDForUpdate = `-- name: GetVersionByIDForUpdate :one
+SELECT id, article_id, version_number, title, content_json, content_text, status, created_by, last_updated_by, created_at, updated_at, published_at, archived_at
+FROM article_versions
+WHERE id = $1
+FOR UPDATE
+`
+
+func (q *Queries) GetVersionByIDForUpdate(ctx context.Context, id uuid.UUID) (ArticleVersion, error) {
+	row := q.db.QueryRow(ctx, getVersionByIDForUpdate, id)
+	var i ArticleVersion
+	err := row.Scan(
+		&i.ID,
+		&i.ArticleID,
+		&i.VersionNumber,
+		&i.Title,
+		&i.ContentJson,
+		&i.ContentText,
+		&i.Status,
+		&i.CreatedBy,
+		&i.LastUpdatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PublishedAt,
+		&i.ArchivedAt,
+	)
+	return i, err
+}
+
 const listVersionsByArticle = `-- name: ListVersionsByArticle :many
 SELECT id, article_id, version_number, title, content_json, content_text, status, created_by, last_updated_by, created_at, updated_at, published_at, archived_at
 FROM article_versions
@@ -135,6 +163,19 @@ func (q *Queries) ListVersionsByArticle(ctx context.Context, arg ListVersionsByA
 		return nil, err
 	}
 	return items, nil
+}
+
+const nextVersionNumber = `-- name: NextVersionNumber :one
+SELECT COALESCE(MAX(version_number), 0) + 1
+FROM article_versions
+WHERE article_id = $1
+`
+
+func (q *Queries) NextVersionNumber(ctx context.Context, articleID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, nextVersionNumber, articleID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const updateVersion = `-- name: UpdateVersion :execrows

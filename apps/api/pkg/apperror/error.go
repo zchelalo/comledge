@@ -9,6 +9,7 @@ type Kind string
 
 const (
 	InvalidArgument Kind = "invalid_argument"
+	Forbidden       Kind = "forbidden"
 	NotFound        Kind = "not_found"
 	Conflict        Kind = "conflict"
 	Unavailable     Kind = "unavailable"
@@ -32,9 +33,10 @@ func Wrap(op string, kind Kind, code, message string, cause error) *Error {
 }
 
 var (
-	ErrInvalidLimit  = New(InvalidArgument, "invalid_limit", "limit must be greater than 0")
-	ErrInvalidCursor = New(InvalidArgument, "invalid_cursor", "invalid cursor")
-	ErrMapping       = New(Internal, "persistence_mapping_error", "stored data could not be mapped")
+	ErrInvalidLimit           = New(InvalidArgument, "invalid_limit", "limit must be greater than 0")
+	ErrInvalidCursor          = New(InvalidArgument, "invalid_cursor", "invalid cursor")
+	ErrMapping                = New(Internal, "persistence_mapping_error", "stored data could not be mapped")
+	ErrInvalidPermissionScope = New(InvalidArgument, "invalid_permission_scope", "the permission is not valid for this resource")
 )
 
 func (e *Error) At(op string) *Error {

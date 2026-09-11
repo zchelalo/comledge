@@ -8,21 +8,48 @@ package userdb
 import (
 	"context"
 
+	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"uuid"
 )
 
-const userExists = `-- name: UserExists :one
-SELECT EXISTS (
-  SELECT 1
-  FROM users
-  WHERE id = $1
-    AND deleted_at IS NULL
-)
+const loadGlobalAuthorization = `-- name: LoadGlobalAuthorization :many
+SELECT p.key AS permission_key, up.effect, NULL::uuid AS role_id
+FROM users u
+JOIN user_permissions up ON up.user_id = u.id
+JOIN permissions p ON p.id = up.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL
+UNION ALL
+SELECT p.key AS permission_key, rp.effect, r.id AS role_id
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.id
+JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+JOIN role_permissions rp ON rp.role_id = r.id
+JOIN permissions p ON p.id = rp.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL
 `
 
-func (q *Queries) UserExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, userExists, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+type LoadGlobalAuthorizationRow struct {
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	RoleID        *uuid.UUID             `json:"role_id"`
+}
+
+func (q *Queries) LoadGlobalAuthorization(ctx context.Context, id uuid.UUID) ([]LoadGlobalAuthorizationRow, error) {
+	rows, err := q.db.Query(ctx, loadGlobalAuthorization, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LoadGlobalAuthorizationRow{}
+	for rows.Next() {
+		var i LoadGlobalAuthorizationRow
+		if err := rows.Scan(&i.PermissionKey, &i.Effect, &i.RoleID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

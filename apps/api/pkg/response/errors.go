@@ -19,6 +19,8 @@ func WriteAppError(w http.ResponseWriter, err error, requestID string) {
 		status = http.StatusBadRequest
 	case apperror.NotFound:
 		status = http.StatusNotFound
+	case apperror.Forbidden:
+		status = http.StatusForbidden
 	case apperror.Conflict:
 		status = http.StatusConflict
 	case apperror.Unavailable:

@@ -13,7 +13,7 @@ import (
 	"uuid"
 )
 
-const assignUserRole = `-- name: AssignUserRole :exec
+const assignUserRole = `-- name: AssignUserRole :execrows
 INSERT INTO user_roles (user_id, role_id, assigned_by, created_at)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (user_id, role_id) DO NOTHING
@@ -26,14 +26,185 @@ type AssignUserRoleParams struct {
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 }
 
-func (q *Queries) AssignUserRole(ctx context.Context, arg AssignUserRoleParams) error {
-	_, err := q.db.Exec(ctx, assignUserRole,
+func (q *Queries) AssignUserRole(ctx context.Context, arg AssignUserRoleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, assignUserRole,
 		arg.UserID,
 		arg.RoleID,
 		arg.AssignedBy,
 		arg.CreatedAt,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const countActiveDirectSuperadmins = `-- name: CountActiveDirectSuperadmins :one
+SELECT COUNT(*)
+FROM user_permissions up
+JOIN users u ON u.id = up.user_id
+WHERE up.permission_id = $1
+  AND up.effect = 'allow'
+  AND u.deleted_at IS NULL
+`
+
+func (q *Queries) CountActiveDirectSuperadmins(ctx context.Context, permissionID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveDirectSuperadmins, permissionID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const isActiveDirectSuperadmin = `-- name: IsActiveDirectSuperadmin :one
+SELECT EXISTS (
+    SELECT 1
+    FROM user_permissions up
+    JOIN users u ON u.id = up.user_id
+    WHERE up.user_id = $1
+      AND up.permission_id = $2
+      AND up.effect = 'allow'
+      AND u.deleted_at IS NULL
+)
+`
+
+type IsActiveDirectSuperadminParams struct {
+	UserID       uuid.UUID `json:"user_id"`
+	PermissionID uuid.UUID `json:"permission_id"`
+}
+
+func (q *Queries) IsActiveDirectSuperadmin(ctx context.Context, arg IsActiveDirectSuperadminParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isActiveDirectSuperadmin, arg.UserID, arg.PermissionID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const listRolePermissions = `-- name: ListRolePermissions :many
+SELECT role_id, permission_id, effect, created_at, updated_at
+FROM role_permissions
+WHERE role_id = $1
+`
+
+func (q *Queries) ListRolePermissions(ctx context.Context, roleID uuid.UUID) ([]RolePermission, error) {
+	rows, err := q.db.Query(ctx, listRolePermissions, roleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RolePermission{}
+	for rows.Next() {
+		var i RolePermission
+		if err := rows.Scan(
+			&i.RoleID,
+			&i.PermissionID,
+			&i.Effect,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserPermissions = `-- name: ListUserPermissions :many
+SELECT user_id, permission_id, effect, granted_by, created_at, updated_at
+FROM user_permissions
+WHERE user_id = $1
+`
+
+func (q *Queries) ListUserPermissions(ctx context.Context, userID uuid.UUID) ([]UserPermission, error) {
+	rows, err := q.db.Query(ctx, listUserPermissions, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UserPermission{}
+	for rows.Next() {
+		var i UserPermission
+		if err := rows.Scan(
+			&i.UserID,
+			&i.PermissionID,
+			&i.Effect,
+			&i.GrantedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserRoles = `-- name: ListUserRoles :many
+SELECT user_id, role_id, assigned_by, created_at
+FROM user_roles
+WHERE user_id = $1
+ORDER BY role_id
+`
+
+func (q *Queries) ListUserRoles(ctx context.Context, userID uuid.UUID) ([]UserRole, error) {
+	rows, err := q.db.Query(ctx, listUserRoles, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UserRole{}
+	for rows.Next() {
+		var i UserRole
+		if err := rows.Scan(
+			&i.UserID,
+			&i.RoleID,
+			&i.AssignedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockPermission = `-- name: LockPermission :one
+SELECT id
+FROM permissions
+WHERE id = $1
+FOR UPDATE
+`
+
+func (q *Queries) LockPermission(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockPermission, id)
+	err := row.Scan(&id)
+	return id, err
+}
+
+const removeRolePermission = `-- name: RemoveRolePermission :execrows
+DELETE FROM role_permissions
+WHERE role_id = $1 AND permission_id = $2
+`
+
+type RemoveRolePermissionParams struct {
+	RoleID       uuid.UUID `json:"role_id"`
+	PermissionID uuid.UUID `json:"permission_id"`
+}
+
+func (q *Queries) RemoveRolePermission(ctx context.Context, arg RemoveRolePermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeRolePermission, arg.RoleID, arg.PermissionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const removeUserPermission = `-- name: RemoveUserPermission :execrows
@@ -74,13 +245,45 @@ func (q *Queries) RemoveUserRole(ctx context.Context, arg RemoveUserRoleParams) 
 	return result.RowsAffected(), nil
 }
 
-const setUserPermission = `-- name: SetUserPermission :exec
+const setRolePermission = `-- name: SetRolePermission :execrows
+INSERT INTO role_permissions (role_id, permission_id, effect, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (role_id, permission_id) DO UPDATE
+SET effect = EXCLUDED.effect, updated_at = EXCLUDED.updated_at
+WHERE role_permissions.effect IS DISTINCT FROM EXCLUDED.effect
+`
+
+type SetRolePermissionParams struct {
+	RoleID       uuid.UUID              `json:"role_id"`
+	PermissionID uuid.UUID              `json:"permission_id"`
+	Effect       enums.PermissionEffect `json:"effect"`
+	CreatedAt    pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) SetRolePermission(ctx context.Context, arg SetRolePermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setRolePermission,
+		arg.RoleID,
+		arg.PermissionID,
+		arg.Effect,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setUserPermission = `-- name: SetUserPermission :execrows
 INSERT INTO user_permissions (user_id, permission_id, effect, granted_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (user_id, permission_id) DO UPDATE
 SET effect = EXCLUDED.effect,
     granted_by = EXCLUDED.granted_by,
     updated_at = EXCLUDED.updated_at
+WHERE user_permissions.effect IS DISTINCT FROM EXCLUDED.effect
+   OR user_permissions.granted_by IS DISTINCT FROM EXCLUDED.granted_by
 `
 
 type SetUserPermissionParams struct {
@@ -92,8 +295,8 @@ type SetUserPermissionParams struct {
 	UpdatedAt    pgtype.Timestamptz     `json:"updated_at"`
 }
 
-func (q *Queries) SetUserPermission(ctx context.Context, arg SetUserPermissionParams) error {
-	_, err := q.db.Exec(ctx, setUserPermission,
+func (q *Queries) SetUserPermission(ctx context.Context, arg SetUserPermissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserPermission,
 		arg.UserID,
 		arg.PermissionID,
 		arg.Effect,
@@ -101,5 +304,8 @@ func (q *Queries) SetUserPermission(ctx context.Context, arg SetUserPermissionPa
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

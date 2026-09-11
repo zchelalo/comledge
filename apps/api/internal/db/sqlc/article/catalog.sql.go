@@ -12,6 +12,70 @@ import (
 	"uuid"
 )
 
+const createArticleLevel = `-- name: CreateArticleLevel :exec
+INSERT INTO article_levels (id, key, name, description, sort_order, created_at, updated_at, deleted_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type CreateArticleLevelParams struct {
+	ID          uuid.UUID          `json:"id"`
+	Key         string             `json:"key"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	SortOrder   int32              `json:"sort_order"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) CreateArticleLevel(ctx context.Context, arg CreateArticleLevelParams) error {
+	_, err := q.db.Exec(ctx, createArticleLevel,
+		arg.ID,
+		arg.Key,
+		arg.Name,
+		arg.Description,
+		arg.SortOrder,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+		arg.DeletedAt,
+	)
+	return err
+}
+
+const createArticleType = `-- name: CreateArticleType :exec
+INSERT INTO article_types (id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+`
+
+type CreateArticleTypeParams struct {
+	ID                        uuid.UUID          `json:"id"`
+	Key                       string             `json:"key"`
+	Name                      string             `json:"name"`
+	Description               pgtype.Text        `json:"description"`
+	OwnerCanEdit              bool               `json:"owner_can_edit"`
+	OwnerCanManagePermissions bool               `json:"owner_can_manage_permissions"`
+	RequiresPublication       bool               `json:"requires_publication"`
+	CreatedAt                 pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt                 pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt                 pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) CreateArticleType(ctx context.Context, arg CreateArticleTypeParams) error {
+	_, err := q.db.Exec(ctx, createArticleType,
+		arg.ID,
+		arg.Key,
+		arg.Name,
+		arg.Description,
+		arg.OwnerCanEdit,
+		arg.OwnerCanManagePermissions,
+		arg.RequiresPublication,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+		arg.DeletedAt,
+	)
+	return err
+}
+
 const getArticleLevelByID = `-- name: GetArticleLevelByID :one
 SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_at
 FROM article_levels
@@ -35,6 +99,27 @@ func (q *Queries) GetArticleLevelByID(ctx context.Context, id uuid.UUID) (Articl
 	return i, err
 }
 
+const getArticleLevelByIDForUpdate = `-- name: GetArticleLevelByIDForUpdate :one
+SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_at
+FROM article_levels WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
+`
+
+func (q *Queries) GetArticleLevelByIDForUpdate(ctx context.Context, id uuid.UUID) (ArticleLevel, error) {
+	row := q.db.QueryRow(ctx, getArticleLevelByIDForUpdate, id)
+	var i ArticleLevel
+	err := row.Scan(
+		&i.ID,
+		&i.Key,
+		&i.Name,
+		&i.Description,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const getArticleTypeByID = `-- name: GetArticleTypeByID :one
 SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at
 FROM article_types
@@ -44,6 +129,29 @@ WHERE id = $1
 
 func (q *Queries) GetArticleTypeByID(ctx context.Context, id uuid.UUID) (ArticleType, error) {
 	row := q.db.QueryRow(ctx, getArticleTypeByID, id)
+	var i ArticleType
+	err := row.Scan(
+		&i.ID,
+		&i.Key,
+		&i.Name,
+		&i.Description,
+		&i.OwnerCanEdit,
+		&i.OwnerCanManagePermissions,
+		&i.RequiresPublication,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getArticleTypeByIDForUpdate = `-- name: GetArticleTypeByIDForUpdate :one
+SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at
+FROM article_types WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
+`
+
+func (q *Queries) GetArticleTypeByIDForUpdate(ctx context.Context, id uuid.UUID) (ArticleType, error) {
+	row := q.db.QueryRow(ctx, getArticleTypeByIDForUpdate, id)
 	var i ArticleType
 	err := row.Scan(
 		&i.ID,
@@ -148,4 +256,68 @@ func (q *Queries) ListArticleTypes(ctx context.Context, arg ListArticleTypesPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateArticleLevel = `-- name: UpdateArticleLevel :execrows
+UPDATE article_levels SET key=$2, name=$3, description=$4, sort_order=$5, updated_at=$6, deleted_at=$7 WHERE id=$1
+`
+
+type UpdateArticleLevelParams struct {
+	ID          uuid.UUID          `json:"id"`
+	Key         string             `json:"key"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	SortOrder   int32              `json:"sort_order"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) UpdateArticleLevel(ctx context.Context, arg UpdateArticleLevelParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateArticleLevel,
+		arg.ID,
+		arg.Key,
+		arg.Name,
+		arg.Description,
+		arg.SortOrder,
+		arg.UpdatedAt,
+		arg.DeletedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateArticleType = `-- name: UpdateArticleType :execrows
+UPDATE article_types SET key=$2, name=$3, description=$4, owner_can_edit=$5, owner_can_manage_permissions=$6, requires_publication=$7, updated_at=$8, deleted_at=$9 WHERE id=$1
+`
+
+type UpdateArticleTypeParams struct {
+	ID                        uuid.UUID          `json:"id"`
+	Key                       string             `json:"key"`
+	Name                      string             `json:"name"`
+	Description               pgtype.Text        `json:"description"`
+	OwnerCanEdit              bool               `json:"owner_can_edit"`
+	OwnerCanManagePermissions bool               `json:"owner_can_manage_permissions"`
+	RequiresPublication       bool               `json:"requires_publication"`
+	UpdatedAt                 pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt                 pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) UpdateArticleType(ctx context.Context, arg UpdateArticleTypeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateArticleType,
+		arg.ID,
+		arg.Key,
+		arg.Name,
+		arg.Description,
+		arg.OwnerCanEdit,
+		arg.OwnerCanManagePermissions,
+		arg.RequiresPublication,
+		arg.UpdatedAt,
+		arg.DeletedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

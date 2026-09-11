@@ -8,6 +8,13 @@ FROM roles
 WHERE id = $1
   AND deleted_at IS NULL;
 
+-- name: GetRoleByIDForUpdate :one
+SELECT id, key, name, description, created_at, updated_at, deleted_at
+FROM roles
+WHERE id = $1
+  AND deleted_at IS NULL
+FOR UPDATE;
+
 -- name: ListRoles :many
 SELECT id, key, name, description, created_at, updated_at, deleted_at
 FROM roles

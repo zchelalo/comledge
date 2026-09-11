@@ -8,6 +8,10 @@ FROM sections
 WHERE id = $1
   AND deleted_at IS NULL;
 
+-- name: GetSectionByIDForUpdate :one
+SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at
+FROM sections WHERE id = $1 AND deleted_at IS NULL FOR UPDATE;
+
 -- name: ListSectionChildren :many
 SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at
 FROM sections

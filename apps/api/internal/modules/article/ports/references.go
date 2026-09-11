@@ -7,13 +7,13 @@ import (
 )
 
 type UserReferenceRepository interface {
-	Exists(ctx context.Context, id domain.UserID) (bool, error)
+	Lock(ctx context.Context, id domain.UserID) error
 }
 
 type RoleReferenceRepository interface {
-	Exists(ctx context.Context, id domain.RoleID) (bool, error)
+	Lock(ctx context.Context, id domain.RoleID) error
 }
 
 type PermissionReferenceRepository interface {
-	Exists(ctx context.Context, id domain.PermissionID) (bool, error)
+	KeyByID(ctx context.Context, id domain.PermissionID) (string, error)
 }

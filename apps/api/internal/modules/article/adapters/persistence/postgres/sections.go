@@ -11,6 +11,7 @@ import (
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"uuid"
 )
@@ -39,13 +40,14 @@ func decSection(s string) (sectionCursor, error) {
 type sectionQueries interface {
 	CreateSection(context.Context, articledb.CreateSectionParams) error
 	GetSectionByID(context.Context, uuid.UUID) (articledb.Section, error)
+	GetSectionByIDForUpdate(context.Context, uuid.UUID) (articledb.Section, error)
 	ListSectionChildren(context.Context, articledb.ListSectionChildrenParams) ([]articledb.Section, error)
 	UpdateSection(context.Context, articledb.UpdateSectionParams) (int64, error)
 }
 type SectionRepository struct{ q sectionQueries }
 
 func NewSectionRepository(db articledb.DBTX) *SectionRepository {
-	return &SectionRepository{q: articledb.New(db)}
+	return &SectionRepository{q: articledb.New(tx.NewContextDBTX(db))}
 }
 
 var _ ports.SectionStore = (*SectionRepository)(nil)
@@ -71,6 +73,22 @@ func (r *SectionRepository) ByID(c context.Context, id domain.SectionID) (domain
 	}
 	return x, nil
 }
+
+func (r *SectionRepository) ByIDForUpdate(c context.Context, id domain.SectionID) (domain.Section, error) {
+	v, e := r.q.GetSectionByIDForUpdate(c, id.UUID())
+	if errors.Is(e, pgx.ErrNoRows) {
+		return domain.Section{}, ports.ErrSectionNotFound
+	}
+	if e != nil {
+		return domain.Section{}, pgerrors.Map("article.SectionRepository.ByIDForUpdate", e)
+	}
+	x, e := sectionFrom(v)
+	if e != nil {
+		return domain.Section{}, apperror.ErrMapping.At("article.SectionRepository.ByIDForUpdate").Because(e)
+	}
+	return x, nil
+}
+
 func (r *SectionRepository) ListChildren(c context.Context, p *domain.SectionID, search, cursor string, limit int32) ([]domain.Section, string, error) {
 	if limit <= 0 {
 		return nil, "", apperror.ErrInvalidLimit

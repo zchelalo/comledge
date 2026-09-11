@@ -38,3 +38,12 @@ func (section *Section) SoftDelete(now time.Time) {
 	section.deletedAt = &now
 	section.updatedAt = now
 }
+
+func (section *Section) Change(parentID *SectionID, name string, slug Slug, description string, sortOrder int, now time.Time) {
+	section.parentID = parentID
+	section.name = name
+	section.slug = slug
+	section.description = description
+	section.sortOrder = sortOrder
+	section.updatedAt = now
+}

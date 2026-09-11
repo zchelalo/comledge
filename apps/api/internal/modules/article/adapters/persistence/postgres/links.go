@@ -6,6 +6,7 @@ import (
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 	"uuid"
@@ -18,7 +19,7 @@ type linkQueries interface {
 type LinkRepository struct{ q linkQueries }
 
 func NewLinkRepository(db articledb.DBTX) *LinkRepository {
-	return &LinkRepository{q: articledb.New(db)}
+	return &LinkRepository{q: articledb.New(tx.NewContextDBTX(db))}
 }
 
 var _ ports.LinkStore = (*LinkRepository)(nil)

@@ -9,6 +9,7 @@ import (
 type ArticleStore interface {
 	Create(ctx context.Context, article domain.Article) error
 	ByID(ctx context.Context, id domain.ArticleID) (domain.Article, error)
+	ByIDForUpdate(ctx context.Context, id domain.ArticleID) (domain.Article, error)
 	List(ctx context.Context, query ArticleListQuery) (ArticleListResult, error)
 	Update(ctx context.Context, article domain.Article) error
 }

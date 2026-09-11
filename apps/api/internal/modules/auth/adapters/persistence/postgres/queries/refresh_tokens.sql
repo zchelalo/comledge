@@ -7,6 +7,12 @@ SELECT id, user_id, token_hash, expires_at, revoked_at, created_at
 FROM refresh_tokens
 WHERE token_hash = $1;
 
+-- name: GetRefreshTokenByHashForUpdate :one
+SELECT id, user_id, token_hash, expires_at, revoked_at, created_at
+FROM refresh_tokens
+WHERE token_hash = $1
+FOR UPDATE;
+
 -- name: UpdateRefreshToken :execrows
 UPDATE refresh_tokens
 SET expires_at = $2,

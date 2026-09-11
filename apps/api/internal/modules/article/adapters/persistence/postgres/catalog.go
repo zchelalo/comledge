@@ -8,24 +8,38 @@ import (
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 	"uuid"
 )
 
 type catalogQueries interface {
+	CreateArticleType(context.Context, articledb.CreateArticleTypeParams) error
 	GetArticleTypeByID(context.Context, uuid.UUID) (articledb.ArticleType, error)
+	GetArticleTypeByIDForUpdate(context.Context, uuid.UUID) (articledb.ArticleType, error)
+	UpdateArticleType(context.Context, articledb.UpdateArticleTypeParams) (int64, error)
+	CreateArticleLevel(context.Context, articledb.CreateArticleLevelParams) error
 	GetArticleLevelByID(context.Context, uuid.UUID) (articledb.ArticleLevel, error)
+	GetArticleLevelByIDForUpdate(context.Context, uuid.UUID) (articledb.ArticleLevel, error)
+	UpdateArticleLevel(context.Context, articledb.UpdateArticleLevelParams) (int64, error)
 	ListArticleTypes(context.Context, articledb.ListArticleTypesParams) ([]articledb.ArticleType, error)
 	ListArticleLevels(context.Context, articledb.ListArticleLevelsParams) ([]articledb.ArticleLevel, error)
 }
 type CatalogRepository struct{ q catalogQueries }
 
 func NewCatalogRepository(db articledb.DBTX) *CatalogRepository {
-	return &CatalogRepository{q: articledb.New(db)}
+	return &CatalogRepository{q: articledb.New(tx.NewContextDBTX(db))}
 }
 
 var _ ports.CatalogStore = (*CatalogRepository)(nil)
+
+func (r *CatalogRepository) CreateArticleType(c context.Context, value domain.ArticleType) error {
+	if err := r.q.CreateArticleType(c, articledb.CreateArticleTypeParams{ID: value.ID().UUID(), Key: value.Key(), Name: value.Name(), Description: text(value.Description()), OwnerCanEdit: value.OwnerCanEdit(), OwnerCanManagePermissions: value.OwnerCanManagePermissions(), RequiresPublication: value.RequiresPublication(), CreatedAt: ts(value.CreatedAt()), UpdatedAt: ts(value.UpdatedAt()), DeletedAt: nts(value.DeletedAt())}); err != nil {
+		return pgerrors.Map("article.CatalogRepository.CreateArticleType", err)
+	}
+	return nil
+}
 
 func (r *CatalogRepository) ArticleTypeByID(c context.Context, id domain.ArticleTypeID) (domain.ArticleType, error) {
 	v, e := r.q.GetArticleTypeByID(c, id.UUID())
@@ -40,6 +54,65 @@ func (r *CatalogRepository) ArticleTypeByID(c context.Context, id domain.Article
 		return domain.ArticleType{}, apperror.ErrMapping.At("article.CatalogRepository.ArticleTypeByID").Because(e)
 	}
 	return x, nil
+}
+
+func (r *CatalogRepository) ArticleTypeByIDForUpdate(c context.Context, id domain.ArticleTypeID) (domain.ArticleType, error) {
+	v, e := r.q.GetArticleTypeByIDForUpdate(c, id.UUID())
+	if errors.Is(e, pgx.ErrNoRows) {
+		return domain.ArticleType{}, ports.ErrArticleTypeNotFound
+	}
+	if e != nil {
+		return domain.ArticleType{}, pgerrors.Map("article.CatalogRepository.ArticleTypeByIDForUpdate", e)
+	}
+	x, e := typeFrom(v)
+	if e != nil {
+		return domain.ArticleType{}, apperror.ErrMapping.At("article.CatalogRepository.ArticleTypeByIDForUpdate").Because(e)
+	}
+	return x, nil
+}
+
+func (r *CatalogRepository) UpdateArticleType(c context.Context, value domain.ArticleType) error {
+	affected, e := r.q.UpdateArticleType(c, articledb.UpdateArticleTypeParams{ID: value.ID().UUID(), Key: value.Key(), Name: value.Name(), Description: text(value.Description()), OwnerCanEdit: value.OwnerCanEdit(), OwnerCanManagePermissions: value.OwnerCanManagePermissions(), RequiresPublication: value.RequiresPublication(), UpdatedAt: ts(value.UpdatedAt()), DeletedAt: nts(value.DeletedAt())})
+	if e != nil {
+		return pgerrors.Map("article.CatalogRepository.UpdateArticleType", e)
+	}
+	if affected == 0 {
+		return ports.ErrArticleTypeNotFound
+	}
+	return nil
+}
+
+func (r *CatalogRepository) CreateArticleLevel(c context.Context, value domain.ArticleLevel) error {
+	if err := r.q.CreateArticleLevel(c, articledb.CreateArticleLevelParams{ID: value.ID().UUID(), Key: value.Key(), Name: value.Name(), Description: text(value.Description()), SortOrder: int32(value.SortOrder()), CreatedAt: ts(value.CreatedAt()), UpdatedAt: ts(value.UpdatedAt()), DeletedAt: nts(value.DeletedAt())}); err != nil {
+		return pgerrors.Map("article.CatalogRepository.CreateArticleLevel", err)
+	}
+	return nil
+}
+
+func (r *CatalogRepository) ArticleLevelByIDForUpdate(c context.Context, id domain.ArticleLevelID) (domain.ArticleLevel, error) {
+	v, e := r.q.GetArticleLevelByIDForUpdate(c, id.UUID())
+	if errors.Is(e, pgx.ErrNoRows) {
+		return domain.ArticleLevel{}, ports.ErrArticleLevelNotFound
+	}
+	if e != nil {
+		return domain.ArticleLevel{}, pgerrors.Map("article.CatalogRepository.ArticleLevelByIDForUpdate", e)
+	}
+	x, e := levelFrom(v)
+	if e != nil {
+		return domain.ArticleLevel{}, apperror.ErrMapping.At("article.CatalogRepository.ArticleLevelByIDForUpdate").Because(e)
+	}
+	return x, nil
+}
+
+func (r *CatalogRepository) UpdateArticleLevel(c context.Context, value domain.ArticleLevel) error {
+	affected, e := r.q.UpdateArticleLevel(c, articledb.UpdateArticleLevelParams{ID: value.ID().UUID(), Key: value.Key(), Name: value.Name(), Description: text(value.Description()), SortOrder: int32(value.SortOrder()), UpdatedAt: ts(value.UpdatedAt()), DeletedAt: nts(value.DeletedAt())})
+	if e != nil {
+		return pgerrors.Map("article.CatalogRepository.UpdateArticleLevel", e)
+	}
+	if affected == 0 {
+		return ports.ErrArticleLevelNotFound
+	}
+	return nil
 }
 func (r *CatalogRepository) ArticleLevelByID(c context.Context, id domain.ArticleLevelID) (domain.ArticleLevel, error) {
 	v, e := r.q.GetArticleLevelByID(c, id.UUID())

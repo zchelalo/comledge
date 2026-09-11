@@ -32,3 +32,10 @@ func (role *Role) SoftDelete(now time.Time) {
 	role.deletedAt = &now
 	role.updatedAt = now
 }
+
+func (role *Role) Change(key Key, name Name, description string, now time.Time) {
+	role.key = key
+	role.name = name
+	role.description = description
+	role.updatedAt = now
+}

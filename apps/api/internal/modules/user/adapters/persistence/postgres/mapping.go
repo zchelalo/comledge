@@ -104,3 +104,67 @@ func permissionFrom(r userdb.Permission) (domain.Permission, error) {
 	}
 	return domain.RehydratePermission(id, k, r.Description, c, u), nil
 }
+
+func userRoleFrom(r userdb.UserRole) (domain.UserRole, error) {
+	userID, err := domain.NewUserID(r.UserID)
+	if err != nil {
+		return domain.UserRole{}, err
+	}
+	roleID, err := domain.NewRoleID(r.RoleID)
+	if err != nil {
+		return domain.UserRole{}, err
+	}
+	assignedBy, err := domain.NewUserID(r.AssignedBy)
+	if err != nil {
+		return domain.UserRole{}, err
+	}
+	createdAt, err := timeOf(r.CreatedAt)
+	if err != nil {
+		return domain.UserRole{}, err
+	}
+	return domain.NewUserRole(userID, roleID, assignedBy, createdAt), nil
+}
+
+func userPermissionFrom(r userdb.UserPermission) (domain.UserPermission, error) {
+	userID, err := domain.NewUserID(r.UserID)
+	if err != nil {
+		return domain.UserPermission{}, err
+	}
+	permissionID, err := domain.NewPermissionID(r.PermissionID)
+	if err != nil {
+		return domain.UserPermission{}, err
+	}
+	grantedBy, err := domain.NewUserID(r.GrantedBy)
+	if err != nil {
+		return domain.UserPermission{}, err
+	}
+	createdAt, err := timeOf(r.CreatedAt)
+	if err != nil {
+		return domain.UserPermission{}, err
+	}
+	updatedAt, err := timeOf(r.UpdatedAt)
+	if err != nil {
+		return domain.UserPermission{}, err
+	}
+	return domain.RehydrateUserPermission(userID, permissionID, r.Effect, grantedBy, createdAt, updatedAt)
+}
+
+func rolePermissionFrom(r userdb.RolePermission) (domain.RolePermission, error) {
+	roleID, err := domain.NewRoleID(r.RoleID)
+	if err != nil {
+		return domain.RolePermission{}, err
+	}
+	permissionID, err := domain.NewPermissionID(r.PermissionID)
+	if err != nil {
+		return domain.RolePermission{}, err
+	}
+	createdAt, err := timeOf(r.CreatedAt)
+	if err != nil {
+		return domain.RolePermission{}, err
+	}
+	updatedAt, err := timeOf(r.UpdatedAt)
+	if err != nil {
+		return domain.RolePermission{}, err
+	}
+	return domain.RehydrateRolePermission(roleID, permissionID, r.Effect, createdAt, updatedAt)
+}

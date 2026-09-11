@@ -8,38 +8,220 @@ package articledb
 import (
 	"context"
 
+	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"uuid"
 )
 
-const articlePermissionExists = `-- name: ArticlePermissionExists :one
-SELECT EXISTS (SELECT 1 FROM permissions WHERE id = $1)
+const articlePermissionKeyByID = `-- name: ArticlePermissionKeyByID :one
+SELECT key FROM permissions WHERE id = $1
 `
 
-func (q *Queries) ArticlePermissionExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, articlePermissionExists, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+func (q *Queries) ArticlePermissionKeyByID(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, articlePermissionKeyByID, id)
+	var key string
+	err := row.Scan(&key)
+	return key, err
 }
 
-const articleRoleExists = `-- name: ArticleRoleExists :one
-SELECT EXISTS (SELECT 1 FROM roles WHERE id = $1 AND deleted_at IS NULL)
+const loadArticleGlobalRules = `-- name: LoadArticleGlobalRules :many
+SELECT p.key AS permission_key, up.effect, NULL::uuid AS role_id
+FROM users u
+JOIN user_permissions up ON up.user_id = u.id
+JOIN permissions p ON p.id = up.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL
+UNION ALL
+SELECT p.key AS permission_key, rp.effect, r.id AS role_id
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.id
+JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+JOIN role_permissions rp ON rp.role_id = r.id
+JOIN permissions p ON p.id = rp.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL
 `
 
-func (q *Queries) ArticleRoleExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, articleRoleExists, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+type LoadArticleGlobalRulesRow struct {
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	RoleID        *uuid.UUID             `json:"role_id"`
 }
 
-const articleUserExists = `-- name: ArticleUserExists :one
-SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND deleted_at IS NULL)
+func (q *Queries) LoadArticleGlobalRules(ctx context.Context, id uuid.UUID) ([]LoadArticleGlobalRulesRow, error) {
+	rows, err := q.db.Query(ctx, loadArticleGlobalRules, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LoadArticleGlobalRulesRow{}
+	for rows.Next() {
+		var i LoadArticleGlobalRulesRow
+		if err := rows.Scan(&i.PermissionKey, &i.Effect, &i.RoleID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const loadArticleLevelRules = `-- name: LoadArticleLevelRules :many
+SELECT p.key AS permission_key, up.effect, NULL::uuid AS role_id
+FROM users u
+JOIN user_article_level_permissions up ON up.user_id = u.id
+JOIN permissions p ON p.id = up.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL AND up.article_level_id = $2
+UNION ALL
+SELECT p.key AS permission_key, rp.effect, r.id AS role_id
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.id
+JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+JOIN role_article_level_permissions rp ON rp.role_id = r.id
+JOIN permissions p ON p.id = rp.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL AND rp.article_level_id = $2
 `
 
-func (q *Queries) ArticleUserExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, articleUserExists, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+type LoadArticleLevelRulesParams struct {
+	ID             uuid.UUID `json:"id"`
+	ArticleLevelID uuid.UUID `json:"article_level_id"`
+}
+
+type LoadArticleLevelRulesRow struct {
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	RoleID        *uuid.UUID             `json:"role_id"`
+}
+
+func (q *Queries) LoadArticleLevelRules(ctx context.Context, arg LoadArticleLevelRulesParams) ([]LoadArticleLevelRulesRow, error) {
+	rows, err := q.db.Query(ctx, loadArticleLevelRules, arg.ID, arg.ArticleLevelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LoadArticleLevelRulesRow{}
+	for rows.Next() {
+		var i LoadArticleLevelRulesRow
+		if err := rows.Scan(&i.PermissionKey, &i.Effect, &i.RoleID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const loadArticleRules = `-- name: LoadArticleRules :many
+SELECT p.key AS permission_key, up.effect, NULL::uuid AS role_id
+FROM users u
+JOIN article_user_permissions up ON up.user_id = u.id
+JOIN permissions p ON p.id = up.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL AND up.article_id = $2
+UNION ALL
+SELECT p.key AS permission_key, rp.effect, r.id AS role_id
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.id
+JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+JOIN article_role_permissions rp ON rp.role_id = r.id
+JOIN permissions p ON p.id = rp.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL AND rp.article_id = $2
+`
+
+type LoadArticleRulesParams struct {
+	ID        uuid.UUID `json:"id"`
+	ArticleID uuid.UUID `json:"article_id"`
+}
+
+type LoadArticleRulesRow struct {
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	RoleID        *uuid.UUID             `json:"role_id"`
+}
+
+func (q *Queries) LoadArticleRules(ctx context.Context, arg LoadArticleRulesParams) ([]LoadArticleRulesRow, error) {
+	rows, err := q.db.Query(ctx, loadArticleRules, arg.ID, arg.ArticleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LoadArticleRulesRow{}
+	for rows.Next() {
+		var i LoadArticleRulesRow
+		if err := rows.Scan(&i.PermissionKey, &i.Effect, &i.RoleID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const loadArticleTypeRules = `-- name: LoadArticleTypeRules :many
+SELECT p.key AS permission_key, up.effect, NULL::uuid AS role_id
+FROM users u
+JOIN user_article_type_permissions up ON up.user_id = u.id
+JOIN permissions p ON p.id = up.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL AND up.article_type_id = $2
+UNION ALL
+SELECT p.key AS permission_key, rp.effect, r.id AS role_id
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.id
+JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+JOIN role_article_type_permissions rp ON rp.role_id = r.id
+JOIN permissions p ON p.id = rp.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL AND rp.article_type_id = $2
+`
+
+type LoadArticleTypeRulesParams struct {
+	ID            uuid.UUID `json:"id"`
+	ArticleTypeID uuid.UUID `json:"article_type_id"`
+}
+
+type LoadArticleTypeRulesRow struct {
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	RoleID        *uuid.UUID             `json:"role_id"`
+}
+
+func (q *Queries) LoadArticleTypeRules(ctx context.Context, arg LoadArticleTypeRulesParams) ([]LoadArticleTypeRulesRow, error) {
+	rows, err := q.db.Query(ctx, loadArticleTypeRules, arg.ID, arg.ArticleTypeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LoadArticleTypeRulesRow{}
+	for rows.Next() {
+		var i LoadArticleTypeRulesRow
+		if err := rows.Scan(&i.PermissionKey, &i.Effect, &i.RoleID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockArticleRoleReference = `-- name: LockArticleRoleReference :one
+SELECT id FROM roles WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
+`
+
+func (q *Queries) LockArticleRoleReference(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockArticleRoleReference, id)
+	err := row.Scan(&id)
+	return id, err
+}
+
+const lockArticleUserReference = `-- name: LockArticleUserReference :one
+SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
+`
+
+func (q *Queries) LockArticleUserReference(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockArticleUserReference, id)
+	err := row.Scan(&id)
+	return id, err
 }

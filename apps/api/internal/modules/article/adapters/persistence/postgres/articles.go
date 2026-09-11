@@ -8,6 +8,7 @@ import (
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"uuid"
 )
@@ -15,6 +16,7 @@ import (
 type articleQueries interface {
 	CreateArticle(context.Context, articledb.CreateArticleParams) error
 	GetArticleByID(context.Context, uuid.UUID) (articledb.Article, error)
+	GetArticleByIDForUpdate(context.Context, uuid.UUID) (articledb.Article, error)
 	ListArticles(context.Context, articledb.ListArticlesParams) ([]articledb.Article, error)
 	ListArticlesPrevious(context.Context, articledb.ListArticlesPreviousParams) ([]articledb.Article, error)
 	UpdateArticle(context.Context, articledb.UpdateArticleParams) (int64, error)
@@ -22,7 +24,7 @@ type articleQueries interface {
 type ArticleRepository struct{ q articleQueries }
 
 func NewArticleRepository(db articledb.DBTX) *ArticleRepository {
-	return &ArticleRepository{q: articledb.New(db)}
+	return &ArticleRepository{q: articledb.New(tx.NewContextDBTX(db))}
 }
 
 var _ ports.ArticleStore = (*ArticleRepository)(nil)
@@ -61,6 +63,21 @@ func (r *ArticleRepository) ByID(c context.Context, id domain.ArticleID) (domain
 		return domain.Article{}, apperror.ErrMapping.At("article.ArticleRepository.ByID").Because(e)
 	}
 	return x, nil
+}
+
+func (r *ArticleRepository) ByIDForUpdate(c context.Context, id domain.ArticleID) (domain.Article, error) {
+	v, err := r.q.GetArticleByIDForUpdate(c, id.UUID())
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Article{}, ports.ErrArticleNotFound
+	}
+	if err != nil {
+		return domain.Article{}, pgerrors.Map("article.ArticleRepository.ByIDForUpdate", err)
+	}
+	article, err := articleFrom(v)
+	if err != nil {
+		return domain.Article{}, apperror.ErrMapping.At("article.ArticleRepository.ByIDForUpdate").Because(err)
+	}
+	return article, nil
 }
 func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (ports.ArticleListResult, error) {
 	if q.Limit <= 0 {

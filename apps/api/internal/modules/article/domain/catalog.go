@@ -39,6 +39,16 @@ func (catalog *ArticleType) SoftDelete(now time.Time) {
 	catalog.updatedAt = now
 }
 
+func (catalog *ArticleType) Change(key, name, description string, ownerCanEdit, ownerCanManagePermissions, requiresPublication bool, now time.Time) {
+	catalog.key = key
+	catalog.name = name
+	catalog.description = description
+	catalog.ownerCanEdit = ownerCanEdit
+	catalog.ownerCanManagePermissions = ownerCanManagePermissions
+	catalog.requiresPublication = requiresPublication
+	catalog.updatedAt = now
+}
+
 type ArticleLevel struct {
 	id          ArticleLevelID
 	key         string
@@ -69,5 +79,13 @@ func (level ArticleLevel) DeletedAt() *time.Time { return level.deletedAt }
 
 func (level *ArticleLevel) SoftDelete(now time.Time) {
 	level.deletedAt = &now
+	level.updatedAt = now
+}
+
+func (level *ArticleLevel) Change(key, name, description string, sortOrder int, now time.Time) {
+	level.key = key
+	level.name = name
+	level.description = description
+	level.sortOrder = sortOrder
 	level.updatedAt = now
 }

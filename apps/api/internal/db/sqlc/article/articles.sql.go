@@ -59,10 +59,41 @@ SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owne
 FROM articles
 WHERE id = $1
   AND deleted_at IS NULL
+  AND archived_at IS NULL
 `
 
 func (q *Queries) GetArticleByID(ctx context.Context, id uuid.UUID) (Article, error) {
 	row := q.db.QueryRow(ctx, getArticleByID, id)
+	var i Article
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.ArticleTypeID,
+		&i.ArticleLevelID,
+		&i.SectionID,
+		&i.CreatedBy,
+		&i.OwnerID,
+		&i.PublishedVersionID,
+		&i.DraftVersionID,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ArchivedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getArticleByIDForUpdate = `-- name: GetArticleByIDForUpdate :one
+SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at
+FROM articles
+WHERE id = $1
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+func (q *Queries) GetArticleByIDForUpdate(ctx context.Context, id uuid.UUID) (Article, error) {
+	row := q.db.QueryRow(ctx, getArticleByIDForUpdate, id)
 	var i Article
 	err := row.Scan(
 		&i.ID,
@@ -88,6 +119,7 @@ SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.crea
 FROM articles a
 LEFT JOIN article_versions v ON v.id = a.published_version_id AND v.article_id = a.id
 WHERE a.deleted_at IS NULL
+  AND a.archived_at IS NULL
   AND ($1::uuid IS NULL OR a.section_id = $1::uuid)
   AND ($2::uuid IS NULL OR a.article_type_id = $2::uuid)
   AND ($3::uuid IS NULL OR a.article_level_id = $3::uuid)
@@ -156,6 +188,7 @@ SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.crea
 FROM articles a
 LEFT JOIN article_versions v ON v.id = a.published_version_id AND v.article_id = a.id
 WHERE a.deleted_at IS NULL
+  AND a.archived_at IS NULL
   AND ($1::uuid IS NULL OR a.section_id = $1::uuid)
   AND ($2::uuid IS NULL OR a.article_type_id = $2::uuid)
   AND ($3::uuid IS NULL OR a.article_level_id = $3::uuid)

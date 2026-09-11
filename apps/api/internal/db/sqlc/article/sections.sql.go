@@ -71,6 +71,29 @@ func (q *Queries) GetSectionByID(ctx context.Context, id uuid.UUID) (Section, er
 	return i, err
 }
 
+const getSectionByIDForUpdate = `-- name: GetSectionByIDForUpdate :one
+SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at
+FROM sections WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
+`
+
+func (q *Queries) GetSectionByIDForUpdate(ctx context.Context, id uuid.UUID) (Section, error) {
+	row := q.db.QueryRow(ctx, getSectionByIDForUpdate, id)
+	var i Section
+	err := row.Scan(
+		&i.ID,
+		&i.ParentID,
+		&i.Name,
+		&i.Slug,
+		&i.Description,
+		&i.SortOrder,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const listSectionChildren = `-- name: ListSectionChildren :many
 SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at
 FROM sections

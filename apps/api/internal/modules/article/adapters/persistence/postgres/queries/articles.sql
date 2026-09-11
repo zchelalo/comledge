@@ -6,13 +6,22 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);
 SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at
 FROM articles
 WHERE id = $1
-  AND deleted_at IS NULL;
+  AND deleted_at IS NULL
+  AND archived_at IS NULL;
+
+-- name: GetArticleByIDForUpdate :one
+SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at
+FROM articles
+WHERE id = $1
+  AND deleted_at IS NULL
+FOR UPDATE;
 
 -- name: ListArticles :many
 SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at
 FROM articles a
 LEFT JOIN article_versions v ON v.id = a.published_version_id AND v.article_id = a.id
 WHERE a.deleted_at IS NULL
+  AND a.archived_at IS NULL
   AND (sqlc.narg(section_id)::uuid IS NULL OR a.section_id = sqlc.narg(section_id)::uuid)
   AND (sqlc.narg(article_type_id)::uuid IS NULL OR a.article_type_id = sqlc.narg(article_type_id)::uuid)
   AND (sqlc.narg(article_level_id)::uuid IS NULL OR a.article_level_id = sqlc.narg(article_level_id)::uuid)
@@ -27,6 +36,7 @@ SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.crea
 FROM articles a
 LEFT JOIN article_versions v ON v.id = a.published_version_id AND v.article_id = a.id
 WHERE a.deleted_at IS NULL
+  AND a.archived_at IS NULL
   AND (sqlc.narg(section_id)::uuid IS NULL OR a.section_id = sqlc.narg(section_id)::uuid)
   AND (sqlc.narg(article_type_id)::uuid IS NULL OR a.article_type_id = sqlc.narg(article_type_id)::uuid)
   AND (sqlc.narg(article_level_id)::uuid IS NULL OR a.article_level_id = sqlc.narg(article_level_id)::uuid)

@@ -64,6 +64,7 @@ func (article *Article) PublishVersion(version Version, now time.Time) error {
 		return ErrVersionNotPublishable
 	}
 	article.publishedVersionID = &version.id
+	article.draftVersionID = nil
 	article.updatedAt = now
 	return nil
 }
@@ -75,5 +76,10 @@ func (article *Article) Archive(now time.Time) {
 
 func (article *Article) SoftDelete(now time.Time) {
 	article.deletedAt = &now
+	article.updatedAt = now
+}
+
+func (article *Article) ChangeOwner(ownerID UserID, now time.Time) {
+	article.ownerID = ownerID
 	article.updatedAt = now
 }

@@ -8,6 +8,7 @@ import (
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 	"uuid"
@@ -16,13 +17,15 @@ import (
 type versionQueries interface {
 	CreateVersion(context.Context, articledb.CreateVersionParams) error
 	GetVersionByID(context.Context, uuid.UUID) (articledb.ArticleVersion, error)
+	GetVersionByIDForUpdate(context.Context, uuid.UUID) (articledb.ArticleVersion, error)
 	ListVersionsByArticle(context.Context, articledb.ListVersionsByArticleParams) ([]articledb.ArticleVersion, error)
+	NextVersionNumber(context.Context, uuid.UUID) (int32, error)
 	UpdateVersion(context.Context, articledb.UpdateVersionParams) (int64, error)
 }
 type VersionRepository struct{ q versionQueries }
 
 func NewVersionRepository(db articledb.DBTX) *VersionRepository {
-	return &VersionRepository{q: articledb.New(db)}
+	return &VersionRepository{q: articledb.New(tx.NewContextDBTX(db))}
 }
 
 var _ ports.VersionStore = (*VersionRepository)(nil)
@@ -45,6 +48,21 @@ func (r *VersionRepository) ByID(c context.Context, id domain.VersionID) (domain
 	x, e := versionFrom(v)
 	if e != nil {
 		return domain.Version{}, apperror.ErrMapping.At("article.VersionRepository.ByID").Because(e)
+	}
+	return x, nil
+}
+
+func (r *VersionRepository) ByIDForUpdate(c context.Context, id domain.VersionID) (domain.Version, error) {
+	v, e := r.q.GetVersionByIDForUpdate(c, id.UUID())
+	if errors.Is(e, pgx.ErrNoRows) {
+		return domain.Version{}, ports.ErrVersionNotFound
+	}
+	if e != nil {
+		return domain.Version{}, pgerrors.Map("article.VersionRepository.ByIDForUpdate", e)
+	}
+	x, e := versionFrom(v)
+	if e != nil {
+		return domain.Version{}, apperror.ErrMapping.At("article.VersionRepository.ByIDForUpdate").Because(e)
 	}
 	return x, nil
 }
@@ -78,6 +96,14 @@ func (r *VersionRepository) ListByArticle(c context.Context, id domain.ArticleID
 		out = append(out, x)
 	}
 	return out, next, nil
+}
+
+func (r *VersionRepository) NextVersionNumber(c context.Context, id domain.ArticleID) (int, error) {
+	number, err := r.q.NextVersionNumber(c, id.UUID())
+	if err != nil {
+		return 0, pgerrors.Map("article.VersionRepository.NextVersionNumber", err)
+	}
+	return int(number), nil
 }
 func (r *VersionRepository) Update(c context.Context, v domain.Version) error {
 	affected, e := r.q.UpdateVersion(c, articledb.UpdateVersionParams{ID: v.ID().UUID(), Title: v.Title().String(), ContentJson: v.ContentJSON(), ContentText: v.ContentText(), Status: v.Status(), LastUpdatedBy: v.LastUpdatedBy().UUID(), UpdatedAt: ts(v.UpdatedAt()), PublishedAt: nts(v.PublishedAt()), ArchivedAt: nts(v.ArchivedAt())})

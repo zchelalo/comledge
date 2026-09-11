@@ -7,12 +7,16 @@ import (
 )
 
 type GrantStore interface {
-	AssignRole(ctx context.Context, grant domain.UserRole) error
-	RemoveRole(ctx context.Context, userID domain.UserID, roleID domain.RoleID) error
-	SetPermission(ctx context.Context, grant domain.UserPermission) error
-	RemovePermission(ctx context.Context, userID domain.UserID, permissionID domain.PermissionID) error
+	AssignRole(ctx context.Context, grant domain.UserRole) (bool, error)
+	RemoveRole(ctx context.Context, userID domain.UserID, roleID domain.RoleID) (bool, error)
+	SetPermission(ctx context.Context, grant domain.UserPermission) (bool, error)
+	RemovePermission(ctx context.Context, userID domain.UserID, permissionID domain.PermissionID) (bool, error)
+	ListUserRoles(ctx context.Context, userID domain.UserID) ([]domain.UserRole, error)
+	ListUserPermissions(ctx context.Context, userID domain.UserID) ([]domain.UserPermission, error)
 }
 
-type UserReferenceRepository interface {
-	Exists(ctx context.Context, id domain.UserID) (bool, error)
+type RolePermissionStore interface {
+	SetRolePermission(ctx context.Context, grant domain.RolePermission) (bool, error)
+	RemoveRolePermission(ctx context.Context, roleID domain.RoleID, permissionID domain.PermissionID) (bool, error)
+	ListRolePermissions(ctx context.Context, roleID domain.RoleID) ([]domain.RolePermission, error)
 }

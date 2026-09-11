@@ -8,6 +8,7 @@ import (
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
+	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 	"uuid"
@@ -21,7 +22,7 @@ type permissionQueries interface {
 type PermissionRepository struct{ q permissionQueries }
 
 func NewPermissionRepository(db userdb.DBTX) *PermissionRepository {
-	return &PermissionRepository{q: userdb.New(db)}
+	return &PermissionRepository{q: userdb.New(tx.NewContextDBTX(db))}
 }
 
 var _ ports.PermissionStore = (*PermissionRepository)(nil)
