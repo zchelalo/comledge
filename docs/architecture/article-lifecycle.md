@@ -39,3 +39,6 @@ effective version.
 - Article ownership changes do not change the historical creator.
 - Archive, publish, owner, and permission changes are auditable.
 - Soft-deleted articles are excluded from normal lists and reads.
+- Archived articles are excluded from normal lists and reads; their selected
+  draft and published versions are archived and immutable together with the
+  article.

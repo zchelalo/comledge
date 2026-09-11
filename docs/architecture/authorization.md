@@ -27,6 +27,12 @@ rule, evaluation continues to the next scope.
 Permissions are independent. Having `article.edit` does not imply
 `article.view`; a use case must require every capability it needs.
 
+Article mutations require `article.view` as well as their operation permission.
+When the actor cannot view an article, the application returns the article-not-found
+error whether or not the article exists. After visibility is established, an actor
+without the operation permission receives forbidden. Article mutation flows lock the
+article before this check and lock user or role targets only after authorization.
+
 ## Exceptional administrator
 
 `system.admin` is an application-controlled permission assigned directly to

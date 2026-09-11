@@ -25,3 +25,13 @@ The API is a single Go process. `internal/modules` separates domain ownership; t
 - Use typed invalid-argument errors for invalid limits, cursors, and other adapter inputs; do not return an unclassified formatting error.
 - HTTP adapters and routers must translate application errors with `response.WriteAppError`. Never serialize `err.Error()` directly to clients, because it may contain infrastructure details.
 - Preserve error causes internally while exposing only the safe `Code` and `Message` defined by the application error.
+
+## Application logging
+
+- Application use cases must obtain their logger with `middleware.LoggerFrom(ctx)` and log structured stages, following the `expense-control` pattern.
+- Use `Warn` for expected invalid input, authentication failure, not-found, and authorization denial; use `Error` for unexpected port, transaction, audit, or infrastructure failures; use `Info` for successful business milestones.
+- Every meaningful failure branch must include a stable `stage` field. Include safe identifiers such as `actor_id`, `article_id`, `version_id`, and `permission` where useful.
+- Never log passwords, password hashes, JWTs, refresh tokens, article content, TipTap JSON, or complete commands. Token diagnostics must use `internal/shared/observability.TokenFingerprint`.
+- Login must use the same externally observable log message for an unknown email, deleted account, and incorrect password; do not create an existence oracle in logs.
+- HTTP request logging belongs to middleware. Application logging belongs to use cases; do not inject `*zap.Logger` into use-case constructors.
+- Leave a blank line between logical stages inside application methods. Do not compress validation, authorization, persistence, or logging statements onto one line.
