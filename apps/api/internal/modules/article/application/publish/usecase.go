@@ -14,17 +14,33 @@ import (
 )
 
 type UseCase struct {
-	articles   ports.ArticleStore
-	versions   ports.VersionStore
-	catalog    ports.CatalogStore
-	authorizer *authorize.Checker
-	audit      ports.AuditAppender
-	tx         tx.Manager
-	clock      clock.Clock
+	articles     ports.ArticleStore
+	versions     ports.VersionStore
+	catalog      ports.CatalogStore
+	authorizer   *authorize.Checker
+	audit        ports.AuditAppender
+	transactions tx.Manager
+	clock        clock.Clock
 }
 
-func New(articles ports.ArticleStore, versions ports.VersionStore, catalog ports.CatalogStore, authorizer *authorize.Checker, audit ports.AuditAppender, transactions tx.Manager, clock clock.Clock) *UseCase {
-	return &UseCase{articles: articles, versions: versions, catalog: catalog, authorizer: authorizer, audit: audit, tx: transactions, clock: clock}
+func New(
+	articles ports.ArticleStore,
+	versions ports.VersionStore,
+	catalog ports.CatalogStore,
+	authorizer *authorize.Checker,
+	audit ports.AuditAppender,
+	transactions tx.Manager,
+	clock clock.Clock,
+) *UseCase {
+	return &UseCase{
+		articles:     articles,
+		versions:     versions,
+		catalog:      catalog,
+		authorizer:   authorizer,
+		audit:        audit,
+		transactions: transactions,
+		clock:        clock,
+	}
 }
 
 type Result struct {
@@ -43,19 +59,28 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 
 	articleID, err := domain.NewArticleID(cmd.ArticleID)
 	if err != nil {
-		log.Warn("invalid article id for publish", zap.String("stage", "validate_input"), zap.String("actor_id", actor.String()))
+		log.Warn(
+			"invalid article id for publish",
+			zap.String("stage", "validate_input"),
+			zap.String("actor_id", actor.String()),
+		)
 		return Result{}, err
 	}
 
 	var result Result
-	work := func(ctx context.Context) error {
+	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		article, err := uc.articles.ByIDForUpdate(ctx, articleID)
 		if err != nil {
-			log.Error("failed to load article for update", zap.String("stage", "load_article"), zap.String("article_id", articleID.String()), zap.Error(err))
+			log.Error(
+				"failed to load article for update",
+				zap.String("stage", "load_article"),
+				zap.String("article_id", articleID.String()),
+				zap.Error(err),
+			)
 			return err
 		}
 
-		articleType, err := uc.loadType(ctx, article.ArticleTypeID())
+		articleType, err := uc.catalog.ArticleTypeByID(ctx, article.ArticleTypeID())
 		if err != nil {
 			return err
 		}
@@ -64,7 +89,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		}
 
 		if article.DraftVersionID() == nil {
-			log.Warn("article has no draft to publish", zap.String("stage", "load_draft"), zap.String("article_id", article.ID().String()))
+			log.Warn(
+				"article has no draft to publish",
+				zap.String("stage", "load_draft"),
+				zap.String("article_id", article.ID().String()),
+			)
 			return domain.ErrVersionNotPublishable
 		}
 
@@ -81,28 +110,50 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 			return err
 		}
 		if err = uc.versions.Update(ctx, version); err != nil {
-			log.Error("failed to update published version", zap.String("stage", "update_version"), zap.String("version_id", version.ID().String()), zap.Error(err))
+			log.Error(
+				"failed to update published version",
+				zap.String("stage", "update_version"),
+				zap.String("version_id", version.ID().String()),
+				zap.Error(err),
+			)
 			return err
 		}
 		if err = uc.articles.Update(ctx, article); err != nil {
-			log.Error("failed to update published article", zap.String("stage", "update_article"), zap.String("article_id", article.ID().String()), zap.Error(err))
+			log.Error(
+				"failed to update published article",
+				zap.String("stage", "update_article"),
+				zap.String("article_id", article.ID().String()),
+				zap.Error(err),
+			)
 			return err
 		}
 		id := article.ID().UUID()
-		if err = uc.audit.Append(ctx, ports.AuditEvent{ActorID: actor, Action: "article.published", EntityType: "article", EntityID: &id, CreatedAt: now}); err != nil {
-			log.Error("failed to append publication audit", zap.String("stage", "append_audit"), zap.String("article_id", article.ID().String()), zap.String("version_id", version.ID().String()), zap.Error(err))
+		if err = uc.audit.Append(ctx, ports.AuditEvent{
+			ActorID:    actor,
+			Action:     "article.published",
+			EntityType: "article",
+			EntityID:   &id,
+			CreatedAt:  now,
+		}); err != nil {
+			log.Error(
+				"failed to append publication audit",
+				zap.String("stage", "append_audit"),
+				zap.String("article_id", article.ID().String()),
+				zap.String("version_id", version.ID().String()),
+				zap.Error(err),
+			)
 			return err
 		}
 		result = Result{Article: article, Version: version}
 		return nil
-	}
-	err = uc.tx.Within(ctx, work)
+	})
 	if err == nil {
-		log.Info("article published", zap.String("stage", "publish_complete"), zap.String("actor_id", actor.String()), zap.String("article_id", articleID.String()))
+		log.Info(
+			"article published",
+			zap.String("stage", "publish_complete"),
+			zap.String("actor_id", actor.String()),
+			zap.String("article_id", articleID.String()),
+		)
 	}
 	return result, err
-}
-
-func (uc *UseCase) loadType(ctx context.Context, id domain.ArticleTypeID) (domain.ArticleType, error) {
-	return uc.catalog.ArticleTypeByID(ctx, id)
 }

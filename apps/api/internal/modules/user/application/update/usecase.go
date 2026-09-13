@@ -15,15 +15,27 @@ import (
 )
 
 type UseCase struct {
-	users      ports.UserStore
-	authorizer *authorize.Checker
-	audit      ports.AuditAppender
-	tx         tx.Manager
-	clock      clock.Clock
+	users        ports.UserStore
+	authorizer   *authorize.Checker
+	audit        ports.AuditAppender
+	transactions tx.Manager
+	clock        clock.Clock
 }
 
-func New(users ports.UserStore, authorizer *authorize.Checker, audit ports.AuditAppender, transactions tx.Manager, clock clock.Clock) *UseCase {
-	return &UseCase{users: users, authorizer: authorizer, audit: audit, tx: transactions, clock: clock}
+func New(
+	users ports.UserStore,
+	authorizer *authorize.Checker,
+	audit ports.AuditAppender,
+	transactions tx.Manager,
+	clock clock.Clock,
+) *UseCase {
+	return &UseCase{
+		users:        users,
+		authorizer:   authorizer,
+		audit:        audit,
+		transactions: transactions,
+		clock:        clock,
+	}
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
@@ -44,7 +56,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		return err
 	}
 	now := uc.clock.Now()
-	err = uc.tx.Within(ctx, func(ctx context.Context) error {
+	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		user, err := uc.users.ByIDForUpdate(ctx, target)
 		if err != nil {
 			return err
@@ -66,10 +78,22 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			return err
 		}
 		id := target.UUID()
-		return uc.audit.Append(ctx, ports.AuditEvent{ActorID: actor.UUID(), Action: "user.updated", EntityType: "user", EntityID: &id, Metadata: metadata, CreatedAt: now})
+		return uc.audit.Append(ctx, ports.AuditEvent{
+			ActorID:    actor.UUID(),
+			Action:     "user.updated",
+			EntityType: "user",
+			EntityID:   &id,
+			Metadata:   metadata,
+			CreatedAt:  now,
+		})
 	})
 	if err != nil {
-		log.Error("failed to update user", zap.String("stage", "update_user"), zap.String("user_id", target.String()), zap.Error(err))
+		log.Error(
+			"failed to update user",
+			zap.String("stage", "update_user"),
+			zap.String("user_id", target.String()),
+			zap.Error(err),
+		)
 	}
 	return err
 }

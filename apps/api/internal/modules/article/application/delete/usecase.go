@@ -14,16 +14,30 @@ import (
 )
 
 type UseCase struct {
-	articles   ports.ArticleStore
-	catalog    ports.CatalogStore
-	authorizer *authorize.Checker
-	audit      ports.AuditAppender
-	tx         tx.Manager
-	clock      clock.Clock
+	articles     ports.ArticleStore
+	catalog      ports.CatalogStore
+	authorizer   *authorize.Checker
+	audit        ports.AuditAppender
+	transactions tx.Manager
+	clock        clock.Clock
 }
 
-func New(articles ports.ArticleStore, catalog ports.CatalogStore, authorizer *authorize.Checker, audit ports.AuditAppender, transactions tx.Manager, clock clock.Clock) *UseCase {
-	return &UseCase{articles: articles, catalog: catalog, authorizer: authorizer, audit: audit, tx: transactions, clock: clock}
+func New(
+	articles ports.ArticleStore,
+	catalog ports.CatalogStore,
+	authorizer *authorize.Checker,
+	audit ports.AuditAppender,
+	transactions tx.Manager,
+	clock clock.Clock,
+) *UseCase {
+	return &UseCase{
+		articles:     articles,
+		catalog:      catalog,
+		authorizer:   authorizer,
+		audit:        audit,
+		transactions: transactions,
+		clock:        clock,
+	}
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
@@ -37,7 +51,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		return err
 	}
 	now := uc.clock.Now()
-	err = uc.tx.Within(ctx, func(ctx context.Context) error {
+	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		article, err := uc.articles.ByIDForUpdate(ctx, articleID)
 		if err != nil {
 			return err
@@ -57,10 +71,21 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			return err
 		}
 		id := article.ID().UUID()
-		return uc.audit.Append(ctx, ports.AuditEvent{ActorID: actor, Action: "article.deleted", EntityType: "article", EntityID: &id, CreatedAt: now})
+		return uc.audit.Append(ctx, ports.AuditEvent{
+			ActorID:    actor,
+			Action:     "article.deleted",
+			EntityType: "article",
+			EntityID:   &id,
+			CreatedAt:  now,
+		})
 	})
 	if err != nil {
-		log.Error("failed to delete article", zap.String("stage", "delete_article"), zap.String("article_id", articleID.String()), zap.Error(err))
+		log.Error(
+			"failed to delete article",
+			zap.String("stage", "delete_article"),
+			zap.String("article_id", articleID.String()),
+			zap.Error(err),
+		)
 	}
 	return err
 }

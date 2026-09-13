@@ -15,13 +15,21 @@ import (
 )
 
 type UseCase struct {
-	refreshes ports.RefreshTokenStore
-	clock     clock.Clock
-	tx        tx.Manager
+	refreshes    ports.RefreshTokenStore
+	clock        clock.Clock
+	transactions tx.Manager
 }
 
-func New(refreshes ports.RefreshTokenStore, clock clock.Clock, transactions tx.Manager) *UseCase {
-	return &UseCase{refreshes: refreshes, clock: clock, tx: transactions}
+func New(
+	refreshes ports.RefreshTokenStore,
+	clock clock.Clock,
+	transactions tx.Manager,
+) *UseCase {
+	return &UseCase{
+		refreshes:    refreshes,
+		clock:        clock,
+		transactions: transactions,
+	}
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
@@ -34,12 +42,17 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	fingerprint := observability.TokenFingerprint(cmd.RefreshToken)
 	hash, err := domain.NewTokenHash(tokenhash.Sum(cmd.RefreshToken))
 	if err != nil {
-		log.Error("failed to hash refresh token", zap.String("stage", "hash_refresh_token"), zap.String("refresh_token_fp", fingerprint), zap.Error(err))
+		log.Error(
+			"failed to hash refresh token",
+			zap.String("stage", "hash_refresh_token"),
+			zap.String("refresh_token_fp", fingerprint),
+			zap.Error(err),
+		)
 		return err
 	}
 	now := uc.clock.Now()
 	accountID := ""
-	err = uc.tx.Within(ctx, func(ctx context.Context) error {
+	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		token, err := uc.refreshes.ByHashForUpdate(ctx, hash)
 		if errors.Is(err, ports.ErrRefreshTokenNotFound) {
 			return nil
@@ -57,9 +70,19 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		return uc.refreshes.Update(ctx, token)
 	})
 	if err != nil {
-		log.Error("failed to revoke refresh token", zap.String("stage", "revoke_refresh_token"), zap.String("refresh_token_fp", fingerprint), zap.Error(err))
+		log.Error(
+			"failed to revoke refresh token",
+			zap.String("stage", "revoke_refresh_token"),
+			zap.String("refresh_token_fp", fingerprint),
+			zap.Error(err),
+		)
 		return err
 	}
-	log.Info("logout succeeded", zap.String("stage", "logout_complete"), zap.String("account_id", accountID), zap.String("refresh_token_fp", fingerprint))
+	log.Info(
+		"logout succeeded",
+		zap.String("stage", "logout_complete"),
+		zap.String("account_id", accountID),
+		zap.String("refresh_token_fp", fingerprint),
+	)
 	return nil
 }

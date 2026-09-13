@@ -17,8 +17,14 @@ type UseCase struct {
 	authorizer  *authorize.Checker
 }
 
-func New(permissionStore ports.PermissionStore, authorizer *authorize.Checker) *UseCase {
-	return &UseCase{permissions: permissionStore, authorizer: authorizer}
+func New(
+	permissionStore ports.PermissionStore,
+	authorizer *authorize.Checker,
+) *UseCase {
+	return &UseCase{
+		permissions: permissionStore,
+		authorizer:  authorizer,
+	}
 }
 
 type Result struct {
@@ -37,7 +43,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	}
 	items, next, err := uc.permissions.List(ctx, cmd.Search, cmd.Cursor, cmd.Limit)
 	if err != nil {
-		log.Error("failed to list permissions", zap.String("stage", "list_permissions"), zap.Error(err))
+		log.Error(
+			"failed to list permissions",
+			zap.String("stage", "list_permissions"),
+			zap.Error(err),
+		)
 		return Result{}, err
 	}
 	for _, permission := range items {

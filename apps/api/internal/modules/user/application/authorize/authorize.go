@@ -31,8 +31,12 @@ type Checker struct {
 	reader Reader
 }
 
-func NewChecker(reader Reader) *Checker {
-	return &Checker{reader: reader}
+func NewChecker(
+	reader Reader,
+) *Checker {
+	return &Checker{
+		reader: reader,
+	}
 }
 
 func (c *Checker) Check(ctx context.Context, userID domain.UserID, key string) error {
@@ -48,13 +52,23 @@ func (c *Checker) Check(ctx context.Context, userID domain.UserID, key string) e
 		if decision(grants.Direct, key) == enums.PermissionEffectAllow {
 			return nil
 		}
-		log.Warn("global authorization denied", zap.String("stage", "authorize"), zap.String("actor_id", userID.String()), zap.String("permission", key))
+		log.Warn(
+			"global authorization denied",
+			zap.String("stage", "authorize"),
+			zap.String("actor_id", userID.String()),
+			zap.String("permission", key),
+		)
 		return ErrForbidden
 	}
 	if direct := decision(grants.Direct, key); direct == enums.PermissionEffectAllow {
 		return nil
 	} else if direct == enums.PermissionEffectDeny || roleDecision(grants, key) != enums.PermissionEffectAllow {
-		log.Warn("global authorization denied", zap.String("stage", "authorize"), zap.String("actor_id", userID.String()), zap.String("permission", key))
+		log.Warn(
+			"global authorization denied",
+			zap.String("stage", "authorize"),
+			zap.String("actor_id", userID.String()),
+			zap.String("permission", key),
+		)
 		return ErrForbidden
 	}
 	return nil

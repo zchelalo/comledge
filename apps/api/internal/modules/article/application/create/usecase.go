@@ -10,6 +10,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
+	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
 	"uuid"
 )
@@ -26,8 +27,28 @@ type UseCase struct {
 	transactions tx.Manager
 }
 
-func New(articles ports.ArticleStore, versions ports.VersionStore, types ports.CatalogStore, sections ports.SectionStore, authorizer *authorize.Checker, audit ports.AuditAppender, transactions tx.Manager, ids idgen.Generator, clock clock.Clock) *UseCase {
-	return &UseCase{articles: articles, versions: versions, types: types, sections: sections, authorizer: authorizer, audit: audit, transactions: transactions, ids: ids, clock: clock}
+func New(
+	articles ports.ArticleStore,
+	versions ports.VersionStore,
+	types ports.CatalogStore,
+	sections ports.SectionStore,
+	authorizer *authorize.Checker,
+	audit ports.AuditAppender,
+	transactions tx.Manager,
+	ids idgen.Generator,
+	clock clock.Clock,
+) *UseCase {
+	return &UseCase{
+		articles:     articles,
+		versions:     versions,
+		types:        types,
+		sections:     sections,
+		authorizer:   authorizer,
+		audit:        audit,
+		transactions: transactions,
+		ids:          ids,
+		clock:        clock,
+	}
 }
 
 type Result struct {
@@ -67,8 +88,13 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	if _, err = uc.types.ArticleLevelByID(ctx, levelID); err != nil {
 		return Result{}, err
 	}
-	if err = uc.authorizer.CheckTypeLevel(ctx, actor, typeID, levelID, "article.create"); err != nil {
-		log.Warn("article creation denied", zap.String("stage", "authorize"), zap.String("actor_id", actor.String()), zap.String("permission", "article.create"))
+	if err = uc.authorizer.CheckTypeLevel(ctx, actor, typeID, levelID, permissions.ArticleCreate); err != nil {
+		log.Warn(
+			"article creation denied",
+			zap.String("stage", "authorize"),
+			zap.String("actor_id", actor.String()),
+			zap.String("permission", permissions.ArticleCreate),
+		)
 		return Result{}, err
 	}
 	var section *domain.SectionID
@@ -96,32 +122,64 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	work := func(ctx context.Context) error {
+	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		if err = uc.articles.Create(ctx, article); err != nil {
-			log.Error("failed to create article", zap.String("stage", "create_article"), zap.String("actor_id", actor.String()), zap.Error(err))
+			log.Error(
+				"failed to create article",
+				zap.String("stage", "create_article"),
+				zap.String("actor_id", actor.String()),
+				zap.Error(err),
+			)
 			return err
 		}
 		if err = uc.versions.Create(ctx, version); err != nil {
-			log.Error("failed to create article version", zap.String("stage", "create_version"), zap.String("article_id", article.ID().String()), zap.Error(err))
+			log.Error(
+				"failed to create article version",
+				zap.String("stage", "create_version"),
+				zap.String("article_id", article.ID().String()),
+				zap.Error(err),
+			)
 			return err
 		}
 		if err = article.SetDraftVersion(versionID, now); err != nil {
 			return err
 		}
 		if err = uc.articles.Update(ctx, article); err != nil {
-			log.Error("failed to set article draft", zap.String("stage", "set_draft_version"), zap.String("article_id", article.ID().String()), zap.Error(err))
+			log.Error(
+				"failed to set article draft",
+				zap.String("stage", "set_draft_version"),
+				zap.String("article_id", article.ID().String()),
+				zap.Error(err),
+			)
 			return err
 		}
-		if err = uc.audit.Append(ctx, ports.AuditEvent{ActorID: actor, Action: "article.created", EntityType: "article", EntityID: ptrUUID(article.ID().UUID()), CreatedAt: now}); err != nil {
-			log.Error("failed to append article audit", zap.String("stage", "append_audit"), zap.String("article_id", article.ID().String()), zap.Error(err))
+		if err = uc.audit.Append(ctx, ports.AuditEvent{
+			ActorID:    actor,
+			Action:     "article.created",
+			EntityType: "article",
+			EntityID:   ptrUUID(article.ID().UUID()),
+			CreatedAt:  now,
+		}); err != nil {
+			log.Error(
+				"failed to append article audit",
+				zap.String("stage", "append_audit"),
+				zap.String("article_id", article.ID().String()),
+				zap.Error(err),
+			)
 			return err
 		}
 		return nil
-	}
-	if err = uc.transactions.Within(ctx, work); err != nil {
+	})
+	if err != nil {
 		return Result{}, err
 	}
-	log.Info("article created", zap.String("stage", "create_complete"), zap.String("actor_id", actor.String()), zap.String("article_id", article.ID().String()), zap.String("version_id", version.ID().String()))
+	log.Info(
+		"article created",
+		zap.String("stage", "create_complete"),
+		zap.String("actor_id", actor.String()),
+		zap.String("article_id", article.ID().String()),
+		zap.String("version_id", version.ID().String()),
+	)
 	return Result{Article: article, Version: version}, nil
 }
 

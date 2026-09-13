@@ -16,8 +16,14 @@ type UseCase struct {
 	authorizer *authorize.Checker
 }
 
-func New(users ports.UserStore, authorizer *authorize.Checker) *UseCase {
-	return &UseCase{users: users, authorizer: authorizer}
+func New(
+	users ports.UserStore,
+	authorizer *authorize.Checker,
+) *UseCase {
+	return &UseCase{
+		users:      users,
+		authorizer: authorizer,
+	}
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.User, error) {
@@ -35,7 +41,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.User, error
 	}
 	user, err := uc.users.ByID(ctx, target)
 	if err != nil {
-		log.Error("failed to load user", zap.String("stage", "load_user"), zap.String("user_id", target.String()), zap.Error(err))
+		log.Error(
+			"failed to load user",
+			zap.String("stage", "load_user"),
+			zap.String("user_id", target.String()),
+			zap.Error(err),
+		)
 		return domain.User{}, err
 	}
 	return user, nil

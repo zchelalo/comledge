@@ -21,8 +21,22 @@ type UseCase struct {
 	clock        clock.Clock
 }
 
-func New(users ports.UserStore, authorizer *authorize.Checker, superadminGuard *superadmin.Guard, audit ports.AuditAppender, transactions tx.Manager, clock clock.Clock) *UseCase {
-	return &UseCase{users: users, authorizer: authorizer, superadmin: superadminGuard, audit: audit, transactions: transactions, clock: clock}
+func New(
+	users ports.UserStore,
+	authorizer *authorize.Checker,
+	superadminGuard *superadmin.Guard,
+	audit ports.AuditAppender,
+	transactions tx.Manager,
+	clock clock.Clock,
+) *UseCase {
+	return &UseCase{
+		users:        users,
+		authorizer:   authorizer,
+		superadmin:   superadminGuard,
+		audit:        audit,
+		transactions: transactions,
+		clock:        clock,
+	}
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
@@ -63,6 +77,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			return err
 		}
 		id := target.UUID()
-		return uc.audit.Append(ctx, ports.AuditEvent{ActorID: actor.UUID(), Action: "user.deactivated", EntityType: "user", EntityID: &id, CreatedAt: now})
+		return uc.audit.Append(ctx, ports.AuditEvent{
+			ActorID:    actor.UUID(),
+			Action:     "user.deactivated",
+			EntityType: "user",
+			EntityID:   &id,
+			CreatedAt:  now,
+		})
 	})
 }

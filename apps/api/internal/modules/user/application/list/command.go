@@ -3,7 +3,8 @@ package list
 import "uuid"
 
 type Command struct {
-	ActorID        uuid.UUID
-	Search, Cursor string
-	Limit          int32
+	ActorID uuid.UUID
+	Search  string
+	Cursor  string
+	Limit   int32
 }

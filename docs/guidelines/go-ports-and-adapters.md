@@ -35,3 +35,13 @@ The API is a single Go process. `internal/modules` separates domain ownership; t
 - Login must use the same externally observable log message for an unknown email, deleted account, and incorrect password; do not create an existence oracle in logs.
 - HTTP request logging belongs to middleware. Application logging belongs to use cases; do not inject `*zap.Logger` into use-case constructors.
 - Leave a blank line between logical stages inside application methods. Do not compress validation, authorization, persistence, or logging statements onto one line.
+
+## Application use cases
+
+- Each use case has its own package under `application/<usecase>` and exposes one primary `Execute` method. Do not group unrelated CRUD operations in one application package.
+- Keep Go source files below 300 lines. Split implementation details into files in the same use-case package when necessary; do not merge multiple use cases to avoid a new file.
+- Use multiline constructors and command/result fields, with one dependency or field per line. Name transaction dependencies `transactions` and place them with the other infrastructure dependencies.
+- Keep short transaction bodies inline. Extract a long transaction body into a private method in the same package, preferably receiving a named argument struct rather than many positional parameters. Preserve lock ordering and the complete mutation-plus-audit transaction boundary.
+- Avoid dispatching application behavior with string or boolean flags. Separate use-case packages should express the operation and its permission explicitly.
+- When a mutation reports `changed == false`, do not append an audit event or emit an `Info` success log; use a `Debug` no-op stage instead.
+- Mutation tests should cover the transaction boundary, lock ordering, mutation, audit ordering, and the no-op path.

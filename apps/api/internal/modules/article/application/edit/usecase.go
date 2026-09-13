@@ -16,18 +16,36 @@ import (
 )
 
 type UseCase struct {
-	articles   ports.ArticleStore
-	versions   ports.VersionStore
-	catalog    ports.CatalogStore
-	authorizer *authorize.Checker
-	audit      ports.AuditAppender
-	tx         tx.Manager
-	ids        idgen.Generator
-	clock      clock.Clock
+	articles     ports.ArticleStore
+	versions     ports.VersionStore
+	catalog      ports.CatalogStore
+	authorizer   *authorize.Checker
+	audit        ports.AuditAppender
+	transactions tx.Manager
+	ids          idgen.Generator
+	clock        clock.Clock
 }
 
-func New(articles ports.ArticleStore, versions ports.VersionStore, catalog ports.CatalogStore, authorizer *authorize.Checker, audit ports.AuditAppender, transactions tx.Manager, ids idgen.Generator, clock clock.Clock) *UseCase {
-	return &UseCase{articles: articles, versions: versions, catalog: catalog, authorizer: authorizer, audit: audit, tx: transactions, ids: ids, clock: clock}
+func New(
+	articles ports.ArticleStore,
+	versions ports.VersionStore,
+	catalog ports.CatalogStore,
+	authorizer *authorize.Checker,
+	audit ports.AuditAppender,
+	transactions tx.Manager,
+	ids idgen.Generator,
+	clock clock.Clock,
+) *UseCase {
+	return &UseCase{
+		articles:     articles,
+		versions:     versions,
+		catalog:      catalog,
+		authorizer:   authorizer,
+		audit:        audit,
+		transactions: transactions,
+		ids:          ids,
+		clock:        clock,
+	}
 }
 
 type Result struct {
@@ -51,7 +69,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	}
 	now := uc.clock.Now()
 	var result Result
-	err = uc.tx.Within(ctx, func(ctx context.Context) error {
+	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		article, err := uc.articles.ByIDForUpdate(ctx, articleID)
 		if err != nil {
 			return err
@@ -103,16 +121,33 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 			return err
 		}
 		id := article.ID().UUID()
-		if err := uc.audit.Append(ctx, ports.AuditEvent{ActorID: actor, Action: "article.edited", EntityType: "article", EntityID: &id, CreatedAt: now}); err != nil {
+		if err := uc.audit.Append(ctx, ports.AuditEvent{
+			ActorID:    actor,
+			Action:     "article.edited",
+			EntityType: "article",
+			EntityID:   &id,
+			CreatedAt:  now,
+		}); err != nil {
 			return err
 		}
 		result = Result{Article: article, Version: version}
 		return nil
 	})
 	if err != nil {
-		log.Error("failed to edit article", zap.String("stage", "edit_article"), zap.String("article_id", articleID.String()), zap.Error(err))
+		log.Error(
+			"failed to edit article",
+			zap.String("stage", "edit_article"),
+			zap.String("article_id", articleID.String()),
+			zap.Error(err),
+		)
 		return Result{}, err
 	}
-	log.Info("article edited", zap.String("stage", "edit_complete"), zap.String("actor_id", actor.String()), zap.String("article_id", articleID.String()), zap.String("version_id", result.Version.ID().String()))
+	log.Info(
+		"article edited",
+		zap.String("stage", "edit_complete"),
+		zap.String("actor_id", actor.String()),
+		zap.String("article_id", articleID.String()),
+		zap.String("version_id", result.Version.ID().String()),
+	)
 	return result, err
 }

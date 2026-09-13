@@ -17,17 +17,33 @@ import (
 )
 
 type UseCase struct {
-	credentials ports.CredentialStore
-	issuer      ports.TokenIssuer
-	refreshes   ports.RefreshTokenStore
-	ids         idgen.Generator
-	clock       clock.Clock
-	tx          tx.Manager
-	refreshTTL  time.Duration
+	credentials  ports.CredentialStore
+	issuer       ports.TokenIssuer
+	refreshes    ports.RefreshTokenStore
+	ids          idgen.Generator
+	clock        clock.Clock
+	transactions tx.Manager
+	refreshTTL   time.Duration
 }
 
-func New(credentials ports.CredentialStore, issuer ports.TokenIssuer, refreshes ports.RefreshTokenStore, ids idgen.Generator, clock clock.Clock, transactions tx.Manager, refreshTTL time.Duration) *UseCase {
-	return &UseCase{credentials: credentials, issuer: issuer, refreshes: refreshes, ids: ids, clock: clock, tx: transactions, refreshTTL: refreshTTL}
+func New(
+	credentials ports.CredentialStore,
+	issuer ports.TokenIssuer,
+	refreshes ports.RefreshTokenStore,
+	ids idgen.Generator,
+	clock clock.Clock,
+	transactions tx.Manager,
+	refreshTTL time.Duration,
+) *UseCase {
+	return &UseCase{
+		credentials:  credentials,
+		issuer:       issuer,
+		refreshes:    refreshes,
+		ids:          ids,
+		clock:        clock,
+		transactions: transactions,
+		refreshTTL:   refreshTTL,
+	}
 }
 
 type Result struct {
@@ -49,7 +65,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	}
 	now := uc.clock.Now()
 	var result Result
-	err = uc.tx.Within(ctx, func(ctx context.Context) error {
+	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		token, err := uc.refreshes.ByHashForUpdate(ctx, hash)
 		if errors.Is(err, ports.ErrRefreshTokenNotFound) || err == nil && !token.IsUsable(now) {
 			return ErrInvalidRefreshToken
@@ -95,12 +111,27 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	})
 	if err != nil {
 		if errors.Is(err, ErrInvalidRefreshToken) {
-			log.Warn("refresh rejected", zap.String("stage", "refresh_token"), zap.String("refresh_token_fp", fingerprint))
+			log.Warn(
+				"refresh rejected",
+				zap.String("stage", "refresh_token"),
+				zap.String("refresh_token_fp", fingerprint),
+			)
 		} else {
-			log.Error("refresh failed", zap.String("stage", "refresh_token"), zap.String("refresh_token_fp", fingerprint), zap.Error(err))
+			log.Error(
+				"refresh failed",
+				zap.String("stage", "refresh_token"),
+				zap.String("refresh_token_fp", fingerprint),
+				zap.Error(err),
+			)
 		}
 		return Result{}, err
 	}
-	log.Info("token refreshed", zap.String("stage", "refresh_complete"), zap.String("account_id", result.AccountID.String()), zap.String("access_token_fp", observability.TokenFingerprint(result.AccessToken)), zap.String("refresh_token_fp", fingerprint))
+	log.Info(
+		"token refreshed",
+		zap.String("stage", "refresh_complete"),
+		zap.String("account_id", result.AccountID.String()),
+		zap.String("access_token_fp", observability.TokenFingerprint(result.AccessToken)),
+		zap.String("refresh_token_fp", fingerprint),
+	)
 	return result, nil
 }

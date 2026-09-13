@@ -21,8 +21,20 @@ type UseCase struct {
 	clock      clock.Clock
 }
 
-func New(articles ports.ArticleStore, versions ports.VersionStore, catalog ports.CatalogStore, authorizer *authorize.Checker, clock clock.Clock) *UseCase {
-	return &UseCase{articles: articles, versions: versions, catalog: catalog, authorizer: authorizer, clock: clock}
+func New(
+	articles ports.ArticleStore,
+	versions ports.VersionStore,
+	catalog ports.CatalogStore,
+	authorizer *authorize.Checker,
+	clock clock.Clock,
+) *UseCase {
+	return &UseCase{
+		articles:   articles,
+		versions:   versions,
+		catalog:    catalog,
+		authorizer: authorizer,
+		clock:      clock,
+	}
 }
 
 type Result struct {
@@ -39,7 +51,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	}
 	articleID, err := domain.NewArticleID(cmd.ArticleID)
 	if err != nil {
-		log.Warn("invalid article id", zap.String("stage", "validate_input"), zap.String("actor_id", actor.String()))
+		log.Warn(
+			"invalid article id",
+			zap.String("stage", "validate_input"),
+			zap.String("actor_id", actor.String()),
+		)
 		return Result{}, err
 	}
 	article, err := uc.articles.ByID(ctx, articleID)

@@ -12,8 +12,14 @@ type Guard struct {
 	permissionID domain.PermissionID
 }
 
-func NewGuard(store ports.SuperadminStore, permissionID domain.PermissionID) *Guard {
-	return &Guard{store: store, permissionID: permissionID}
+func NewGuard(
+	store ports.SuperadminStore,
+	permissionID domain.PermissionID,
+) *Guard {
+	return &Guard{
+		store:        store,
+		permissionID: permissionID,
+	}
 }
 
 func (guard *Guard) Lock(ctx context.Context) error {

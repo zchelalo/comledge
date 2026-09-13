@@ -30,8 +30,14 @@ type UseCase struct {
 	authorizer Authorizer
 }
 
-func New(audit ports.AuditStore, authorizer Authorizer) *UseCase {
-	return &UseCase{audit: audit, authorizer: authorizer}
+func New(
+	audit ports.AuditStore,
+	authorizer Authorizer,
+) *UseCase {
+	return &UseCase{
+		audit:      audit,
+		authorizer: authorizer,
+	}
 }
 
 type Result struct {
@@ -53,12 +59,22 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		return Result{}, ErrInvalidEntityType
 	}
 	if err = uc.authorizer.CheckAuditAccess(ctx, AccessRequest{ActorID: actor.UUID(), EntityType: cmd.EntityType, EntityID: cmd.EntityID}); err != nil {
-		log.Warn("audit access denied", zap.String("stage", "authorize"), zap.String("actor_id", actor.String()), zap.String("entity_type", cmd.EntityType))
+		log.Warn(
+			"audit access denied",
+			zap.String("stage", "authorize"),
+			zap.String("actor_id", actor.String()),
+			zap.String("entity_type", cmd.EntityType),
+		)
 		return Result{}, err
 	}
 	events, next, err := uc.audit.ListByEntity(ctx, cmd.EntityType, cmd.EntityID, cmd.Cursor, cmd.Limit)
 	if err != nil {
-		log.Error("failed to list audit events", zap.String("stage", "list_audit"), zap.String("entity_type", cmd.EntityType), zap.Error(err))
+		log.Error(
+			"failed to list audit events",
+			zap.String("stage", "list_audit"),
+			zap.String("entity_type", cmd.EntityType),
+			zap.Error(err),
+		)
 		return Result{}, err
 	}
 	return Result{Events: events, NextCursor: next}, nil

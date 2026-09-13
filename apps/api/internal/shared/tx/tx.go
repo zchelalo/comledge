@@ -2,10 +2,11 @@ package tx
 
 import (
 	"context"
+	"time"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
-	"time"
 )
 
 type Manager interface {
@@ -20,9 +21,13 @@ type DBTX interface {
 
 type contextKey struct{}
 
-type ContextDBTX struct{ fallback DBTX }
+type ContextDBTX struct {
+	fallback DBTX
+}
 
-func NewContextDBTX(fallback DBTX) *ContextDBTX { return &ContextDBTX{fallback: fallback} }
+func NewContextDBTX(fallback DBTX) *ContextDBTX {
+	return &ContextDBTX{fallback: fallback}
+}
 
 func (db *ContextDBTX) current(ctx context.Context) DBTX {
 	if database, ok := ctx.Value(contextKey{}).(DBTX); ok && database != nil {
@@ -49,9 +54,11 @@ type PostgresManager struct {
 	}
 }
 
-func NewPostgresManager(pool interface {
-	Begin(context.Context) (pgx.Tx, error)
-}) *PostgresManager {
+func NewPostgresManager(
+	pool interface {
+		Begin(context.Context) (pgx.Tx, error)
+	},
+) *PostgresManager {
 	return &PostgresManager{pool: pool}
 }
 

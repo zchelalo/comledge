@@ -55,8 +55,12 @@ func (c *Checker) CheckGlobal(ctx context.Context, userID domain.UserID, permiss
 	return ErrForbidden
 }
 
-func NewChecker(reader Reader) *Checker {
-	return &Checker{reader: reader}
+func NewChecker(
+	reader Reader,
+) *Checker {
+	return &Checker{
+		reader: reader,
+	}
 }
 
 func (c *Checker) CheckTypeLevel(ctx context.Context, userID domain.UserID, typeID domain.ArticleTypeID, levelID domain.ArticleLevelID, permission string) error {

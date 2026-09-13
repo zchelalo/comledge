@@ -16,17 +16,33 @@ import (
 )
 
 type UseCase struct {
-	articles   ports.ArticleStore
-	versions   ports.VersionStore
-	catalog    ports.CatalogStore
-	authorizer *authorize.Checker
-	audit      ports.AuditAppender
-	tx         tx.Manager
-	clock      clock.Clock
+	articles     ports.ArticleStore
+	versions     ports.VersionStore
+	catalog      ports.CatalogStore
+	authorizer   *authorize.Checker
+	audit        ports.AuditAppender
+	transactions tx.Manager
+	clock        clock.Clock
 }
 
-func New(articles ports.ArticleStore, versions ports.VersionStore, catalog ports.CatalogStore, authorizer *authorize.Checker, audit ports.AuditAppender, transactions tx.Manager, clock clock.Clock) *UseCase {
-	return &UseCase{articles: articles, versions: versions, catalog: catalog, authorizer: authorizer, audit: audit, tx: transactions, clock: clock}
+func New(
+	articles ports.ArticleStore,
+	versions ports.VersionStore,
+	catalog ports.CatalogStore,
+	authorizer *authorize.Checker,
+	audit ports.AuditAppender,
+	transactions tx.Manager,
+	clock clock.Clock,
+) *UseCase {
+	return &UseCase{
+		articles:     articles,
+		versions:     versions,
+		catalog:      catalog,
+		authorizer:   authorizer,
+		audit:        audit,
+		transactions: transactions,
+		clock:        clock,
+	}
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
@@ -41,7 +57,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	}
 	now := uc.clock.Now()
 	changed := false
-	err = uc.tx.Within(ctx, func(ctx context.Context) error {
+	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		article, err := uc.articles.ByIDForUpdate(ctx, articleID)
 		if err != nil {
 			return err
@@ -88,16 +104,37 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if err != nil {
 			return err
 		}
-		return uc.audit.Append(ctx, ports.AuditEvent{ActorID: actor, Action: "article.archived", EntityType: "article", EntityID: &id, Metadata: metadata, CreatedAt: now})
+		return uc.audit.Append(ctx, ports.AuditEvent{
+			ActorID:    actor,
+			Action:     "article.archived",
+			EntityType: "article",
+			EntityID:   &id,
+			Metadata:   metadata,
+			CreatedAt:  now,
+		})
 	})
 	if err != nil {
-		log.Error("failed to archive article", zap.String("stage", "archive_article"), zap.String("article_id", articleID.String()), zap.Error(err))
+		log.Error(
+			"failed to archive article",
+			zap.String("stage", "archive_article"),
+			zap.String("article_id", articleID.String()),
+			zap.Error(err),
+		)
 		return err
 	}
 	if changed {
-		log.Info("article archived", zap.String("stage", "archive_article_complete"), zap.String("actor_id", actor.String()), zap.String("article_id", articleID.String()))
+		log.Info(
+			"article archived",
+			zap.String("stage", "archive_article_complete"),
+			zap.String("actor_id", actor.String()),
+			zap.String("article_id", articleID.String()),
+		)
 	} else {
-		log.Debug("article already archived", zap.String("stage", "archive_article_noop"), zap.String("article_id", articleID.String()))
+		log.Debug(
+			"article already archived",
+			zap.String("stage", "archive_article_noop"),
+			zap.String("article_id", articleID.String()),
+		)
 	}
 	return nil
 }

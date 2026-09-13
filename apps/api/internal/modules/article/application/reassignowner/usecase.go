@@ -15,17 +15,33 @@ import (
 )
 
 type UseCase struct {
-	articles   ports.ArticleStore
-	catalog    ports.CatalogStore
-	users      ports.UserReferenceRepository
-	authorizer *authorize.Checker
-	audit      ports.AuditAppender
-	tx         tx.Manager
-	clock      clock.Clock
+	articles     ports.ArticleStore
+	catalog      ports.CatalogStore
+	users        ports.UserReferenceRepository
+	authorizer   *authorize.Checker
+	audit        ports.AuditAppender
+	transactions tx.Manager
+	clock        clock.Clock
 }
 
-func New(articles ports.ArticleStore, catalog ports.CatalogStore, users ports.UserReferenceRepository, authorizer *authorize.Checker, audit ports.AuditAppender, transactions tx.Manager, clock clock.Clock) *UseCase {
-	return &UseCase{articles: articles, catalog: catalog, users: users, authorizer: authorizer, audit: audit, tx: transactions, clock: clock}
+func New(
+	articles ports.ArticleStore,
+	catalog ports.CatalogStore,
+	users ports.UserReferenceRepository,
+	authorizer *authorize.Checker,
+	audit ports.AuditAppender,
+	transactions tx.Manager,
+	clock clock.Clock,
+) *UseCase {
+	return &UseCase{
+		articles:     articles,
+		catalog:      catalog,
+		users:        users,
+		authorizer:   authorizer,
+		audit:        audit,
+		transactions: transactions,
+		clock:        clock,
+	}
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
@@ -44,7 +60,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	}
 	now := uc.clock.Now()
 	changed := false
-	err = uc.tx.Within(ctx, func(ctx context.Context) error {
+	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		article, err := uc.articles.ByIDForUpdate(ctx, articleID)
 		if err != nil {
 			return err
@@ -80,16 +96,39 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			return err
 		}
 		id := article.ID().UUID()
-		return uc.audit.Append(ctx, ports.AuditEvent{ActorID: actor, Action: "article.owner_reassigned", EntityType: "article", EntityID: &id, Metadata: metadata, CreatedAt: now})
+		return uc.audit.Append(ctx, ports.AuditEvent{
+			ActorID:    actor,
+			Action:     "article.owner_reassigned",
+			EntityType: "article",
+			EntityID:   &id,
+			Metadata:   metadata,
+			CreatedAt:  now,
+		})
 	})
 	if err != nil {
-		log.Error("failed to reassign article owner", zap.String("stage", "reassign_owner"), zap.String("article_id", articleID.String()), zap.Error(err))
+		log.Error(
+			"failed to reassign article owner",
+			zap.String("stage", "reassign_owner"),
+			zap.String("article_id", articleID.String()),
+			zap.Error(err),
+		)
 		return err
 	}
 	if changed {
-		log.Info("article owner reassigned", zap.String("stage", "reassign_owner_complete"), zap.String("actor_id", actor.String()), zap.String("article_id", articleID.String()), zap.String("owner_id", ownerID.String()))
+		log.Info(
+			"article owner reassigned",
+			zap.String("stage", "reassign_owner_complete"),
+			zap.String("actor_id", actor.String()),
+			zap.String("article_id", articleID.String()),
+			zap.String("owner_id", ownerID.String()),
+		)
 	} else {
-		log.Debug("article owner already assigned", zap.String("stage", "reassign_owner_noop"), zap.String("article_id", articleID.String()), zap.String("owner_id", ownerID.String()))
+		log.Debug(
+			"article owner already assigned",
+			zap.String("stage", "reassign_owner_noop"),
+			zap.String("article_id", articleID.String()),
+			zap.String("owner_id", ownerID.String()),
+		)
 	}
 	return nil
 }
