@@ -13,7 +13,7 @@ implemented.
 | Article-specific ACL | Yes | Partial | Partial (article grants) | Yes |
 | Article/version lifecycle | Yes | Partial | Partial (create, publish, authorize) | Yes |
 | Sections and catalog lists | Yes | Partial | Partial (sections) | Partial (sections) |
-| Search and cursor pagination | Partial | Partial | No | No |
+| Search and cursor pagination | Partial | Partial | Partial (ACL-filtered article search) | Partial (articles) |
 | Audit append/list | Yes | Partial | Partial (list by entity) | Yes |
 | Workflows and task states | No | No | No | No |
 | Custom fields | No | No | No | No |

@@ -115,9 +115,14 @@ func (q *Queries) GetArticleByIDForUpdate(ctx context.Context, id uuid.UUID) (Ar
 }
 
 const listArticles = `-- name: ListArticles :many
-SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at
+SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at,
+       COALESCE(v.title, '') AS title
 FROM articles a
-LEFT JOIN article_versions v ON v.id = a.published_version_id AND v.article_id = a.id
+JOIN article_types t ON t.id = a.article_type_id AND t.deleted_at IS NULL
+LEFT JOIN article_versions v ON v.id = CASE
+  WHEN NOT t.requires_publication AND a.draft_version_id IS NOT NULL THEN a.draft_version_id
+  ELSE COALESCE(a.published_version_id, a.draft_version_id)
+END AND v.article_id = a.id
 WHERE a.deleted_at IS NULL
   AND a.archived_at IS NULL
   AND ($1::uuid IS NULL OR a.section_id = $1::uuid)
@@ -125,9 +130,11 @@ WHERE a.deleted_at IS NULL
   AND ($3::uuid IS NULL OR a.article_level_id = $3::uuid)
   AND ($4::uuid IS NULL OR a.owner_id = $4::uuid)
   AND ($5::uuid IS NULL OR a.id < $5::uuid)
-  AND ($6::text IS NULL OR COALESCE(v.title, '') ILIKE '%' || $6::text || '%' OR COALESCE(v.content_text, '') ILIKE '%' || $6::text || '%')
+  AND ($6::text IS NULL
+    OR COALESCE(v.title, '') ILIKE '%' || $6::text || '%'
+    OR ($7::bool AND COALESCE(v.content_text, '') ILIKE '%' || $6::text || '%'))
 ORDER BY a.id DESC
-LIMIT $7::int
+LIMIT $8::int
 `
 
 type ListArticlesParams struct {
@@ -137,10 +144,29 @@ type ListArticlesParams struct {
 	OwnerID        *uuid.UUID  `json:"owner_id"`
 	CursorID       *uuid.UUID  `json:"cursor_id"`
 	Search         pgtype.Text `json:"search"`
+	InContent      bool        `json:"in_content"`
 	LimitCount     int32       `json:"limit_count"`
 }
 
-func (q *Queries) ListArticles(ctx context.Context, arg ListArticlesParams) ([]Article, error) {
+type ListArticlesRow struct {
+	ID                 uuid.UUID          `json:"id"`
+	Slug               string             `json:"slug"`
+	ArticleTypeID      uuid.UUID          `json:"article_type_id"`
+	ArticleLevelID     uuid.UUID          `json:"article_level_id"`
+	SectionID          *uuid.UUID         `json:"section_id"`
+	CreatedBy          uuid.UUID          `json:"created_by"`
+	OwnerID            uuid.UUID          `json:"owner_id"`
+	PublishedVersionID *uuid.UUID         `json:"published_version_id"`
+	DraftVersionID     *uuid.UUID         `json:"draft_version_id"`
+	SortOrder          int32              `json:"sort_order"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt         pgtype.Timestamptz `json:"archived_at"`
+	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
+	Title              string             `json:"title"`
+}
+
+func (q *Queries) ListArticles(ctx context.Context, arg ListArticlesParams) ([]ListArticlesRow, error) {
 	rows, err := q.db.Query(ctx, listArticles,
 		arg.SectionID,
 		arg.ArticleTypeID,
@@ -148,15 +174,16 @@ func (q *Queries) ListArticles(ctx context.Context, arg ListArticlesParams) ([]A
 		arg.OwnerID,
 		arg.CursorID,
 		arg.Search,
+		arg.InContent,
 		arg.LimitCount,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Article{}
+	items := []ListArticlesRow{}
 	for rows.Next() {
-		var i Article
+		var i ListArticlesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Slug,
@@ -172,6 +199,7 @@ func (q *Queries) ListArticles(ctx context.Context, arg ListArticlesParams) ([]A
 			&i.UpdatedAt,
 			&i.ArchivedAt,
 			&i.DeletedAt,
+			&i.Title,
 		); err != nil {
 			return nil, err
 		}
@@ -184,9 +212,14 @@ func (q *Queries) ListArticles(ctx context.Context, arg ListArticlesParams) ([]A
 }
 
 const listArticlesPrevious = `-- name: ListArticlesPrevious :many
-SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at
+SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at,
+       COALESCE(v.title, '') AS title
 FROM articles a
-LEFT JOIN article_versions v ON v.id = a.published_version_id AND v.article_id = a.id
+JOIN article_types t ON t.id = a.article_type_id AND t.deleted_at IS NULL
+LEFT JOIN article_versions v ON v.id = CASE
+  WHEN NOT t.requires_publication AND a.draft_version_id IS NOT NULL THEN a.draft_version_id
+  ELSE COALESCE(a.published_version_id, a.draft_version_id)
+END AND v.article_id = a.id
 WHERE a.deleted_at IS NULL
   AND a.archived_at IS NULL
   AND ($1::uuid IS NULL OR a.section_id = $1::uuid)
@@ -194,9 +227,11 @@ WHERE a.deleted_at IS NULL
   AND ($3::uuid IS NULL OR a.article_level_id = $3::uuid)
   AND ($4::uuid IS NULL OR a.owner_id = $4::uuid)
   AND a.id > $5::uuid
-  AND ($6::text IS NULL OR COALESCE(v.title, '') ILIKE '%' || $6::text || '%' OR COALESCE(v.content_text, '') ILIKE '%' || $6::text || '%')
+  AND ($6::text IS NULL
+    OR COALESCE(v.title, '') ILIKE '%' || $6::text || '%'
+    OR ($7::bool AND COALESCE(v.content_text, '') ILIKE '%' || $6::text || '%'))
 ORDER BY a.id ASC
-LIMIT $7::int
+LIMIT $8::int
 `
 
 type ListArticlesPreviousParams struct {
@@ -206,10 +241,29 @@ type ListArticlesPreviousParams struct {
 	OwnerID        *uuid.UUID  `json:"owner_id"`
 	CursorID       uuid.UUID   `json:"cursor_id"`
 	Search         pgtype.Text `json:"search"`
+	InContent      bool        `json:"in_content"`
 	LimitCount     int32       `json:"limit_count"`
 }
 
-func (q *Queries) ListArticlesPrevious(ctx context.Context, arg ListArticlesPreviousParams) ([]Article, error) {
+type ListArticlesPreviousRow struct {
+	ID                 uuid.UUID          `json:"id"`
+	Slug               string             `json:"slug"`
+	ArticleTypeID      uuid.UUID          `json:"article_type_id"`
+	ArticleLevelID     uuid.UUID          `json:"article_level_id"`
+	SectionID          *uuid.UUID         `json:"section_id"`
+	CreatedBy          uuid.UUID          `json:"created_by"`
+	OwnerID            uuid.UUID          `json:"owner_id"`
+	PublishedVersionID *uuid.UUID         `json:"published_version_id"`
+	DraftVersionID     *uuid.UUID         `json:"draft_version_id"`
+	SortOrder          int32              `json:"sort_order"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt         pgtype.Timestamptz `json:"archived_at"`
+	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
+	Title              string             `json:"title"`
+}
+
+func (q *Queries) ListArticlesPrevious(ctx context.Context, arg ListArticlesPreviousParams) ([]ListArticlesPreviousRow, error) {
 	rows, err := q.db.Query(ctx, listArticlesPrevious,
 		arg.SectionID,
 		arg.ArticleTypeID,
@@ -217,15 +271,16 @@ func (q *Queries) ListArticlesPrevious(ctx context.Context, arg ListArticlesPrev
 		arg.OwnerID,
 		arg.CursorID,
 		arg.Search,
+		arg.InContent,
 		arg.LimitCount,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Article{}
+	items := []ListArticlesPreviousRow{}
 	for rows.Next() {
-		var i Article
+		var i ListArticlesPreviousRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Slug,
@@ -241,6 +296,7 @@ func (q *Queries) ListArticlesPrevious(ctx context.Context, arg ListArticlesPrev
 			&i.UpdatedAt,
 			&i.ArchivedAt,
 			&i.DeletedAt,
+			&i.Title,
 		); err != nil {
 			return nil, err
 		}

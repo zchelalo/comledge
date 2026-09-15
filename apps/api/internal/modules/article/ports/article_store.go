@@ -20,12 +20,18 @@ type ArticleListQuery struct {
 	ArticleLevelID *domain.ArticleLevelID
 	OwnerID        *domain.UserID
 	Search         string
+	InContent      bool
 	Cursor         string
 	Limit          int32
 }
 
 type ArticleListResult struct {
-	Articles   []domain.Article
+	Items      []ArticleListItem
 	NextCursor string
 	PrevCursor string
+}
+
+type ArticleListItem struct {
+	Article domain.Article
+	Title   string
 }

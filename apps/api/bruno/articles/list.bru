@@ -1,0 +1,15 @@
+meta {
+  name: List and search articles
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/articles?search=&in_content=false&limit=10&cursor={{cursor}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

@@ -17,6 +17,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/edit"
 	articleget "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/get"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsection"
+	articlelist "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/list"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticleacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticlelevelacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticletypeacl"
@@ -87,6 +88,7 @@ func wireArticle(deps dependencies, mdw *middleware.Middleware, cfg Config) *art
 		ListArticleACL:            listarticleacl.New(articles, catalog, permissionStore, authorizer),
 		ListArticleTypeACL:        listarticletypeacl.New(catalog, permissionStore, authorizer),
 		ListArticleLevelACL:       listarticlelevelacl.New(catalog, permissionStore, authorizer),
+		List:                      articlelist.New(articles, catalog, authorizer),
 		SetArticleUserPermissions: setarticleuserpermissions.New(articles, catalog, permissionStore, permissionReferences, userReferences, authorizer, audit, deps.transactions, deps.clock),
 		SetArticleRolePermissions: setarticlerolepermissions.New(articles, catalog, permissionStore, permissionReferences, roleReferences, authorizer, audit, deps.transactions, deps.clock),
 		SetUserTypePermissions:    setusertypepermissions.New(permissionStore, permissionReferences, userReferences, catalog, authorizer, audit, deps.transactions, deps.clock),

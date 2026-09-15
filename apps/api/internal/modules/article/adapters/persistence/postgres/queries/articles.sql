@@ -17,9 +17,14 @@ WHERE id = $1
 FOR UPDATE;
 
 -- name: ListArticles :many
-SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at
+SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at,
+       COALESCE(v.title, '') AS title
 FROM articles a
-LEFT JOIN article_versions v ON v.id = a.published_version_id AND v.article_id = a.id
+JOIN article_types t ON t.id = a.article_type_id AND t.deleted_at IS NULL
+LEFT JOIN article_versions v ON v.id = CASE
+  WHEN NOT t.requires_publication AND a.draft_version_id IS NOT NULL THEN a.draft_version_id
+  ELSE COALESCE(a.published_version_id, a.draft_version_id)
+END AND v.article_id = a.id
 WHERE a.deleted_at IS NULL
   AND a.archived_at IS NULL
   AND (sqlc.narg(section_id)::uuid IS NULL OR a.section_id = sqlc.narg(section_id)::uuid)
@@ -27,14 +32,21 @@ WHERE a.deleted_at IS NULL
   AND (sqlc.narg(article_level_id)::uuid IS NULL OR a.article_level_id = sqlc.narg(article_level_id)::uuid)
   AND (sqlc.narg(owner_id)::uuid IS NULL OR a.owner_id = sqlc.narg(owner_id)::uuid)
   AND (sqlc.narg(cursor_id)::uuid IS NULL OR a.id < sqlc.narg(cursor_id)::uuid)
-  AND (sqlc.narg(search)::text IS NULL OR COALESCE(v.title, '') ILIKE '%' || sqlc.narg(search)::text || '%' OR COALESCE(v.content_text, '') ILIKE '%' || sqlc.narg(search)::text || '%')
+  AND (sqlc.narg(search)::text IS NULL
+    OR COALESCE(v.title, '') ILIKE '%' || sqlc.narg(search)::text || '%'
+    OR (sqlc.arg(in_content)::bool AND COALESCE(v.content_text, '') ILIKE '%' || sqlc.narg(search)::text || '%'))
 ORDER BY a.id DESC
 LIMIT sqlc.arg(limit_count)::int;
 
 -- name: ListArticlesPrevious :many
-SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at
+SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at,
+       COALESCE(v.title, '') AS title
 FROM articles a
-LEFT JOIN article_versions v ON v.id = a.published_version_id AND v.article_id = a.id
+JOIN article_types t ON t.id = a.article_type_id AND t.deleted_at IS NULL
+LEFT JOIN article_versions v ON v.id = CASE
+  WHEN NOT t.requires_publication AND a.draft_version_id IS NOT NULL THEN a.draft_version_id
+  ELSE COALESCE(a.published_version_id, a.draft_version_id)
+END AND v.article_id = a.id
 WHERE a.deleted_at IS NULL
   AND a.archived_at IS NULL
   AND (sqlc.narg(section_id)::uuid IS NULL OR a.section_id = sqlc.narg(section_id)::uuid)
@@ -42,7 +54,9 @@ WHERE a.deleted_at IS NULL
   AND (sqlc.narg(article_level_id)::uuid IS NULL OR a.article_level_id = sqlc.narg(article_level_id)::uuid)
   AND (sqlc.narg(owner_id)::uuid IS NULL OR a.owner_id = sqlc.narg(owner_id)::uuid)
   AND a.id > sqlc.arg(cursor_id)::uuid
-  AND (sqlc.narg(search)::text IS NULL OR COALESCE(v.title, '') ILIKE '%' || sqlc.narg(search)::text || '%' OR COALESCE(v.content_text, '') ILIKE '%' || sqlc.narg(search)::text || '%')
+  AND (sqlc.narg(search)::text IS NULL
+    OR COALESCE(v.title, '') ILIKE '%' || sqlc.narg(search)::text || '%'
+    OR (sqlc.arg(in_content)::bool AND COALESCE(v.content_text, '') ILIKE '%' || sqlc.narg(search)::text || '%'))
 ORDER BY a.id ASC
 LIMIT sqlc.arg(limit_count)::int;
 

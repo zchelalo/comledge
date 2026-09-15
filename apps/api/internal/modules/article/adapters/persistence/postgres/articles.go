@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
@@ -17,11 +18,16 @@ type articleQueries interface {
 	CreateArticle(context.Context, articledb.CreateArticleParams) error
 	GetArticleByID(context.Context, uuid.UUID) (articledb.Article, error)
 	GetArticleByIDForUpdate(context.Context, uuid.UUID) (articledb.Article, error)
-	ListArticles(context.Context, articledb.ListArticlesParams) ([]articledb.Article, error)
-	ListArticlesPrevious(context.Context, articledb.ListArticlesPreviousParams) ([]articledb.Article, error)
+	ListArticles(context.Context, articledb.ListArticlesParams) ([]articledb.ListArticlesRow, error)
+	ListArticlesPrevious(context.Context, articledb.ListArticlesPreviousParams) ([]articledb.ListArticlesPreviousRow, error)
 	UpdateArticle(context.Context, articledb.UpdateArticleParams) (int64, error)
 }
 type ArticleRepository struct{ q articleQueries }
+
+type articleListRow struct {
+	article articledb.Article
+	title   string
+}
 
 func NewArticleRepository(db articledb.DBTX) *ArticleRepository {
 	return &ArticleRepository{q: articledb.New(tx.NewContextDBTX(db))}
@@ -83,67 +89,97 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 	if q.Limit <= 0 {
 		return ports.ArticleListResult{}, apperror.ErrInvalidLimit
 	}
-	cur := q.Cursor
-	var rows []articledb.Article
-	var e error
+	direction := ""
+	var cursorID uuid.UUID
+	if q.Cursor != "" {
+		cursor, err := decodeArticleCursor(q.Cursor)
+		if err != nil {
+			return ports.ArticleListResult{}, err
+		}
+		direction, cursorID = cursor.Direction, cursor.ID
+	}
+
+	var rows []articleListRow
 	filters := articleFilters(q)
-	if cur == "" {
-		rows, e = r.q.ListArticles(c, filters)
+	if direction == "previous" {
+		previous, err := r.q.ListArticlesPrevious(c, articledb.ListArticlesPreviousParams{SectionID: filters.SectionID, ArticleTypeID: filters.ArticleTypeID, ArticleLevelID: filters.ArticleLevelID, OwnerID: filters.OwnerID, CursorID: cursorID, Search: filters.Search, InContent: filters.InContent, LimitCount: filters.LimitCount})
+		if err != nil {
+			return ports.ArticleListResult{}, pgerrors.Map("article.ArticleRepository.List", err)
+		}
+		rows = make([]articleListRow, 0, len(previous))
+		for _, row := range previous {
+			rows = append(rows, articleListRow{article: articleFromPreviousRow(row), title: row.Title})
+		}
 	} else {
-		ac, er := decodeArticleCursor(cur)
-		if er != nil {
-			return ports.ArticleListResult{}, er
+		if direction == "next" {
+			filters.CursorID = &cursorID
 		}
-		if ac.Direction == "next" {
-			id := ac.ID
-			filters.CursorID = &id
-			rows, e = r.q.ListArticles(c, filters)
-		} else {
-			id := ac.ID
-			rows, e = r.q.ListArticlesPrevious(c, articledb.ListArticlesPreviousParams{SectionID: filters.SectionID, ArticleTypeID: filters.ArticleTypeID, ArticleLevelID: filters.ArticleLevelID, OwnerID: filters.OwnerID, CursorID: id, Search: filters.Search, LimitCount: filters.LimitCount})
+		forward, err := r.q.ListArticles(c, filters)
+		if err != nil {
+			return ports.ArticleListResult{}, pgerrors.Map("article.ArticleRepository.List", err)
+		}
+		rows = make([]articleListRow, 0, len(forward))
+		for _, row := range forward {
+			rows = append(rows, articleListRow{article: articleFromListRow(row), title: row.Title})
 		}
 	}
-	if e != nil {
-		return ports.ArticleListResult{}, pgerrors.Map("article.ArticleRepository.List", e)
-	}
+
 	more := len(rows) > int(q.Limit)
 	if more {
 		rows = rows[:q.Limit]
 	}
-	prev, next := "", ""
-	if cur != "" {
-		ac, _ := decodeArticleCursor(cur)
-		if ac.Direction == "next" && len(rows) > 0 {
-			prev = encodeArticleCursor("previous", rows[0].ID)
-		}
-		if ac.Direction == "previous" && len(rows) > 0 {
-			next = encodeArticleCursor("next", rows[len(rows)-1].ID)
-		}
+	if direction == "previous" {
+		reverseArticleRows(rows)
 	}
-	if more && len(rows) > 0 {
-		if cur != "" {
-			ac, _ := decodeArticleCursor(cur)
-			if ac.Direction == "previous" {
-				prev = encodeArticleCursor("previous", rows[0].ID)
-			} else {
-				next = encodeArticleCursor("next", rows[len(rows)-1].ID)
-			}
-		} else {
-			next = encodeArticleCursor("next", rows[len(rows)-1].ID)
+	next, prev := articleCursors(rows, direction, more)
+	items := make([]ports.ArticleListItem, 0, len(rows))
+	for _, row := range rows {
+		article, err := articleFrom(row.article)
+		if err != nil {
+			return ports.ArticleListResult{}, apperror.ErrMapping.At("article.ArticleRepository.List").Because(err)
 		}
+		items = append(items, ports.ArticleListItem{Article: article, Title: row.title})
 	}
-	out := make([]domain.Article, 0, len(rows))
-	for _, v := range rows {
-		x, er := articleFrom(v)
-		if er != nil {
-			return ports.ArticleListResult{}, apperror.ErrMapping.At("article.ArticleRepository.List").Because(er)
-		}
-		out = append(out, x)
-	}
-	return ports.ArticleListResult{Articles: out, NextCursor: next, PrevCursor: prev}, nil
+	return ports.ArticleListResult{Items: items, NextCursor: next, PrevCursor: prev}, nil
 }
+
+func articleCursors(rows []articleListRow, direction string, more bool) (string, string) {
+	if len(rows) == 0 {
+		return "", ""
+	}
+	next, prev := "", ""
+	if direction == "next" {
+		prev = encodeArticleCursor("previous", rows[0].article.ID)
+		if more {
+			next = encodeArticleCursor("next", rows[len(rows)-1].article.ID)
+		}
+	} else if direction == "previous" {
+		next = encodeArticleCursor("next", rows[len(rows)-1].article.ID)
+		if more {
+			prev = encodeArticleCursor("previous", rows[0].article.ID)
+		}
+	} else if more {
+		next = encodeArticleCursor("next", rows[len(rows)-1].article.ID)
+	}
+	return next, prev
+}
+
+func reverseArticleRows(rows []articleListRow) {
+	for left, right := 0, len(rows)-1; left < right; left, right = left+1, right-1 {
+		rows[left], rows[right] = rows[right], rows[left]
+	}
+}
+
 func articleFilters(q ports.ArticleListQuery) articledb.ListArticlesParams {
-	return articledb.ListArticlesParams{SectionID: sectionUUID(q.SectionID), ArticleTypeID: articleTypeUUID(q.ArticleTypeID), ArticleLevelID: articleLevelUUID(q.ArticleLevelID), OwnerID: userUUID(q.OwnerID), Search: searchText(q.Search), LimitCount: q.Limit + 1}
+	return articledb.ListArticlesParams{SectionID: sectionUUID(q.SectionID), ArticleTypeID: articleTypeUUID(q.ArticleTypeID), ArticleLevelID: articleLevelUUID(q.ArticleLevelID), OwnerID: userUUID(q.OwnerID), Search: searchText(q.Search), InContent: q.InContent, LimitCount: q.Limit + 1}
+}
+
+func articleFromListRow(row articledb.ListArticlesRow) articledb.Article {
+	return articledb.Article{ID: row.ID, Slug: row.Slug, ArticleTypeID: row.ArticleTypeID, ArticleLevelID: row.ArticleLevelID, SectionID: row.SectionID, CreatedBy: row.CreatedBy, OwnerID: row.OwnerID, PublishedVersionID: row.PublishedVersionID, DraftVersionID: row.DraftVersionID, SortOrder: row.SortOrder, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, ArchivedAt: row.ArchivedAt, DeletedAt: row.DeletedAt}
+}
+
+func articleFromPreviousRow(row articledb.ListArticlesPreviousRow) articledb.Article {
+	return articledb.Article{ID: row.ID, Slug: row.Slug, ArticleTypeID: row.ArticleTypeID, ArticleLevelID: row.ArticleLevelID, SectionID: row.SectionID, CreatedBy: row.CreatedBy, OwnerID: row.OwnerID, PublishedVersionID: row.PublishedVersionID, DraftVersionID: row.DraftVersionID, SortOrder: row.SortOrder, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, ArchivedAt: row.ArchivedAt, DeletedAt: row.DeletedAt}
 }
 func articleTypeUUID(v *domain.ArticleTypeID) *uuid.UUID {
 	if v == nil {

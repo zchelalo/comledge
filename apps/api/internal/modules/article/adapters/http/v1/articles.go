@@ -3,6 +3,8 @@ package v1
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/archive"
@@ -10,8 +12,11 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/delete"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/edit"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/get"
+	articlelist "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/list"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/publish"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/reassignowner"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/pkg/meta"
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
 )
 
@@ -29,6 +34,82 @@ type contentBody struct {
 	Title       string          `json:"title"`
 	ContentJSON json.RawMessage `json:"content_json"`
 	ContentText string          `json:"content_text"`
+}
+
+type articleListResponse struct {
+	ID             string  `json:"id"`
+	Slug           string  `json:"slug"`
+	Title          string  `json:"title"`
+	ArticleTypeID  string  `json:"article_type_id"`
+	ArticleLevelID string  `json:"article_level_id"`
+	SectionID      *string `json:"section_id,omitempty"`
+	OwnerID        string  `json:"owner_id"`
+	CreatedAt      string  `json:"created_at"`
+	UpdatedAt      string  `json:"updated_at"`
+}
+
+func (handler *Handler) ListArticles(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	pageSize, ok := limit(w, r, handler.defaultLimit)
+	if !ok {
+		return
+	}
+	inContent, ok := parseInContent(w, r)
+	if !ok {
+		return
+	}
+	sectionID, ok := optionalID(w, r, r.URL.Query().Get("section_id"))
+	if !ok {
+		return
+	}
+	typeID, ok := optionalID(w, r, r.URL.Query().Get("article_type_id"))
+	if !ok {
+		return
+	}
+	levelID, ok := optionalID(w, r, r.URL.Query().Get("article_level_id"))
+	if !ok {
+		return
+	}
+
+	result, err := handler.List.Execute(r.Context(), articlelist.Command{
+		ActorID: actorID, SectionID: sectionID, ArticleTypeID: typeID, ArticleLevelID: levelID,
+		Search: r.URL.Query().Get("search"), InContent: inContent, Cursor: r.URL.Query().Get("cursor"), Limit: pageSize,
+	})
+	if err != nil {
+		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+		return
+	}
+	items := make([]articleListResponse, 0, len(result.Items))
+	for _, item := range result.Items {
+		items = append(items, toArticleListItem(item))
+	}
+	response.WriteJSON(w, http.StatusOK, map[string]any{"articles": items}, meta.New(result.NextCursor, result.PrevCursor, pageSize), middleware.RequestIDFrom(r.Context()))
+}
+
+func parseInContent(w http.ResponseWriter, r *http.Request) (bool, bool) {
+	value := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("in_content")))
+	switch value {
+	case "", "false", "0":
+		return false, true
+	case "true", "1":
+		return true, true
+	default:
+		response.WriteError(w, http.StatusBadRequest, response.APIError{Code: "invalid_in_content", Message: "in_content must be true or false"}, middleware.RequestIDFrom(r.Context()))
+		return false, false
+	}
+}
+
+func toArticleListItem(item ports.ArticleListItem) articleListResponse {
+	article := item.Article
+	return articleListResponse{
+		ID: article.ID().String(), Slug: article.Slug().String(), Title: item.Title,
+		ArticleTypeID: article.ArticleTypeID().String(), ArticleLevelID: article.ArticleLevelID().String(),
+		SectionID: stringID(article.SectionID()), OwnerID: article.OwnerID().String(),
+		CreatedAt: article.CreatedAt().UTC().Format(time.RFC3339), UpdatedAt: article.UpdatedAt().UTC().Format(time.RFC3339),
+	}
 }
 
 func (handler *Handler) CreateArticle(w http.ResponseWriter, r *http.Request) {
