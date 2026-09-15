@@ -19,6 +19,7 @@ func ts(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Val
 type auditQueries interface {
 	AppendAuditEvent(context.Context, auditdb.AppendAuditEventParams) error
 	ListAuditEventsByEntity(context.Context, auditdb.ListAuditEventsByEntityParams) ([]auditdb.AuditEvent, error)
+	ListAuditEventsByEntityPrevious(context.Context, auditdb.ListAuditEventsByEntityPreviousParams) ([]auditdb.AuditEvent, error)
 }
 type AuditRepository struct{ q auditQueries }
 
@@ -40,49 +41,90 @@ func (r *AuditRepository) Append(c context.Context, e domain.AuditEvent) error {
 	}
 	return nil
 }
-func (r *AuditRepository) ListByEntity(c context.Context, t string, id uuid.UUID, cur string, l int32) ([]domain.AuditEvent, string, error) {
+func (r *AuditRepository) ListByEntity(c context.Context, t string, id uuid.UUID, cur string, l int32) ([]domain.AuditEvent, string, string, error) {
 	if l <= 0 {
-		return nil, "", apperror.ErrInvalidLimit
+		return nil, "", "", apperror.ErrInvalidLimit
 	}
-	var x *uuid.UUID
+	direction := ""
+	var cursorID uuid.UUID
 	if cur != "" {
-		v, e := pagination.DecodeCursor(cur)
+		var e error
+		direction, cursorID, e = pagination.DecodeDirected(cur)
 		if e != nil {
-			return nil, "", e
+			return nil, "", "", e
 		}
-		x = &v
 	}
-	v, e := r.q.ListAuditEventsByEntity(c, auditdb.ListAuditEventsByEntityParams{EntityType: t, EntityID: &id, CursorID: x, LimitCount: l + 1})
+	var v []auditdb.AuditEvent
+	var e error
+	if direction == pagination.DirectionPrevious {
+		v, e = r.q.ListAuditEventsByEntityPrevious(c, auditdb.ListAuditEventsByEntityPreviousParams{EntityType: t, EntityID: &id, CursorID: cursorID, LimitCount: l + 1})
+	} else {
+		var x *uuid.UUID
+		if direction == pagination.DirectionNext {
+			x = &cursorID
+		}
+		v, e = r.q.ListAuditEventsByEntity(c, auditdb.ListAuditEventsByEntityParams{EntityType: t, EntityID: &id, CursorID: x, LimitCount: l + 1})
+	}
 	if e != nil {
-		return nil, "", pgerrors.Map("audit.AuditRepository.ListByEntity", e)
+		return nil, "", "", pgerrors.Map("audit.AuditRepository.ListByEntity", e)
 	}
-	n := ""
-	if len(v) > int(l) {
+	more := len(v) > int(l)
+	if more {
 		v = v[:l]
-		n = pagination.EncodeCursor(v[len(v)-1].ID)
 	}
+	if direction == pagination.DirectionPrevious {
+		reverseAuditEvents(v)
+	}
+	next, prev := auditCursors(v, direction, more)
 	o := make([]domain.AuditEvent, 0, len(v))
 	for _, a := range v {
 		var actor *domain.UserID
 		if a.ActorUserID != nil {
 			x, e := domain.NewUserID(*a.ActorUserID)
 			if e != nil {
-				return nil, "", e
+				return nil, "", "", e
 			}
 			actor = &x
 		}
 		x, e := domain.NewEventID(a.ID)
 		if e != nil {
-			return nil, "", e
+			return nil, "", "", e
 		}
 		if !a.CreatedAt.Valid {
-			return nil, "", apperror.ErrMapping
+			return nil, "", "", apperror.ErrMapping
 		}
 		ev, e := domain.NewAuditEvent(x, actor, a.Action, a.EntityType, a.EntityID, a.Metadata, a.CreatedAt.Time)
 		if e != nil {
-			return nil, "", e
+			return nil, "", "", e
 		}
 		o = append(o, ev)
 	}
-	return o, n, nil
+	return o, next, prev, nil
+}
+
+func auditCursors(rows []auditdb.AuditEvent, direction string, more bool) (string, string) {
+	if len(rows) == 0 {
+		return "", ""
+	}
+	next, prev := "", ""
+	if direction == pagination.DirectionNext {
+		prev = pagination.EncodeDirected(pagination.DirectionPrevious, rows[0].ID)
+		if more {
+			next = pagination.EncodeDirected(pagination.DirectionNext, rows[len(rows)-1].ID)
+		}
+	} else if direction == pagination.DirectionPrevious {
+		next = pagination.EncodeDirected(pagination.DirectionNext, rows[len(rows)-1].ID)
+		if more {
+			prev = pagination.EncodeDirected(pagination.DirectionPrevious, rows[0].ID)
+		}
+	} else if more {
+		next = pagination.EncodeDirected(pagination.DirectionNext, rows[len(rows)-1].ID)
+	}
+	return next, prev
+}
+
+func reverseAuditEvents(rows []auditdb.AuditEvent) {
+	for left, right := 0, len(rows)-1; left < right; left, right = left+1, right-1 {
+		rows[left], rows[right] = rows[right], rows[left]
+	}
 }

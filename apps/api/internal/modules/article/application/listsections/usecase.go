@@ -28,6 +28,7 @@ type UseCase struct {
 type Result struct {
 	Sections   []domain.Section
 	NextCursor string
+	PrevCursor string
 }
 
 func New(
@@ -56,7 +57,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		return Result{}, err
 	}
 
-	sections, next, err := uc.sections.ListChildren(ctx, parentID, cmd.Search, cmd.Cursor, cmd.Limit)
+	sections, next, prev, err := uc.sections.ListChildren(ctx, parentID, cmd.Search, cmd.Cursor, cmd.Limit)
 	if err != nil {
 		log.Error(
 			"failed to list sections",
@@ -66,7 +67,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		return Result{}, err
 	}
 
-	return Result{Sections: sections, NextCursor: next}, nil
+	return Result{Sections: sections, NextCursor: next, PrevCursor: prev}, nil
 }
 
 func sectionID(value *uuid.UUID) (*domain.SectionID, error) {

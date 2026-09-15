@@ -24,6 +24,15 @@ WHERE deleted_at IS NULL
 ORDER BY id DESC
 LIMIT sqlc.arg(limit_count)::int;
 
+-- name: ListRolesPrevious :many
+SELECT id, key, name, description, created_at, updated_at, deleted_at
+FROM roles
+WHERE deleted_at IS NULL
+  AND id > sqlc.arg(cursor_id)::uuid
+  AND (sqlc.narg(search)::text IS NULL OR name ILIKE '%' || sqlc.narg(search)::text || '%')
+ORDER BY id ASC
+LIMIT sqlc.arg(limit_count)::int;
+
 -- name: UpdateRole :execrows
 UPDATE roles
 SET key = $2,

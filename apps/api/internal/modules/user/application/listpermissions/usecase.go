@@ -30,6 +30,7 @@ func New(
 type Result struct {
 	Permissions []domain.Permission
 	NextCursor  string
+	PrevCursor  string
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
@@ -41,7 +42,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	if err := uc.authorizer.Check(ctx, actor, permissions.RoleManage); err != nil {
 		return Result{}, err
 	}
-	items, next, err := uc.permissions.List(ctx, cmd.Search, cmd.Cursor, cmd.Limit)
+	items, next, prev, err := uc.permissions.List(ctx, cmd.Search, cmd.Cursor, cmd.Limit)
 	if err != nil {
 		log.Error(
 			"failed to list permissions",
@@ -55,5 +56,5 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 			return Result{}, apperror.ErrMapping.At("user.listpermissions.unknown_key")
 		}
 	}
-	return Result{Permissions: items, NextCursor: next}, nil
+	return Result{Permissions: items, NextCursor: next, PrevCursor: prev}, nil
 }

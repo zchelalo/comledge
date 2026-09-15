@@ -90,3 +90,53 @@ func (q *Queries) ListAuditEventsByEntity(ctx context.Context, arg ListAuditEven
 	}
 	return items, nil
 }
+
+const listAuditEventsByEntityPrevious = `-- name: ListAuditEventsByEntityPrevious :many
+SELECT id, actor_user_id, action, entity_type, entity_id, metadata, created_at
+FROM audit_events
+WHERE entity_type = $1
+  AND entity_id = $2
+  AND id > $3::uuid
+ORDER BY id ASC
+LIMIT $4::int
+`
+
+type ListAuditEventsByEntityPreviousParams struct {
+	EntityType string     `json:"entity_type"`
+	EntityID   *uuid.UUID `json:"entity_id"`
+	CursorID   uuid.UUID  `json:"cursor_id"`
+	LimitCount int32      `json:"limit_count"`
+}
+
+func (q *Queries) ListAuditEventsByEntityPrevious(ctx context.Context, arg ListAuditEventsByEntityPreviousParams) ([]AuditEvent, error) {
+	rows, err := q.db.Query(ctx, listAuditEventsByEntityPrevious,
+		arg.EntityType,
+		arg.EntityID,
+		arg.CursorID,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuditEvent{}
+	for rows.Next() {
+		var i AuditEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.ActorUserID,
+			&i.Action,
+			&i.EntityType,
+			&i.EntityID,
+			&i.Metadata,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

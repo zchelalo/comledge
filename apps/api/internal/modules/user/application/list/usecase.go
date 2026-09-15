@@ -28,6 +28,7 @@ func New(
 type Result struct {
 	Users      []domain.User
 	NextCursor string
+	PrevCursor string
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
@@ -45,7 +46,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		)
 		return Result{}, err
 	}
-	users, next, err := uc.users.List(ctx, cmd.Search, cmd.Cursor, cmd.Limit)
+	users, next, prev, err := uc.users.List(ctx, cmd.Search, cmd.Cursor, cmd.Limit)
 	if err != nil {
 		log.Error(
 			"failed to list users",
@@ -54,5 +55,5 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		)
 		return Result{}, err
 	}
-	return Result{Users: users, NextCursor: next}, nil
+	return Result{Users: users, NextCursor: next, PrevCursor: prev}, nil
 }

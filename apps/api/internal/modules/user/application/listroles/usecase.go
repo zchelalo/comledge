@@ -28,6 +28,7 @@ func New(
 type Result struct {
 	Roles      []domain.Role
 	NextCursor string
+	PrevCursor string
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
@@ -45,7 +46,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		)
 		return Result{}, err
 	}
-	roles, next, err := uc.roles.List(ctx, cmd.Search, cmd.Cursor, cmd.Limit)
+	roles, next, prev, err := uc.roles.List(ctx, cmd.Search, cmd.Cursor, cmd.Limit)
 	if err != nil {
 		log.Error(
 			"failed to list roles",
@@ -54,5 +55,5 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		)
 		return Result{}, err
 	}
-	return Result{Roles: roles, NextCursor: next}, nil
+	return Result{Roles: roles, NextCursor: next, PrevCursor: prev}, nil
 }

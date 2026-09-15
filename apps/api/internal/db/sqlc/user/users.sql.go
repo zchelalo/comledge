@@ -146,6 +146,56 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 	return items, nil
 }
 
+const listUsersPrevious = `-- name: ListUsersPrevious :many
+SELECT id, email, created_at, updated_at, deleted_at
+FROM users
+WHERE deleted_at IS NULL
+  AND id > $1::uuid
+  AND ($2::text IS NULL OR email ILIKE '%' || $2::text || '%')
+ORDER BY id ASC
+LIMIT $3::int
+`
+
+type ListUsersPreviousParams struct {
+	CursorID   uuid.UUID   `json:"cursor_id"`
+	Search     pgtype.Text `json:"search"`
+	LimitCount int32       `json:"limit_count"`
+}
+
+type ListUsersPreviousRow struct {
+	ID        uuid.UUID          `json:"id"`
+	Email     string             `json:"email"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) ListUsersPrevious(ctx context.Context, arg ListUsersPreviousParams) ([]ListUsersPreviousRow, error) {
+	rows, err := q.db.Query(ctx, listUsersPrevious, arg.CursorID, arg.Search, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUsersPreviousRow{}
+	for rows.Next() {
+		var i ListUsersPreviousRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateUser = `-- name: UpdateUser :execrows
 UPDATE users
 SET email = $2,

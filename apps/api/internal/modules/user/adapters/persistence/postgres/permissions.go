@@ -18,6 +18,7 @@ type permissionQueries interface {
 	GetPermissionByID(context.Context, uuid.UUID) (userdb.Permission, error)
 	GetPermissionByKey(context.Context, string) (userdb.Permission, error)
 	ListPermissions(context.Context, userdb.ListPermissionsParams) ([]userdb.Permission, error)
+	ListPermissionsPrevious(context.Context, userdb.ListPermissionsPreviousParams) ([]userdb.Permission, error)
 }
 type PermissionRepository struct{ q permissionQueries }
 
@@ -48,34 +49,75 @@ func (r *PermissionRepository) one(v userdb.Permission, e error) (domain.Permiss
 	}
 	return x, nil
 }
-func (r *PermissionRepository) List(c context.Context, search, cursor string, limit int32) ([]domain.Permission, string, error) {
+func (r *PermissionRepository) List(c context.Context, search, cursor string, limit int32) ([]domain.Permission, string, string, error) {
 	if limit <= 0 {
-		return nil, "", apperror.ErrInvalidLimit
+		return nil, "", "", apperror.ErrInvalidLimit
 	}
-	var id *uuid.UUID
+	direction := ""
+	var cursorID uuid.UUID
 	if cursor != "" {
-		v, e := pagination.DecodeCursor(cursor)
+		var e error
+		direction, cursorID, e = pagination.DecodeDirected(cursor)
 		if e != nil {
-			return nil, "", apperror.ErrInvalidCursor.At("user.PermissionRepository.List").Because(e)
+			return nil, "", "", apperror.ErrInvalidCursor.At("user.PermissionRepository.List").Because(e)
 		}
-		id = &v
 	}
-	v, e := r.q.ListPermissions(c, userdb.ListPermissionsParams{CursorID: id, Search: searchText(search), LimitCount: limit + 1})
+	var v []userdb.Permission
+	var e error
+	if direction == pagination.DirectionPrevious {
+		v, e = r.q.ListPermissionsPrevious(c, userdb.ListPermissionsPreviousParams{CursorID: cursorID, Search: searchText(search), LimitCount: limit + 1})
+	} else {
+		var id *uuid.UUID
+		if direction == pagination.DirectionNext {
+			id = &cursorID
+		}
+		v, e = r.q.ListPermissions(c, userdb.ListPermissionsParams{CursorID: id, Search: searchText(search), LimitCount: limit + 1})
+	}
 	if e != nil {
-		return nil, "", pgerrors.Map("user.PermissionRepository.List", e)
+		return nil, "", "", pgerrors.Map("user.PermissionRepository.List", e)
 	}
-	next := ""
-	if len(v) > int(limit) {
+	more := len(v) > int(limit)
+	if more {
 		v = v[:limit]
-		next = pagination.EncodeCursor(v[len(v)-1].ID)
 	}
+	if direction == pagination.DirectionPrevious {
+		reversePermissions(v)
+	}
+	next, prev := permissionCursors(v, direction, more)
 	out := make([]domain.Permission, 0, len(v))
 	for _, row := range v {
 		x, e := permissionFrom(row)
 		if e != nil {
-			return nil, "", apperror.ErrMapping.At("user.PermissionRepository.List").Because(e)
+			return nil, "", "", apperror.ErrMapping.At("user.PermissionRepository.List").Because(e)
 		}
 		out = append(out, x)
 	}
-	return out, next, nil
+	return out, next, prev, nil
+}
+
+func permissionCursors(rows []userdb.Permission, direction string, more bool) (string, string) {
+	if len(rows) == 0 {
+		return "", ""
+	}
+	next, prev := "", ""
+	if direction == pagination.DirectionNext {
+		prev = pagination.EncodeDirected(pagination.DirectionPrevious, rows[0].ID)
+		if more {
+			next = pagination.EncodeDirected(pagination.DirectionNext, rows[len(rows)-1].ID)
+		}
+	} else if direction == pagination.DirectionPrevious {
+		next = pagination.EncodeDirected(pagination.DirectionNext, rows[len(rows)-1].ID)
+		if more {
+			prev = pagination.EncodeDirected(pagination.DirectionPrevious, rows[0].ID)
+		}
+	} else if more {
+		next = pagination.EncodeDirected(pagination.DirectionNext, rows[len(rows)-1].ID)
+	}
+	return next, prev
+}
+
+func reversePermissions(rows []userdb.Permission) {
+	for left, right := 0, len(rows)-1; left < right; left, right = left+1, right-1 {
+		rows[left], rows[right] = rows[right], rows[left]
+	}
 }

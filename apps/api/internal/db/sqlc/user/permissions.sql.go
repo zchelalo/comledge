@@ -90,3 +90,44 @@ func (q *Queries) ListPermissions(ctx context.Context, arg ListPermissionsParams
 	}
 	return items, nil
 }
+
+const listPermissionsPrevious = `-- name: ListPermissionsPrevious :many
+SELECT id, key, description, created_at, updated_at
+FROM permissions
+WHERE id > $1::uuid
+  AND ($2::text IS NULL OR key ILIKE '%' || $2::text || '%')
+ORDER BY id ASC
+LIMIT $3::int
+`
+
+type ListPermissionsPreviousParams struct {
+	CursorID   uuid.UUID   `json:"cursor_id"`
+	Search     pgtype.Text `json:"search"`
+	LimitCount int32       `json:"limit_count"`
+}
+
+func (q *Queries) ListPermissionsPrevious(ctx context.Context, arg ListPermissionsPreviousParams) ([]Permission, error) {
+	rows, err := q.db.Query(ctx, listPermissionsPrevious, arg.CursorID, arg.Search, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Permission{}
+	for rows.Next() {
+		var i Permission
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Description,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

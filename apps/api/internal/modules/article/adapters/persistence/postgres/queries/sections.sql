@@ -23,6 +23,17 @@ WHERE deleted_at IS NULL
 ORDER BY sort_order, id DESC
 LIMIT sqlc.arg(limit_count)::int;
 
+-- name: ListSectionChildrenPrevious :many
+SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at
+FROM sections
+WHERE deleted_at IS NULL
+  AND parent_id IS NOT DISTINCT FROM sqlc.narg(parent_id)::uuid
+  AND (sort_order < sqlc.arg(cursor_sort_order)::int
+    OR (sort_order = sqlc.arg(cursor_sort_order)::int AND id > sqlc.arg(cursor_id)::uuid))
+  AND (sqlc.narg(search)::text IS NULL OR name ILIKE '%' || sqlc.narg(search)::text || '%' OR slug ILIKE '%' || sqlc.narg(search)::text || '%')
+ORDER BY sort_order DESC, id ASC
+LIMIT sqlc.arg(limit_count)::int;
+
 -- name: UpdateSection :execrows
 UPDATE sections
 SET parent_id = $2,

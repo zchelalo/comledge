@@ -151,6 +151,63 @@ func (q *Queries) ListSectionChildren(ctx context.Context, arg ListSectionChildr
 	return items, nil
 }
 
+const listSectionChildrenPrevious = `-- name: ListSectionChildrenPrevious :many
+SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at
+FROM sections
+WHERE deleted_at IS NULL
+  AND parent_id IS NOT DISTINCT FROM $1::uuid
+  AND (sort_order < $2::int
+    OR (sort_order = $2::int AND id > $3::uuid))
+  AND ($4::text IS NULL OR name ILIKE '%' || $4::text || '%' OR slug ILIKE '%' || $4::text || '%')
+ORDER BY sort_order DESC, id ASC
+LIMIT $5::int
+`
+
+type ListSectionChildrenPreviousParams struct {
+	ParentID        *uuid.UUID  `json:"parent_id"`
+	CursorSortOrder int32       `json:"cursor_sort_order"`
+	CursorID        uuid.UUID   `json:"cursor_id"`
+	Search          pgtype.Text `json:"search"`
+	LimitCount      int32       `json:"limit_count"`
+}
+
+func (q *Queries) ListSectionChildrenPrevious(ctx context.Context, arg ListSectionChildrenPreviousParams) ([]Section, error) {
+	rows, err := q.db.Query(ctx, listSectionChildrenPrevious,
+		arg.ParentID,
+		arg.CursorSortOrder,
+		arg.CursorID,
+		arg.Search,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Section{}
+	for rows.Next() {
+		var i Section
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Name,
+			&i.Slug,
+			&i.Description,
+			&i.SortOrder,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateSection = `-- name: UpdateSection :execrows
 UPDATE sections
 SET parent_id = $2,

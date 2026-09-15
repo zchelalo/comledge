@@ -129,6 +129,50 @@ func (q *Queries) ListRoles(ctx context.Context, arg ListRolesParams) ([]Role, e
 	return items, nil
 }
 
+const listRolesPrevious = `-- name: ListRolesPrevious :many
+SELECT id, key, name, description, created_at, updated_at, deleted_at
+FROM roles
+WHERE deleted_at IS NULL
+  AND id > $1::uuid
+  AND ($2::text IS NULL OR name ILIKE '%' || $2::text || '%')
+ORDER BY id ASC
+LIMIT $3::int
+`
+
+type ListRolesPreviousParams struct {
+	CursorID   uuid.UUID   `json:"cursor_id"`
+	Search     pgtype.Text `json:"search"`
+	LimitCount int32       `json:"limit_count"`
+}
+
+func (q *Queries) ListRolesPrevious(ctx context.Context, arg ListRolesPreviousParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesPrevious, arg.CursorID, arg.Search, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Role{}
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Name,
+			&i.Description,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateRole = `-- name: UpdateRole :execrows
 UPDATE roles
 SET key = $2,

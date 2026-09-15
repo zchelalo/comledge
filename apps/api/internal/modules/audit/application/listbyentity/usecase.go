@@ -43,6 +43,7 @@ func New(
 type Result struct {
 	Events     []domain.AuditEvent
 	NextCursor string
+	PrevCursor string
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
@@ -67,7 +68,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		)
 		return Result{}, err
 	}
-	events, next, err := uc.audit.ListByEntity(ctx, cmd.EntityType, cmd.EntityID, cmd.Cursor, cmd.Limit)
+	events, next, prev, err := uc.audit.ListByEntity(ctx, cmd.EntityType, cmd.EntityID, cmd.Cursor, cmd.Limit)
 	if err != nil {
 		log.Error(
 			"failed to list audit events",
@@ -77,7 +78,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		)
 		return Result{}, err
 	}
-	return Result{Events: events, NextCursor: next}, nil
+	return Result{Events: events, NextCursor: next, PrevCursor: prev}, nil
 }
 
 func knownEntityType(entityType string) bool {

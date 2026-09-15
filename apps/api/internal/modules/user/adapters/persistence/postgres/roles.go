@@ -19,6 +19,7 @@ type roleQueries interface {
 	GetRoleByID(context.Context, uuid.UUID) (userdb.Role, error)
 	GetRoleByIDForUpdate(context.Context, uuid.UUID) (userdb.Role, error)
 	ListRoles(context.Context, userdb.ListRolesParams) ([]userdb.Role, error)
+	ListRolesPrevious(context.Context, userdb.ListRolesPreviousParams) ([]userdb.Role, error)
 	UpdateRole(context.Context, userdb.UpdateRoleParams) (int64, error)
 }
 type RoleRepository struct{ q roleQueries }
@@ -65,36 +66,77 @@ func (r *RoleRepository) ByIDForUpdate(c context.Context, id domain.RoleID) (dom
 	}
 	return x, nil
 }
-func (r *RoleRepository) List(c context.Context, search, cursor string, limit int32) ([]domain.Role, string, error) {
+func (r *RoleRepository) List(c context.Context, search, cursor string, limit int32) ([]domain.Role, string, string, error) {
 	if limit <= 0 {
-		return nil, "", apperror.ErrInvalidLimit
+		return nil, "", "", apperror.ErrInvalidLimit
 	}
-	var id *uuid.UUID
+	direction := ""
+	var cursorID uuid.UUID
 	if cursor != "" {
-		v, e := pagination.DecodeCursor(cursor)
+		var e error
+		direction, cursorID, e = pagination.DecodeDirected(cursor)
 		if e != nil {
-			return nil, "", apperror.ErrInvalidCursor.At("user.RoleRepository.List").Because(e)
+			return nil, "", "", apperror.ErrInvalidCursor.At("user.RoleRepository.List").Because(e)
 		}
-		id = &v
 	}
-	v, e := r.q.ListRoles(c, userdb.ListRolesParams{CursorID: id, Search: searchText(search), LimitCount: limit + 1})
+	var v []userdb.Role
+	var e error
+	if direction == pagination.DirectionPrevious {
+		v, e = r.q.ListRolesPrevious(c, userdb.ListRolesPreviousParams{CursorID: cursorID, Search: searchText(search), LimitCount: limit + 1})
+	} else {
+		var id *uuid.UUID
+		if direction == pagination.DirectionNext {
+			id = &cursorID
+		}
+		v, e = r.q.ListRoles(c, userdb.ListRolesParams{CursorID: id, Search: searchText(search), LimitCount: limit + 1})
+	}
 	if e != nil {
-		return nil, "", pgerrors.Map("user.RoleRepository.List", e)
+		return nil, "", "", pgerrors.Map("user.RoleRepository.List", e)
 	}
-	next := ""
-	if len(v) > int(limit) {
+	more := len(v) > int(limit)
+	if more {
 		v = v[:limit]
-		next = pagination.EncodeCursor(v[len(v)-1].ID)
 	}
+	if direction == pagination.DirectionPrevious {
+		reverseRoles(v)
+	}
+	next, prev := roleCursors(v, direction, more)
 	out := make([]domain.Role, 0, len(v))
 	for _, row := range v {
 		x, e := roleFrom(row)
 		if e != nil {
-			return nil, "", apperror.ErrMapping.At("user.RoleRepository.List").Because(e)
+			return nil, "", "", apperror.ErrMapping.At("user.RoleRepository.List").Because(e)
 		}
 		out = append(out, x)
 	}
-	return out, next, nil
+	return out, next, prev, nil
+}
+
+func roleCursors(rows []userdb.Role, direction string, more bool) (string, string) {
+	if len(rows) == 0 {
+		return "", ""
+	}
+	next, prev := "", ""
+	if direction == pagination.DirectionNext {
+		prev = pagination.EncodeDirected(pagination.DirectionPrevious, rows[0].ID)
+		if more {
+			next = pagination.EncodeDirected(pagination.DirectionNext, rows[len(rows)-1].ID)
+		}
+	} else if direction == pagination.DirectionPrevious {
+		next = pagination.EncodeDirected(pagination.DirectionNext, rows[len(rows)-1].ID)
+		if more {
+			prev = pagination.EncodeDirected(pagination.DirectionPrevious, rows[0].ID)
+		}
+	} else if more {
+		next = pagination.EncodeDirected(pagination.DirectionNext, rows[len(rows)-1].ID)
+	}
+	return next, prev
+}
+
+func reverseRoles(rows []userdb.Role) {
+	for left, right := 0, len(rows)-1; left < right; left, right = left+1, right-1 {
+		rows[left], rows[right] = rows[right], rows[left]
+	}
 }
 func (r *RoleRepository) Update(c context.Context, x domain.Role) error {
 	affected, e := r.q.UpdateRole(c, userdb.UpdateRoleParams{ID: x.ID().UUID(), Key: x.Key().String(), Name: x.Name().String(), Description: text(x.Description()), UpdatedAt: ts(x.UpdatedAt()), DeletedAt: nts(x.DeletedAt())})

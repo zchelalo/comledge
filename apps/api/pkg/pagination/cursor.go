@@ -2,10 +2,22 @@ package pagination
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"uuid"
 )
+
+const (
+	DirectionNext     = "next"
+	DirectionPrevious = "previous"
+)
+
+type directedCursor struct {
+	Direction string    `json:"d"`
+	ID        uuid.UUID `json:"i"`
+}
 
 func EncodeCursor(id uuid.UUID) string {
 	return base64.RawURLEncoding.EncodeToString(id[:])
@@ -22,4 +34,24 @@ func DecodeCursor(cursor string) (uuid.UUID, error) {
 	var id uuid.UUID
 	copy(id[:], raw)
 	return id, nil
+}
+
+func EncodeDirected(direction string, id uuid.UUID) string {
+	raw, _ := json.Marshal(directedCursor{Direction: direction, ID: id})
+	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
+func DecodeDirected(cursor string) (string, uuid.UUID, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return "", uuid.Nil(), apperror.ErrInvalidCursor.Because(err)
+	}
+
+	var decoded directedCursor
+	if err = json.Unmarshal(raw, &decoded); err != nil || decoded.ID == uuid.Nil() ||
+		(decoded.Direction != DirectionNext && decoded.Direction != DirectionPrevious) {
+		return "", uuid.Nil(), apperror.ErrInvalidCursor
+	}
+
+	return decoded.Direction, decoded.ID, nil
 }
