@@ -1,0 +1,15 @@
+meta {
+  name: Remove type user permission
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/article-types/{{typeId}}/users/{{userId}}/permissions/{{permissionId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

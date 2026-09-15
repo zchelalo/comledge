@@ -24,20 +24,25 @@ WHERE user_id = $1
   AND permission_id = $2;
 
 -- name: ListUserRoles :many
-SELECT user_id, role_id, assigned_by, created_at
-FROM user_roles
-WHERE user_id = $1
-ORDER BY role_id;
+SELECT ur.user_id, ur.role_id, r.key AS role_key, r.name AS role_name, ur.assigned_by, ur.created_at
+FROM user_roles ur
+JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+WHERE ur.user_id = $1
+ORDER BY r.key;
 
 -- name: ListUserPermissions :many
-SELECT user_id, permission_id, effect, granted_by, created_at, updated_at
-FROM user_permissions
-WHERE user_id = $1;
+SELECT up.user_id, up.permission_id, p.key AS permission_key, up.effect, up.granted_by, up.created_at, up.updated_at
+FROM user_permissions up
+JOIN permissions p ON p.id = up.permission_id
+WHERE up.user_id = $1
+ORDER BY p.key;
 
 -- name: ListRolePermissions :many
-SELECT role_id, permission_id, effect, created_at, updated_at
-FROM role_permissions
-WHERE role_id = $1;
+SELECT rp.role_id, rp.permission_id, p.key AS permission_key, rp.effect, rp.created_at, rp.updated_at
+FROM role_permissions rp
+JOIN permissions p ON p.id = rp.permission_id
+WHERE rp.role_id = $1
+ORDER BY p.key;
 
 -- name: SetRolePermission :execrows
 INSERT INTO role_permissions (role_id, permission_id, effect, created_at, updated_at)

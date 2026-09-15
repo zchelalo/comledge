@@ -59,3 +59,45 @@ DELETE FROM role_article_type_permissions WHERE role_id=$1 AND article_type_id=$
 DELETE FROM user_article_level_permissions WHERE user_id=$1 AND article_level_id=$2 AND permission_id=$3;
 -- name: RemoveRoleArticleLevelPermission :execrows
 DELETE FROM role_article_level_permissions WHERE role_id=$1 AND article_level_id=$2 AND permission_id=$3;
+
+-- name: ListArticleUserPermissions :many
+SELECT g.user_id, g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
+FROM article_user_permissions g
+JOIN permissions p ON p.id = g.permission_id
+WHERE g.article_id = $1
+ORDER BY g.user_id, p.key;
+
+-- name: ListArticleRolePermissions :many
+SELECT g.role_id, g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
+FROM article_role_permissions g
+JOIN permissions p ON p.id = g.permission_id
+WHERE g.article_id = $1
+ORDER BY g.role_id, p.key;
+
+-- name: ListUserArticleTypePermissions :many
+SELECT g.user_id, g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
+FROM user_article_type_permissions g
+JOIN permissions p ON p.id = g.permission_id
+WHERE g.article_type_id = $1
+ORDER BY g.user_id, p.key;
+
+-- name: ListRoleArticleTypePermissions :many
+SELECT g.role_id, g.permission_id, p.key AS permission_key, g.effect, g.created_at, g.updated_at
+FROM role_article_type_permissions g
+JOIN permissions p ON p.id = g.permission_id
+WHERE g.article_type_id = $1
+ORDER BY g.role_id, p.key;
+
+-- name: ListUserArticleLevelPermissions :many
+SELECT g.user_id, g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
+FROM user_article_level_permissions g
+JOIN permissions p ON p.id = g.permission_id
+WHERE g.article_level_id = $1
+ORDER BY g.user_id, p.key;
+
+-- name: ListRoleArticleLevelPermissions :many
+SELECT g.role_id, g.permission_id, p.key AS permission_key, g.effect, g.created_at, g.updated_at
+FROM role_article_level_permissions g
+JOIN permissions p ON p.id = g.permission_id
+WHERE g.article_level_id = $1
+ORDER BY g.role_id, p.key;

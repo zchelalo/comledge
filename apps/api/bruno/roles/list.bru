@@ -1,0 +1,15 @@
+meta {
+  name: List roles
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/roles?limit=10&cursor={{cursor}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

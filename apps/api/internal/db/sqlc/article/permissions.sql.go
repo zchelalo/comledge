@@ -13,6 +13,278 @@ import (
 	"uuid"
 )
 
+const listArticleRolePermissions = `-- name: ListArticleRolePermissions :many
+SELECT g.role_id, g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
+FROM article_role_permissions g
+JOIN permissions p ON p.id = g.permission_id
+WHERE g.article_id = $1
+ORDER BY g.role_id, p.key
+`
+
+type ListArticleRolePermissionsRow struct {
+	RoleID        uuid.UUID              `json:"role_id"`
+	PermissionID  uuid.UUID              `json:"permission_id"`
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	GrantedBy     uuid.UUID              `json:"granted_by"`
+	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) ListArticleRolePermissions(ctx context.Context, articleID uuid.UUID) ([]ListArticleRolePermissionsRow, error) {
+	rows, err := q.db.Query(ctx, listArticleRolePermissions, articleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListArticleRolePermissionsRow{}
+	for rows.Next() {
+		var i ListArticleRolePermissionsRow
+		if err := rows.Scan(
+			&i.RoleID,
+			&i.PermissionID,
+			&i.PermissionKey,
+			&i.Effect,
+			&i.GrantedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArticleUserPermissions = `-- name: ListArticleUserPermissions :many
+SELECT g.user_id, g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
+FROM article_user_permissions g
+JOIN permissions p ON p.id = g.permission_id
+WHERE g.article_id = $1
+ORDER BY g.user_id, p.key
+`
+
+type ListArticleUserPermissionsRow struct {
+	UserID        uuid.UUID              `json:"user_id"`
+	PermissionID  uuid.UUID              `json:"permission_id"`
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	GrantedBy     uuid.UUID              `json:"granted_by"`
+	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) ListArticleUserPermissions(ctx context.Context, articleID uuid.UUID) ([]ListArticleUserPermissionsRow, error) {
+	rows, err := q.db.Query(ctx, listArticleUserPermissions, articleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListArticleUserPermissionsRow{}
+	for rows.Next() {
+		var i ListArticleUserPermissionsRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.PermissionID,
+			&i.PermissionKey,
+			&i.Effect,
+			&i.GrantedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRoleArticleLevelPermissions = `-- name: ListRoleArticleLevelPermissions :many
+SELECT g.role_id, g.permission_id, p.key AS permission_key, g.effect, g.created_at, g.updated_at
+FROM role_article_level_permissions g
+JOIN permissions p ON p.id = g.permission_id
+WHERE g.article_level_id = $1
+ORDER BY g.role_id, p.key
+`
+
+type ListRoleArticleLevelPermissionsRow struct {
+	RoleID        uuid.UUID              `json:"role_id"`
+	PermissionID  uuid.UUID              `json:"permission_id"`
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) ListRoleArticleLevelPermissions(ctx context.Context, articleLevelID uuid.UUID) ([]ListRoleArticleLevelPermissionsRow, error) {
+	rows, err := q.db.Query(ctx, listRoleArticleLevelPermissions, articleLevelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRoleArticleLevelPermissionsRow{}
+	for rows.Next() {
+		var i ListRoleArticleLevelPermissionsRow
+		if err := rows.Scan(
+			&i.RoleID,
+			&i.PermissionID,
+			&i.PermissionKey,
+			&i.Effect,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRoleArticleTypePermissions = `-- name: ListRoleArticleTypePermissions :many
+SELECT g.role_id, g.permission_id, p.key AS permission_key, g.effect, g.created_at, g.updated_at
+FROM role_article_type_permissions g
+JOIN permissions p ON p.id = g.permission_id
+WHERE g.article_type_id = $1
+ORDER BY g.role_id, p.key
+`
+
+type ListRoleArticleTypePermissionsRow struct {
+	RoleID        uuid.UUID              `json:"role_id"`
+	PermissionID  uuid.UUID              `json:"permission_id"`
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) ListRoleArticleTypePermissions(ctx context.Context, articleTypeID uuid.UUID) ([]ListRoleArticleTypePermissionsRow, error) {
+	rows, err := q.db.Query(ctx, listRoleArticleTypePermissions, articleTypeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRoleArticleTypePermissionsRow{}
+	for rows.Next() {
+		var i ListRoleArticleTypePermissionsRow
+		if err := rows.Scan(
+			&i.RoleID,
+			&i.PermissionID,
+			&i.PermissionKey,
+			&i.Effect,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserArticleLevelPermissions = `-- name: ListUserArticleLevelPermissions :many
+SELECT g.user_id, g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
+FROM user_article_level_permissions g
+JOIN permissions p ON p.id = g.permission_id
+WHERE g.article_level_id = $1
+ORDER BY g.user_id, p.key
+`
+
+type ListUserArticleLevelPermissionsRow struct {
+	UserID        uuid.UUID              `json:"user_id"`
+	PermissionID  uuid.UUID              `json:"permission_id"`
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	GrantedBy     uuid.UUID              `json:"granted_by"`
+	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) ListUserArticleLevelPermissions(ctx context.Context, articleLevelID uuid.UUID) ([]ListUserArticleLevelPermissionsRow, error) {
+	rows, err := q.db.Query(ctx, listUserArticleLevelPermissions, articleLevelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserArticleLevelPermissionsRow{}
+	for rows.Next() {
+		var i ListUserArticleLevelPermissionsRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.PermissionID,
+			&i.PermissionKey,
+			&i.Effect,
+			&i.GrantedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserArticleTypePermissions = `-- name: ListUserArticleTypePermissions :many
+SELECT g.user_id, g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
+FROM user_article_type_permissions g
+JOIN permissions p ON p.id = g.permission_id
+WHERE g.article_type_id = $1
+ORDER BY g.user_id, p.key
+`
+
+type ListUserArticleTypePermissionsRow struct {
+	UserID        uuid.UUID              `json:"user_id"`
+	PermissionID  uuid.UUID              `json:"permission_id"`
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	GrantedBy     uuid.UUID              `json:"granted_by"`
+	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) ListUserArticleTypePermissions(ctx context.Context, articleTypeID uuid.UUID) ([]ListUserArticleTypePermissionsRow, error) {
+	rows, err := q.db.Query(ctx, listUserArticleTypePermissions, articleTypeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserArticleTypePermissionsRow{}
+	for rows.Next() {
+		var i ListUserArticleTypePermissionsRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.PermissionID,
+			&i.PermissionKey,
+			&i.Effect,
+			&i.GrantedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeArticleRolePermission = `-- name: RemoveArticleRolePermission :execrows
 DELETE FROM article_role_permissions
 WHERE article_id = $1 AND role_id = $2 AND permission_id = $3

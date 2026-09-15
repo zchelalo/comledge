@@ -2,9 +2,38 @@ package ports
 
 import (
 	"context"
+	"time"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
+	"github.com/zchelalo/comledge/apps/api/pkg/enums"
+	"uuid"
 )
+
+type PermissionGrantView struct {
+	PermissionID  uuid.UUID
+	PermissionKey string
+	Effect        enums.PermissionEffect
+	GrantedBy     *uuid.UUID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type RoleGrantView struct {
+	RoleID     uuid.UUID
+	RoleKey    string
+	RoleName   string
+	AssignedBy uuid.UUID
+	CreatedAt  time.Time
+}
+
+type UserGrantReader interface {
+	UserPermissions(ctx context.Context, userID domain.UserID) ([]PermissionGrantView, error)
+	UserRoles(ctx context.Context, userID domain.UserID) ([]RoleGrantView, error)
+}
+
+type RoleGrantReader interface {
+	RolePermissions(ctx context.Context, roleID domain.RoleID) ([]PermissionGrantView, error)
+}
 
 type GrantStore interface {
 	AssignRole(ctx context.Context, grant domain.UserRole) (bool, error)

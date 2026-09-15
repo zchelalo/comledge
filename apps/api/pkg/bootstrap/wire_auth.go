@@ -1,0 +1,26 @@
+package bootstrap
+
+import (
+	authhttp "github.com/zchelalo/comledge/apps/api/internal/modules/auth/adapters/http/v1"
+	authpg "github.com/zchelalo/comledge/apps/api/internal/modules/auth/adapters/persistence/postgres"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/adapters/tokens/jwt"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/application/login"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/application/logout"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/application/refresh"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/ports"
+	"github.com/zchelalo/comledge/apps/api/internal/shared/crypto/password"
+)
+
+func wireAuth(deps dependencies, keys *jwt.Keys, cfg Config) (*authhttp.Handler, ports.TokenVerifier) {
+	credentials := authpg.NewCredentialRepository(deps.db)
+	refreshes := authpg.NewRefreshTokenRepository(deps.db)
+	issuer := jwt.NewIssuer(keys, deps.clock, cfg.ServiceName, cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
+	verifier := jwt.NewVerifier(keys, cfg.ServiceName)
+	hasher := password.NewBcryptHasher(12)
+
+	loginUC := login.New(credentials, hasher, issuer, refreshes, deps.ids, deps.clock, cfg.RefreshTokenTTL)
+	refreshUC := refresh.New(credentials, issuer, refreshes, deps.ids, deps.clock, deps.transactions, cfg.RefreshTokenTTL)
+	logoutUC := logout.New(refreshes, deps.clock, deps.transactions)
+	handler := authhttp.NewHandler(loginUC, refreshUC, logoutUC, cfg.Environment == "production", cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
+	return handler, verifier
+}

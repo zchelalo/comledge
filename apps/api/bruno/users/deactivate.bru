@@ -1,0 +1,19 @@
+meta {
+  name: Deactivate user
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/users/{{userId}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  ~Accept-Language: es
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

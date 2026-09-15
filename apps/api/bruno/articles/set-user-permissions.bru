@@ -1,0 +1,16 @@
+meta {
+  name: Set article user permissions batch
+  type: http
+  seq: 13
+}
+put {
+  url: {{baseUrl}}/articles/{{articleId}}/users/{{userId}}/permissions
+  body: json
+  auth: bearer
+}
+auth:bearer {
+  token: {{accessToken}}
+}
+body:json {
+  {"grants":[{"permission_id":"00000000-0000-7000-8000-000000000011","effect":"allow"},{"permission_id":"00000000-0000-7000-8000-000000000012","effect":"allow"}]}
+}

@@ -1,0 +1,13 @@
+meta {
+  name: Get user permissions
+  type: http
+  seq: 10
+}
+get {
+  url: {{baseUrl}}/users/{{userId}}/permissions
+  body: none
+  auth: bearer
+}
+auth:bearer {
+  token: {{accessToken}}
+}

@@ -1,6 +1,9 @@
 package permissions
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestCatalogScopes(t *testing.T) {
 	tests := []struct {
@@ -24,5 +27,15 @@ func TestCatalogScopes(t *testing.T) {
 				t.Fatalf("AllowsScope(%q, %q) = %v, want %v", test.key, test.scope, got, test.allowed)
 			}
 		})
+	}
+}
+
+func TestScopesReturnsStableOrder(t *testing.T) {
+	want := []Scope{ScopeGlobalUser, ScopeGlobalRole, ScopeArticleType, ScopeArticleLevel, ScopeArticle}
+	if got := Scopes(ArticleView); !reflect.DeepEqual(got, want) {
+		t.Fatalf("Scopes(%q) = %v, want %v", ArticleView, got, want)
+	}
+	if got := Scopes(SystemAdmin); !reflect.DeepEqual(got, []Scope{ScopeGlobalUser}) {
+		t.Fatalf("Scopes(%q) = %v", SystemAdmin, got)
 	}
 }

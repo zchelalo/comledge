@@ -1,0 +1,13 @@
+meta {
+  name: Get user roles
+  type: http
+  seq: 11
+}
+get {
+  url: {{baseUrl}}/users/{{userId}}/roles
+  body: none
+  auth: bearer
+}
+auth:bearer {
+  token: {{accessToken}}
+}

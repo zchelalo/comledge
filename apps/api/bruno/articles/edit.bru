@@ -1,0 +1,23 @@
+meta {
+  name: Edit article
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/articles/{{articleId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "title": "Updated",
+    "content_json": {"type": "doc", "content": []},
+    "content_text": "Updated content"
+  }
+}

@@ -1,0 +1,15 @@
+meta {
+  name: Remove article role permission
+  type: http
+  seq: 11
+}
+
+delete {
+  url: {{baseUrl}}/articles/{{articleId}}/roles/{{roleId}}/permissions/{{permissionId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

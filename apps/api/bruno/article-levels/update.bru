@@ -1,0 +1,19 @@
+meta {
+  name: Update article level
+  type: http
+  seq: 2
+}
+
+patch {
+  url: {{baseUrl}}/article-levels/{{levelId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {"key":"internal","name":"Internal","description":"Updated","sort_order":10}
+}

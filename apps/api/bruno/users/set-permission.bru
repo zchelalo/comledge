@@ -1,0 +1,21 @@
+meta {
+  name: Set user permission
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/users/{{userId}}/permissions/{{permissionId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "effect": "allow"
+  }
+}

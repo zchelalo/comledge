@@ -1,0 +1,23 @@
+meta {
+  name: Create role
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/roles
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "key": "editor",
+    "name": "Editor",
+    "description": "Edits knowledge"
+  }
+}

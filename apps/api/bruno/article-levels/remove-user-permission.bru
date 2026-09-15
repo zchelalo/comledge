@@ -1,0 +1,15 @@
+meta {
+  name: Remove level user permission
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/article-levels/{{levelId}}/users/{{userId}}/permissions/{{permissionId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Set level role permission
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/article-levels/{{levelId}}/roles/{{roleId}}/permissions/{{permissionId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {"effect":"allow"}
+}

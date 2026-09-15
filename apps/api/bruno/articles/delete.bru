@@ -1,0 +1,15 @@
+meta {
+  name: Delete article
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/articles/{{articleId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Reassign owner
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/articles/{{articleId}}/owner
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "owner_id": "{{userId}}"
+  }
+}

@@ -1,0 +1,15 @@
+meta {
+  name: Get section
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/sections/{{sectionId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

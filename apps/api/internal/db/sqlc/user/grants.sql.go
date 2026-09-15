@@ -80,23 +80,35 @@ func (q *Queries) IsActiveDirectSuperadmin(ctx context.Context, arg IsActiveDire
 }
 
 const listRolePermissions = `-- name: ListRolePermissions :many
-SELECT role_id, permission_id, effect, created_at, updated_at
-FROM role_permissions
-WHERE role_id = $1
+SELECT rp.role_id, rp.permission_id, p.key AS permission_key, rp.effect, rp.created_at, rp.updated_at
+FROM role_permissions rp
+JOIN permissions p ON p.id = rp.permission_id
+WHERE rp.role_id = $1
+ORDER BY p.key
 `
 
-func (q *Queries) ListRolePermissions(ctx context.Context, roleID uuid.UUID) ([]RolePermission, error) {
+type ListRolePermissionsRow struct {
+	RoleID        uuid.UUID              `json:"role_id"`
+	PermissionID  uuid.UUID              `json:"permission_id"`
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) ListRolePermissions(ctx context.Context, roleID uuid.UUID) ([]ListRolePermissionsRow, error) {
 	rows, err := q.db.Query(ctx, listRolePermissions, roleID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []RolePermission{}
+	items := []ListRolePermissionsRow{}
 	for rows.Next() {
-		var i RolePermission
+		var i ListRolePermissionsRow
 		if err := rows.Scan(
 			&i.RoleID,
 			&i.PermissionID,
+			&i.PermissionKey,
 			&i.Effect,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -112,23 +124,36 @@ func (q *Queries) ListRolePermissions(ctx context.Context, roleID uuid.UUID) ([]
 }
 
 const listUserPermissions = `-- name: ListUserPermissions :many
-SELECT user_id, permission_id, effect, granted_by, created_at, updated_at
-FROM user_permissions
-WHERE user_id = $1
+SELECT up.user_id, up.permission_id, p.key AS permission_key, up.effect, up.granted_by, up.created_at, up.updated_at
+FROM user_permissions up
+JOIN permissions p ON p.id = up.permission_id
+WHERE up.user_id = $1
+ORDER BY p.key
 `
 
-func (q *Queries) ListUserPermissions(ctx context.Context, userID uuid.UUID) ([]UserPermission, error) {
+type ListUserPermissionsRow struct {
+	UserID        uuid.UUID              `json:"user_id"`
+	PermissionID  uuid.UUID              `json:"permission_id"`
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	GrantedBy     uuid.UUID              `json:"granted_by"`
+	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+}
+
+func (q *Queries) ListUserPermissions(ctx context.Context, userID uuid.UUID) ([]ListUserPermissionsRow, error) {
 	rows, err := q.db.Query(ctx, listUserPermissions, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []UserPermission{}
+	items := []ListUserPermissionsRow{}
 	for rows.Next() {
-		var i UserPermission
+		var i ListUserPermissionsRow
 		if err := rows.Scan(
 			&i.UserID,
 			&i.PermissionID,
+			&i.PermissionKey,
 			&i.Effect,
 			&i.GrantedBy,
 			&i.CreatedAt,
@@ -145,24 +170,36 @@ func (q *Queries) ListUserPermissions(ctx context.Context, userID uuid.UUID) ([]
 }
 
 const listUserRoles = `-- name: ListUserRoles :many
-SELECT user_id, role_id, assigned_by, created_at
-FROM user_roles
-WHERE user_id = $1
-ORDER BY role_id
+SELECT ur.user_id, ur.role_id, r.key AS role_key, r.name AS role_name, ur.assigned_by, ur.created_at
+FROM user_roles ur
+JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+WHERE ur.user_id = $1
+ORDER BY r.key
 `
 
-func (q *Queries) ListUserRoles(ctx context.Context, userID uuid.UUID) ([]UserRole, error) {
+type ListUserRolesRow struct {
+	UserID     uuid.UUID          `json:"user_id"`
+	RoleID     uuid.UUID          `json:"role_id"`
+	RoleKey    string             `json:"role_key"`
+	RoleName   string             `json:"role_name"`
+	AssignedBy uuid.UUID          `json:"assigned_by"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListUserRoles(ctx context.Context, userID uuid.UUID) ([]ListUserRolesRow, error) {
 	rows, err := q.db.Query(ctx, listUserRoles, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []UserRole{}
+	items := []ListUserRolesRow{}
 	for rows.Next() {
-		var i UserRole
+		var i ListUserRolesRow
 		if err := rows.Scan(
 			&i.UserID,
 			&i.RoleID,
+			&i.RoleKey,
+			&i.RoleName,
 			&i.AssignedBy,
 			&i.CreatedAt,
 		); err != nil {

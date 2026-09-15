@@ -1,24 +1,48 @@
 package main
 
 import (
-	"log"
+	"context"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/zchelalo/comledge/apps/api/pkg/bootstrap"
+	"go.uber.org/zap"
 )
 
 func main() {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8000"
+	cfg, err := bootstrap.LoadConfig(".env")
+	if err != nil {
+		panic(err)
+	}
+	log := bootstrap.GetLogger()
+	defer bootstrap.SyncLogger()
+
+	app, err := bootstrap.InitApp(log, cfg)
+	if err != nil {
+		log.Fatal("cannot initialize application", zap.Error(err))
 	}
 
-	server := &http.Server{
-		Addr:    ":" + port,
-		Handler: http.NewServeMux(),
+	errors := make(chan error, 1)
+	go func() {
+		log.Info("server starting", zap.Int("port", cfg.Port))
+		if err := app.Server.Start(); err != nil && err != http.ErrServerClosed {
+			errors <- err
+		}
+	}()
+
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	select {
+	case signal := <-signals:
+		log.Info("signal received, shutting down", zap.String("signal", signal.String()))
+	case err := <-errors:
+		log.Error("server error", zap.Error(err))
 	}
 
-	log.Printf("api listening on %s", server.Addr)
-	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		log.Fatal(err)
-	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = app.Cleanup(ctx)
 }

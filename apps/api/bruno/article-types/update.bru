@@ -1,0 +1,19 @@
+meta {
+  name: Update article type
+  type: http
+  seq: 2
+}
+
+patch {
+  url: {{baseUrl}}/article-types/{{typeId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {"key":"guide","name":"Guide","description":"Updated","owner_can_edit":true,"owner_can_manage_permissions":true,"requires_publication":true}
+}

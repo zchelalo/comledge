@@ -7,6 +7,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"uuid"
 )
 
 type permissionQueries interface {
@@ -22,7 +23,90 @@ type permissionQueries interface {
 	RemoveRoleArticleTypePermission(context.Context, articledb.RemoveRoleArticleTypePermissionParams) (int64, error)
 	RemoveUserArticleLevelPermission(context.Context, articledb.RemoveUserArticleLevelPermissionParams) (int64, error)
 	RemoveRoleArticleLevelPermission(context.Context, articledb.RemoveRoleArticleLevelPermissionParams) (int64, error)
+	ListArticleUserPermissions(context.Context, uuid.UUID) ([]articledb.ListArticleUserPermissionsRow, error)
+	ListArticleRolePermissions(context.Context, uuid.UUID) ([]articledb.ListArticleRolePermissionsRow, error)
+	ListUserArticleTypePermissions(context.Context, uuid.UUID) ([]articledb.ListUserArticleTypePermissionsRow, error)
+	ListRoleArticleTypePermissions(context.Context, uuid.UUID) ([]articledb.ListRoleArticleTypePermissionsRow, error)
+	ListUserArticleLevelPermissions(context.Context, uuid.UUID) ([]articledb.ListUserArticleLevelPermissionsRow, error)
+	ListRoleArticleLevelPermissions(context.Context, uuid.UUID) ([]articledb.ListRoleArticleLevelPermissionsRow, error)
 }
+
+func (r *PermissionRepository) ListArticleUserPermissions(c context.Context, id domain.ArticleID) ([]ports.ACLGrant, error) {
+	rows, err := r.q.ListArticleUserPermissions(c, id.UUID())
+	if err != nil {
+		return nil, pgerrors.Map("article.PermissionRepository.ListArticleUserPermissions", err)
+	}
+	result := make([]ports.ACLGrant, 0, len(rows))
+	for _, row := range rows {
+		grantedBy := row.GrantedBy
+		result = append(result, ports.ACLGrant{PrincipalID: row.UserID, PermissionID: row.PermissionID, PermissionKey: row.PermissionKey, Effect: row.Effect, GrantedBy: &grantedBy, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time})
+	}
+	return result, nil
+}
+
+func (r *PermissionRepository) ListArticleRolePermissions(c context.Context, id domain.ArticleID) ([]ports.ACLGrant, error) {
+	rows, err := r.q.ListArticleRolePermissions(c, id.UUID())
+	if err != nil {
+		return nil, pgerrors.Map("article.PermissionRepository.ListArticleRolePermissions", err)
+	}
+	result := make([]ports.ACLGrant, 0, len(rows))
+	for _, row := range rows {
+		grantedBy := row.GrantedBy
+		result = append(result, ports.ACLGrant{PrincipalID: row.RoleID, PermissionID: row.PermissionID, PermissionKey: row.PermissionKey, Effect: row.Effect, GrantedBy: &grantedBy, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time})
+	}
+	return result, nil
+}
+
+func (r *PermissionRepository) ListUserTypePermissions(c context.Context, id domain.ArticleTypeID) ([]ports.ACLGrant, error) {
+	rows, err := r.q.ListUserArticleTypePermissions(c, id.UUID())
+	if err != nil {
+		return nil, pgerrors.Map("article.PermissionRepository.ListUserTypePermissions", err)
+	}
+	result := make([]ports.ACLGrant, 0, len(rows))
+	for _, row := range rows {
+		grantedBy := row.GrantedBy
+		result = append(result, ports.ACLGrant{PrincipalID: row.UserID, PermissionID: row.PermissionID, PermissionKey: row.PermissionKey, Effect: row.Effect, GrantedBy: &grantedBy, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time})
+	}
+	return result, nil
+}
+
+func (r *PermissionRepository) ListRoleTypePermissions(c context.Context, id domain.ArticleTypeID) ([]ports.ACLGrant, error) {
+	rows, err := r.q.ListRoleArticleTypePermissions(c, id.UUID())
+	if err != nil {
+		return nil, pgerrors.Map("article.PermissionRepository.ListRoleTypePermissions", err)
+	}
+	result := make([]ports.ACLGrant, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, ports.ACLGrant{PrincipalID: row.RoleID, PermissionID: row.PermissionID, PermissionKey: row.PermissionKey, Effect: row.Effect, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time})
+	}
+	return result, nil
+}
+
+func (r *PermissionRepository) ListUserLevelPermissions(c context.Context, id domain.ArticleLevelID) ([]ports.ACLGrant, error) {
+	rows, err := r.q.ListUserArticleLevelPermissions(c, id.UUID())
+	if err != nil {
+		return nil, pgerrors.Map("article.PermissionRepository.ListUserLevelPermissions", err)
+	}
+	result := make([]ports.ACLGrant, 0, len(rows))
+	for _, row := range rows {
+		grantedBy := row.GrantedBy
+		result = append(result, ports.ACLGrant{PrincipalID: row.UserID, PermissionID: row.PermissionID, PermissionKey: row.PermissionKey, Effect: row.Effect, GrantedBy: &grantedBy, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time})
+	}
+	return result, nil
+}
+
+func (r *PermissionRepository) ListRoleLevelPermissions(c context.Context, id domain.ArticleLevelID) ([]ports.ACLGrant, error) {
+	rows, err := r.q.ListRoleArticleLevelPermissions(c, id.UUID())
+	if err != nil {
+		return nil, pgerrors.Map("article.PermissionRepository.ListRoleLevelPermissions", err)
+	}
+	result := make([]ports.ACLGrant, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, ports.ACLGrant{PrincipalID: row.RoleID, PermissionID: row.PermissionID, PermissionKey: row.PermissionKey, Effect: row.Effect, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time})
+	}
+	return result, nil
+}
+
 type PermissionRepository struct{ q permissionQueries }
 
 func NewPermissionRepository(db articledb.DBTX) *PermissionRepository {

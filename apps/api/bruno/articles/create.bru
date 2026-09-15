@@ -1,0 +1,27 @@
+meta {
+  name: Create article
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/articles
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "slug": "getting-started",
+    "article_type_id": "{{typeId}}",
+    "article_level_id": "{{levelId}}",
+    "section_id": "{{sectionId}}",
+    "title": "Getting started",
+    "content_json": {"type": "doc", "content": []},
+    "content_text": "Getting started"
+  }
+}

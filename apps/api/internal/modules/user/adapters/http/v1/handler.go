@@ -1,0 +1,84 @@
+package v1
+
+import (
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/assignrole"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/createrole"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/deactivate"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/deleterole"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/get"
+	userlist "github.com/zchelalo/comledge/apps/api/internal/modules/user/application/list"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listpermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listrolepermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listroles"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listuserpermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listuserroles"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removerole"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removerolepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setpermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setpermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setrolepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setrolepermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/update"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/updaterole"
+)
+
+type Handler struct {
+	listUsersUC            *userlist.UseCase
+	getUserUC              *get.UseCase
+	updateUserUC           *update.UseCase
+	deactivateUserUC       *deactivate.UseCase
+	assignRoleUC           *assignrole.UseCase
+	removeRoleUC           *removerole.UseCase
+	setPermissionUC        *setpermission.UseCase
+	setPermissionsUC       *setpermissions.UseCase
+	removePermissionUC     *removepermission.UseCase
+	listRolesUC            *listroles.UseCase
+	createRoleUC           *createrole.UseCase
+	updateRoleUC           *updaterole.UseCase
+	deleteRoleUC           *deleterole.UseCase
+	setRolePermissionUC    *setrolepermission.UseCase
+	setRolePermissionsUC   *setrolepermissions.UseCase
+	removeRolePermissionUC *removerolepermission.UseCase
+	listPermissionsUC      *listpermissions.UseCase
+	listUserPermissionsUC  *listuserpermissions.UseCase
+	listUserRolesUC        *listuserroles.UseCase
+	listRolePermissionsUC  *listrolepermissions.UseCase
+	defaultLimit           int32
+}
+
+type UseCases struct {
+	ListUsers            *userlist.UseCase
+	GetUser              *get.UseCase
+	UpdateUser           *update.UseCase
+	DeactivateUser       *deactivate.UseCase
+	AssignRole           *assignrole.UseCase
+	RemoveRole           *removerole.UseCase
+	SetPermission        *setpermission.UseCase
+	SetPermissions       *setpermissions.UseCase
+	RemovePermission     *removepermission.UseCase
+	ListRoles            *listroles.UseCase
+	CreateRole           *createrole.UseCase
+	UpdateRole           *updaterole.UseCase
+	DeleteRole           *deleterole.UseCase
+	SetRolePermission    *setrolepermission.UseCase
+	SetRolePermissions   *setrolepermissions.UseCase
+	RemoveRolePermission *removerolepermission.UseCase
+	ListPermissions      *listpermissions.UseCase
+	ListUserPermissions  *listuserpermissions.UseCase
+	ListUserRoles        *listuserroles.UseCase
+	ListRolePermissions  *listrolepermissions.UseCase
+}
+
+func NewHandler(useCases UseCases, defaultLimit int32) *Handler {
+	return &Handler{
+		listUsersUC: useCases.ListUsers, getUserUC: useCases.GetUser, updateUserUC: useCases.UpdateUser,
+		deactivateUserUC: useCases.DeactivateUser, assignRoleUC: useCases.AssignRole, removeRoleUC: useCases.RemoveRole,
+		setPermissionUC: useCases.SetPermission, setPermissionsUC: useCases.SetPermissions, removePermissionUC: useCases.RemovePermission, listRolesUC: useCases.ListRoles,
+		createRoleUC: useCases.CreateRole, updateRoleUC: useCases.UpdateRole, deleteRoleUC: useCases.DeleteRole,
+		setRolePermissionUC: useCases.SetRolePermission, setRolePermissionsUC: useCases.SetRolePermissions, removeRolePermissionUC: useCases.RemoveRolePermission,
+		listPermissionsUC: useCases.ListPermissions, defaultLimit: defaultLimit,
+		listUserPermissionsUC: useCases.ListUserPermissions, listUserRolesUC: useCases.ListUserRoles,
+		listRolePermissionsUC: useCases.ListRolePermissions,
+	}
+}

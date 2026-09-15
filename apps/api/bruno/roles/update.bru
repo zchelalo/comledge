@@ -1,0 +1,23 @@
+meta {
+  name: Update role
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/roles/{{roleId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "key": "editor",
+    "name": "Editor",
+    "description": "Updated"
+  }
+}

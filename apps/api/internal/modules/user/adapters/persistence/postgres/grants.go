@@ -17,9 +17,9 @@ type grantQueries interface {
 	RemoveUserRole(context.Context, userdb.RemoveUserRoleParams) (int64, error)
 	SetUserPermission(context.Context, userdb.SetUserPermissionParams) (int64, error)
 	RemoveUserPermission(context.Context, userdb.RemoveUserPermissionParams) (int64, error)
-	ListUserRoles(context.Context, uuid.UUID) ([]userdb.UserRole, error)
-	ListUserPermissions(context.Context, uuid.UUID) ([]userdb.UserPermission, error)
-	ListRolePermissions(context.Context, uuid.UUID) ([]userdb.RolePermission, error)
+	ListUserRoles(context.Context, uuid.UUID) ([]userdb.ListUserRolesRow, error)
+	ListUserPermissions(context.Context, uuid.UUID) ([]userdb.ListUserPermissionsRow, error)
+	ListRolePermissions(context.Context, uuid.UUID) ([]userdb.ListRolePermissionsRow, error)
 	SetRolePermission(context.Context, userdb.SetRolePermissionParams) (int64, error)
 	RemoveRolePermission(context.Context, userdb.RemoveRolePermissionParams) (int64, error)
 	LockPermission(context.Context, uuid.UUID) (uuid.UUID, error)
@@ -123,11 +123,19 @@ func (r *GrantRepository) ListUserRoles(c context.Context, id domain.UserID) ([]
 	}
 	result := make([]domain.UserRole, 0, len(rows))
 	for _, row := range rows {
-		value, err := userRoleFrom(row)
+		userID, err := domain.NewUserID(row.UserID)
 		if err != nil {
 			return nil, apperror.ErrMapping.At("user.GrantRepository.ListUserRoles").Because(err)
 		}
-		result = append(result, value)
+		roleID, err := domain.NewRoleID(row.RoleID)
+		if err != nil {
+			return nil, apperror.ErrMapping.At("user.GrantRepository.ListUserRoles").Because(err)
+		}
+		assignedBy, err := domain.NewUserID(row.AssignedBy)
+		if err != nil {
+			return nil, apperror.ErrMapping.At("user.GrantRepository.ListUserRoles").Because(err)
+		}
+		result = append(result, domain.NewUserRole(userID, roleID, assignedBy, row.CreatedAt.Time))
 	}
 	return result, nil
 }
@@ -139,7 +147,19 @@ func (r *GrantRepository) ListUserPermissions(c context.Context, id domain.UserI
 	}
 	result := make([]domain.UserPermission, 0, len(rows))
 	for _, row := range rows {
-		value, err := userPermissionFrom(row)
+		userID, err := domain.NewUserID(row.UserID)
+		if err != nil {
+			return nil, apperror.ErrMapping.At("user.GrantRepository.ListUserPermissions").Because(err)
+		}
+		permissionID, err := domain.NewPermissionID(row.PermissionID)
+		if err != nil {
+			return nil, apperror.ErrMapping.At("user.GrantRepository.ListUserPermissions").Because(err)
+		}
+		grantedBy, err := domain.NewUserID(row.GrantedBy)
+		if err != nil {
+			return nil, apperror.ErrMapping.At("user.GrantRepository.ListUserPermissions").Because(err)
+		}
+		value, err := domain.RehydrateUserPermission(userID, permissionID, row.Effect, grantedBy, row.CreatedAt.Time, row.UpdatedAt.Time)
 		if err != nil {
 			return nil, apperror.ErrMapping.At("user.GrantRepository.ListUserPermissions").Because(err)
 		}
@@ -155,6 +175,35 @@ func NewRolePermissionRepository(db userdb.DBTX) *RolePermissionRepository {
 }
 
 var _ ports.RolePermissionStore = (*RolePermissionRepository)(nil)
+
+var _ ports.UserGrantReader = (*GrantRepository)(nil)
+
+var _ ports.RoleGrantReader = (*RolePermissionRepository)(nil)
+
+func (r *GrantRepository) UserPermissions(c context.Context, id domain.UserID) ([]ports.PermissionGrantView, error) {
+	rows, err := r.q.ListUserPermissions(c, id.UUID())
+	if err != nil {
+		return nil, pgerrors.Map("user.GrantRepository.UserPermissions", err)
+	}
+	result := make([]ports.PermissionGrantView, 0, len(rows))
+	for _, row := range rows {
+		grantedBy := row.GrantedBy
+		result = append(result, ports.PermissionGrantView{PermissionID: row.PermissionID, PermissionKey: row.PermissionKey, Effect: row.Effect, GrantedBy: &grantedBy, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time})
+	}
+	return result, nil
+}
+
+func (r *GrantRepository) UserRoles(c context.Context, id domain.UserID) ([]ports.RoleGrantView, error) {
+	rows, err := r.q.ListUserRoles(c, id.UUID())
+	if err != nil {
+		return nil, pgerrors.Map("user.GrantRepository.UserRoles", err)
+	}
+	result := make([]ports.RoleGrantView, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, ports.RoleGrantView{RoleID: row.RoleID, RoleKey: row.RoleKey, RoleName: row.RoleName, AssignedBy: row.AssignedBy, CreatedAt: row.CreatedAt.Time})
+	}
+	return result, nil
+}
 
 func (r *RolePermissionRepository) SetRolePermission(c context.Context, grant domain.RolePermission) (bool, error) {
 	affected, err := r.q.SetRolePermission(c, userdb.SetRolePermissionParams{RoleID: grant.RoleID().UUID(), PermissionID: grant.PermissionID().UUID(), Effect: grant.Effect(), CreatedAt: ts(grant.CreatedAt()), UpdatedAt: ts(grant.UpdatedAt())})
@@ -179,11 +228,27 @@ func (r *RolePermissionRepository) ListRolePermissions(c context.Context, roleID
 	}
 	result := make([]domain.RolePermission, 0, len(rows))
 	for _, row := range rows {
-		value, err := rolePermissionFrom(row)
+		permissionID, err := domain.NewPermissionID(row.PermissionID)
+		if err != nil {
+			return nil, apperror.ErrMapping.At("user.RolePermissionRepository.List").Because(err)
+		}
+		value, err := domain.RehydrateRolePermission(roleID, permissionID, row.Effect, row.CreatedAt.Time, row.UpdatedAt.Time)
 		if err != nil {
 			return nil, apperror.ErrMapping.At("user.RolePermissionRepository.List").Because(err)
 		}
 		result = append(result, value)
+	}
+	return result, nil
+}
+
+func (r *RolePermissionRepository) RolePermissions(c context.Context, id domain.RoleID) ([]ports.PermissionGrantView, error) {
+	rows, err := r.q.ListRolePermissions(c, id.UUID())
+	if err != nil {
+		return nil, pgerrors.Map("user.RolePermissionRepository.RolePermissions", err)
+	}
+	result := make([]ports.PermissionGrantView, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, ports.PermissionGrantView{PermissionID: row.PermissionID, PermissionKey: row.PermissionKey, Effect: row.Effect, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time})
 	}
 	return result, nil
 }

@@ -1,0 +1,15 @@
+meta {
+  name: Delete article level
+  type: http
+  seq: 3
+}
+
+delete {
+  url: {{baseUrl}}/article-levels/{{levelId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

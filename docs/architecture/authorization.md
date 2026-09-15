@@ -67,4 +67,12 @@ The application owns the catalog. The initial intended keys are:
 - `section.manage`, `article_type.manage`, `article_level.manage`
 - `user.manage`, `role.manage`
 
-The catalog is not yet fully implemented; see [implementation status](implementation-status.md).
+The catalog is seeded by migration. Each key is restricted to the scopes declared
+in `pkg/permissions`; the API exposes those scopes with each permission so clients
+can filter valid choices. Global user and role grants support both single upserts
+and atomic batch upserts. Batch operations do not remove omitted grants.
+
+The API exposes current global grants for users and roles, and complete ACL views
+for articles, article types, and article levels. Contextual ACLs are grouped by
+user and role. Every contextual scope supports atomic batch upserts of up to 32
+unique permissions for one principal; omitted permissions remain unchanged.

@@ -1,0 +1,23 @@
+meta {
+  name: Set user permissions batch
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/users/{{userId}}/permissions
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "grants": [
+      {"permission_id": "{{permissionId}}", "effect": "allow"}
+    ]
+  }
+}

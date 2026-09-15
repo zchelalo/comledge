@@ -15,4 +15,4 @@ RUN go mod download
 COPY . .
 
 EXPOSE 8000
-CMD ["air", "-c", ".air.toml"]
+CMD ["sh", "scripts/docker-entrypoint.sh"]

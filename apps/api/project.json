@@ -8,18 +8,37 @@
       "executor": "nx:run-commands",
       "options": {"command": "test -f apps/api/.env || cp apps/api/.env.example apps/api/.env"}
     },
-    "serve": {
+    "keys": {
+      "executor": "nx:run-commands",
+      "options": {"command": "sh scripts/create_keys.sh", "cwd": "apps/api"}
+    },
+    "migrate": {
       "executor": "nx:run-commands",
       "dependsOn": ["env"],
-      "options": {"command": "docker compose -f .docker/compose.yml up --build api", "cwd": "."}
+      "options": {"command": "sh apps/api/scripts/migrate.sh up", "cwd": "."}
+    },
+    "migrate-down": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["env"],
+      "options": {"command": "sh apps/api/scripts/migrate.sh down", "cwd": "."}
+    },
+    "seed": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["env", "migrate"],
+      "options": {"command": "sh apps/api/scripts/seed_local.sh", "cwd": "."}
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["env", "keys"],
+      "options": {"command": "docker compose --env-file apps/api/.env -f .docker/compose.yml up --build api", "cwd": "."}
     },
     "down": {
       "executor": "nx:run-commands",
-      "options": {"command": "docker compose -f .docker/compose.yml down", "cwd": "."}
+      "options": {"command": "docker compose --env-file apps/api/.env -f .docker/compose.yml down", "cwd": "."}
     },
     "logs": {
       "executor": "nx:run-commands",
-      "options": {"command": "docker compose -f .docker/compose.yml logs -f api", "cwd": "."}
+      "options": {"command": "docker compose --env-file apps/api/.env -f .docker/compose.yml logs -f api", "cwd": "."}
     },
     "build": {
       "executor": "nx:run-commands",
@@ -28,7 +47,7 @@
     },
     "sqlc": {
       "executor": "nx:run-commands",
-      "options": {"command": "sqlc generate", "cwd": "apps/api"},
+      "options": {"command": "go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate", "cwd": "apps/api"},
       "outputs": ["{projectRoot}/internal/db/sqlc"]
     },
     "test": {

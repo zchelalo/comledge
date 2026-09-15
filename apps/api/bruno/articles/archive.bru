@@ -1,0 +1,15 @@
+meta {
+  name: Archive article
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/articles/{{articleId}}/archive
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

@@ -1,0 +1,15 @@
+meta {
+  name: List sections
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/sections?limit=10&cursor={{cursor}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

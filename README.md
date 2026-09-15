@@ -40,6 +40,20 @@ Start the complete backend (API, PostgreSQL, and Adminer):
 pnpm nx serve api
 ```
 
+JWT keys are generated automatically on the first API start. To generate them manually:
+
+```bash
+pnpm nx run api:keys
+```
+
+The API container applies pending migrations before starting. Seed the local administrator and example catalog data once the database is available:
+
+```bash
+pnpm nx run api:seed
+```
+
+The local administrator credentials are `admin@example.com` / `change-me`. The seed is idempotent and is disabled when `ENVIRONMENT=production`.
+
 The API runs at `http://localhost:8000` and Adminer at `http://localhost:8080`.
 
 Start the web app on the host:
@@ -55,6 +69,8 @@ Other commands:
 ```bash
 pnpm nx run api:down
 pnpm nx run api:logs
+pnpm nx run api:migrate
+pnpm nx run api:migrate-down
 pnpm nx run-many -t lint,typecheck,build
 pnpm nx show projects
 ```

@@ -1,0 +1,15 @@
+meta {
+  name: List permissions
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/permissions?limit=10&cursor={{cursor}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

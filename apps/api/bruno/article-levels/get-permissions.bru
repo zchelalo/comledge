@@ -1,0 +1,13 @@
+meta {
+  name: Get article level ACL
+  type: http
+  seq: 8
+}
+get {
+  url: {{baseUrl}}/article-levels/{{levelId}}/permissions
+  body: none
+  auth: bearer
+}
+auth:bearer {
+  token: {{accessToken}}
+}

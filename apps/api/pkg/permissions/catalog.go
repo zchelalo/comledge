@@ -10,6 +10,14 @@ const (
 	ScopeArticle      Scope = "article"
 )
 
+var scopeOrder = []Scope{
+	ScopeGlobalUser,
+	ScopeGlobalRole,
+	ScopeArticleType,
+	ScopeArticleLevel,
+	ScopeArticle,
+}
+
 const (
 	SystemAdmin              = "system.admin"
 	ArticleCreate            = "article.create"
@@ -65,4 +73,19 @@ func AllowsScope(key string, scope Scope) bool {
 	}
 	_, ok = allowed[scope]
 	return ok
+}
+
+func Scopes(key string) []Scope {
+	allowed, ok := scopes[key]
+	if !ok {
+		return nil
+	}
+
+	result := make([]Scope, 0, len(allowed))
+	for _, scope := range scopeOrder {
+		if _, ok := allowed[scope]; ok {
+			result = append(result, scope)
+		}
+	}
+	return result
 }

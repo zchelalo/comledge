@@ -1,0 +1,19 @@
+meta {
+  name: Update section
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/sections/{{sectionId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {"name":"Engineering","slug":"engineering","description":"Updated","sort_order":10}
+}

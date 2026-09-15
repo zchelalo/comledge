@@ -1,0 +1,19 @@
+meta {
+  name: Create article type
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/article-types
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {"key":"guide","name":"Guide","description":"Guide","owner_can_edit":true,"owner_can_manage_permissions":true,"requires_publication":true}
+}

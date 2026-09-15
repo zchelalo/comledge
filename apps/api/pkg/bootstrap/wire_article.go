@@ -1,0 +1,98 @@
+package bootstrap
+
+import (
+	"github.com/zchelalo/comledge/apps/api/internal/middleware"
+	articlehttp "github.com/zchelalo/comledge/apps/api/internal/modules/article/adapters/http/v1"
+	articlepg "github.com/zchelalo/comledge/apps/api/internal/modules/article/adapters/persistence/postgres"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/archive"
+	articleauthorize "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/create"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createlevel"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createsection"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createtype"
+	articledelete "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/delete"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletelevel"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletesection"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletetype"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/edit"
+	articleget "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/get"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsection"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticleacl"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticlelevelacl"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticletypeacl"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listsections"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/publish"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/reassignowner"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removerolelevelpermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removerolepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeroletypepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeuserlevelpermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeuserpermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeusertypepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setarticlerolepermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setarticleuserpermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setrolelevelpermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setrolelevelpermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setrolepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setroletypepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setroletypepermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setuserlevelpermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setuserlevelpermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setuserpermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setusertypepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setusertypepermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/updatelevel"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/updatesection"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/updatetype"
+)
+
+func wireArticle(deps dependencies, mdw *middleware.Middleware, cfg Config) *articlehttp.Router {
+	articles := articlepg.NewArticleRepository(deps.db)
+	versions := articlepg.NewVersionRepository(deps.db)
+	catalog := articlepg.NewCatalogRepository(deps.db)
+	sections := articlepg.NewSectionRepository(deps.db)
+	permissionStore := articlepg.NewPermissionRepository(deps.db)
+	permissionReferences := articlepg.NewPermissionReferenceRepository(deps.db)
+	userReferences := articlepg.NewUserReferenceRepository(deps.db)
+	roleReferences := articlepg.NewRoleReferenceRepository(deps.db)
+	authorizer := articleauthorize.NewChecker(articlepg.NewAuthorizationReader(deps.db))
+	audit := NewArticleAuditAppender(newAuditStore(deps), deps.ids)
+
+	useCases := articlehttp.UseCases{
+		Create:        create.New(articles, versions, catalog, sections, authorizer, audit, deps.transactions, deps.ids, deps.clock),
+		Get:           articleget.New(articles, versions, catalog, authorizer, deps.clock),
+		Edit:          edit.New(articles, versions, catalog, authorizer, audit, deps.transactions, deps.ids, deps.clock),
+		Publish:       publish.New(articles, versions, catalog, authorizer, audit, deps.transactions, deps.clock),
+		Archive:       archive.New(articles, versions, catalog, authorizer, audit, deps.transactions, deps.clock),
+		Delete:        articledelete.New(articles, catalog, authorizer, audit, deps.transactions, deps.clock),
+		ReassignOwner: reassignowner.New(articles, catalog, userReferences, authorizer, audit, deps.transactions, deps.clock),
+		CreateType:    createtype.New(catalog, authorizer, audit, deps.transactions, deps.ids, deps.clock),
+		UpdateType:    updatetype.New(catalog, authorizer, audit, deps.transactions, deps.clock), DeleteType: deletetype.New(catalog, authorizer, audit, deps.transactions, deps.clock),
+		CreateLevel: createlevel.New(catalog, authorizer, audit, deps.transactions, deps.ids, deps.clock),
+		UpdateLevel: updatelevel.New(catalog, authorizer, audit, deps.transactions, deps.clock), DeleteLevel: deletelevel.New(catalog, authorizer, audit, deps.transactions, deps.clock),
+		CreateSection: createsection.New(sections, authorizer, audit, deps.transactions, deps.ids, deps.clock), GetSection: getsection.New(sections, authorizer),
+		ListSections: listsections.New(sections, authorizer), UpdateSection: updatesection.New(sections, authorizer, audit, deps.transactions, deps.clock), DeleteSection: deletesection.New(sections, authorizer, audit, deps.transactions, deps.clock),
+		SetUserPermission:         setuserpermission.New(articles, catalog, permissionStore, permissionReferences, userReferences, authorizer, audit, deps.transactions, deps.clock),
+		RemoveUserPermission:      removeuserpermission.New(articles, catalog, permissionStore, permissionReferences, authorizer, audit, deps.transactions, deps.clock),
+		SetRolePermission:         setrolepermission.New(articles, catalog, permissionStore, permissionReferences, roleReferences, authorizer, audit, deps.transactions, deps.clock),
+		RemoveRolePermission:      removerolepermission.New(articles, catalog, permissionStore, permissionReferences, authorizer, audit, deps.transactions, deps.clock),
+		SetUserTypePermission:     setusertypepermission.New(permissionStore, permissionReferences, userReferences, catalog, authorizer, audit, deps.transactions, deps.clock),
+		RemoveUserTypePermission:  removeusertypepermission.New(permissionStore, permissionReferences, authorizer, audit, deps.transactions, deps.clock),
+		SetRoleTypePermission:     setroletypepermission.New(permissionStore, permissionReferences, roleReferences, catalog, authorizer, audit, deps.transactions, deps.clock),
+		RemoveRoleTypePermission:  removeroletypepermission.New(permissionStore, permissionReferences, authorizer, audit, deps.transactions, deps.clock),
+		SetUserLevelPermission:    setuserlevelpermission.New(permissionStore, permissionReferences, userReferences, catalog, authorizer, audit, deps.transactions, deps.clock),
+		RemoveUserLevelPermission: removeuserlevelpermission.New(permissionStore, permissionReferences, authorizer, audit, deps.transactions, deps.clock),
+		SetRoleLevelPermission:    setrolelevelpermission.New(permissionStore, permissionReferences, roleReferences, catalog, authorizer, audit, deps.transactions, deps.clock),
+		RemoveRoleLevelPermission: removerolelevelpermission.New(permissionStore, permissionReferences, authorizer, audit, deps.transactions, deps.clock),
+		ListArticleACL:            listarticleacl.New(articles, catalog, permissionStore, authorizer),
+		ListArticleTypeACL:        listarticletypeacl.New(catalog, permissionStore, authorizer),
+		ListArticleLevelACL:       listarticlelevelacl.New(catalog, permissionStore, authorizer),
+		SetArticleUserPermissions: setarticleuserpermissions.New(articles, catalog, permissionStore, permissionReferences, userReferences, authorizer, audit, deps.transactions, deps.clock),
+		SetArticleRolePermissions: setarticlerolepermissions.New(articles, catalog, permissionStore, permissionReferences, roleReferences, authorizer, audit, deps.transactions, deps.clock),
+		SetUserTypePermissions:    setusertypepermissions.New(permissionStore, permissionReferences, userReferences, catalog, authorizer, audit, deps.transactions, deps.clock),
+		SetRoleTypePermissions:    setroletypepermissions.New(permissionStore, permissionReferences, roleReferences, catalog, authorizer, audit, deps.transactions, deps.clock),
+		SetUserLevelPermissions:   setuserlevelpermissions.New(permissionStore, permissionReferences, userReferences, catalog, authorizer, audit, deps.transactions, deps.clock),
+		SetRoleLevelPermissions:   setrolelevelpermissions.New(permissionStore, permissionReferences, roleReferences, catalog, authorizer, audit, deps.transactions, deps.clock),
+	}
+	return articlehttp.NewRouter(articlehttp.NewHandler(useCases, int32(cfg.PaginatorLimitDefault)), mdw)
+}

@@ -1,0 +1,15 @@
+meta {
+  name: Delete role
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/roles/{{roleId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

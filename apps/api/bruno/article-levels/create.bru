@@ -1,0 +1,19 @@
+meta {
+  name: Create article level
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/article-levels
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {"key":"internal","name":"Internal","description":"Internal","sort_order":10}
+}

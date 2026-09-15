@@ -1,0 +1,19 @@
+meta {
+  name: Set article user permission
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/articles/{{articleId}}/users/{{userId}}/permissions/{{permissionId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {"effect": "allow"}
+}
