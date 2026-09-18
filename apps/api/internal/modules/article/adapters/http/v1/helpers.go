@@ -168,6 +168,24 @@ type versionResponse struct {
 	ArchivedAt    *string         `json:"archived_at,omitempty"`
 }
 
+type contributorResponse struct {
+	UserID             string `json:"user_id"`
+	FirstContributedAt string `json:"first_contributed_at"`
+	LastContributedAt  string `json:"last_contributed_at"`
+}
+
+func toContributors(values []domain.Contributor) []contributorResponse {
+	result := make([]contributorResponse, 0, len(values))
+	for _, value := range values {
+		result = append(result, contributorResponse{
+			UserID:             value.UserID().String(),
+			FirstContributedAt: value.FirstContributedAt().UTC().Format(time.RFC3339),
+			LastContributedAt:  value.LastContributedAt().UTC().Format(time.RFC3339),
+		})
+	}
+	return result
+}
+
 func timestamp(value *time.Time) *string {
 	if value == nil {
 		return nil

@@ -14,6 +14,7 @@ implemented.
 | Article/version lifecycle | Yes | Partial | Partial (create, publish, authorize) | Yes |
 | Article exports (Markdown, text, PDF) | N/A | N/A | Yes | Partial (HTTP) |
 | Article files and object storage | Yes | Yes | Yes | Partial (HTTP) |
+| Article collections and contributor credits | Yes | Yes | Yes | Partial (HTTP) |
 | Sections and catalog lists | Yes | Partial | Partial (sections) | Partial (sections) |
 | Search and cursor pagination | Partial | Partial | Partial (ACL-filtered article search) | Partial (articles) |
 | Audit append/list | Yes | Partial | Partial (list by entity) | Yes |

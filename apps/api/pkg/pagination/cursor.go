@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
@@ -15,8 +16,9 @@ const (
 )
 
 type directedCursor struct {
-	Direction string    `json:"d"`
-	ID        uuid.UUID `json:"i"`
+	Direction string     `json:"d"`
+	ID        uuid.UUID  `json:"i"`
+	UpdatedAt *time.Time `json:"t,omitempty"`
 }
 
 func EncodeCursor(id uuid.UUID) string {
@@ -37,7 +39,12 @@ func DecodeCursor(cursor string) (uuid.UUID, error) {
 }
 
 func EncodeDirected(direction string, id uuid.UUID) string {
-	raw, _ := json.Marshal(directedCursor{Direction: direction, ID: id})
+	return EncodeDirectedAt(direction, id, nil)
+
+}
+
+func EncodeDirectedAt(direction string, id uuid.UUID, updatedAt *time.Time) string {
+	raw, _ := json.Marshal(directedCursor{Direction: direction, ID: id, UpdatedAt: updatedAt})
 	return base64.RawURLEncoding.EncodeToString(raw)
 }
 

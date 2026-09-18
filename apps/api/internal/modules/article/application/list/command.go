@@ -9,6 +9,7 @@ type Command struct {
 	ArticleLevelID *uuid.UUID
 	Search         string
 	InContent      bool
+	Collection     string
 	Cursor         string
 	Limit          int32
 }

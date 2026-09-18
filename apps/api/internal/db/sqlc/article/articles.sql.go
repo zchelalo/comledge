@@ -120,32 +120,46 @@ SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.crea
 FROM articles a
 JOIN article_types t ON t.id = a.article_type_id AND t.deleted_at IS NULL
 LEFT JOIN article_versions v ON v.id = CASE
+  WHEN $1::text = 'continue' THEN a.draft_version_id
   WHEN NOT t.requires_publication AND a.draft_version_id IS NOT NULL THEN a.draft_version_id
   ELSE COALESCE(a.published_version_id, a.draft_version_id)
 END AND v.article_id = a.id
 WHERE a.deleted_at IS NULL
   AND a.archived_at IS NULL
-  AND ($1::uuid IS NULL OR a.section_id = $1::uuid)
-  AND ($2::uuid IS NULL OR a.article_type_id = $2::uuid)
-  AND ($3::uuid IS NULL OR a.article_level_id = $3::uuid)
-  AND ($4::uuid IS NULL OR a.owner_id = $4::uuid)
-  AND ($5::uuid IS NULL OR a.id < $5::uuid)
-  AND ($6::text IS NULL
-    OR COALESCE(v.title, '') ILIKE '%' || $6::text || '%'
-    OR ($7::bool AND COALESCE(v.content_text, '') ILIKE '%' || $6::text || '%'))
-ORDER BY a.id DESC
-LIMIT $8::int
+  AND ($2::uuid IS NULL OR a.section_id = $2::uuid)
+  AND ($3::uuid IS NULL OR a.article_type_id = $3::uuid)
+  AND ($4::uuid IS NULL OR a.article_level_id = $4::uuid)
+  AND ($5::uuid IS NULL OR a.owner_id = $5::uuid)
+  AND ($1::text <> 'owned' OR a.owner_id = $6::uuid)
+  AND ($1::text <> 'continue' OR a.draft_version_id IS NOT NULL)
+  AND ($1::text <> 'contributed' OR EXISTS (
+    SELECT 1 FROM article_contributors ac
+    WHERE ac.article_id = a.id AND ac.user_id = $6::uuid
+  ))
+  AND ($7::uuid IS NULL
+    OR ($1::text = 'continue'
+      AND (a.updated_at, a.id) < ($8::timestamptz, $7::uuid))
+    OR ($1::text <> 'continue' AND a.id < $7::uuid))
+  AND ($9::text IS NULL
+    OR COALESCE(v.title, '') ILIKE '%' || $9::text || '%'
+    OR ($10::bool AND COALESCE(v.content_text, '') ILIKE '%' || $9::text || '%'))
+ORDER BY CASE WHEN $1::text = 'continue' THEN a.updated_at END DESC,
+         a.id DESC
+LIMIT $11::int
 `
 
 type ListArticlesParams struct {
-	SectionID      *uuid.UUID  `json:"section_id"`
-	ArticleTypeID  *uuid.UUID  `json:"article_type_id"`
-	ArticleLevelID *uuid.UUID  `json:"article_level_id"`
-	OwnerID        *uuid.UUID  `json:"owner_id"`
-	CursorID       *uuid.UUID  `json:"cursor_id"`
-	Search         pgtype.Text `json:"search"`
-	InContent      bool        `json:"in_content"`
-	LimitCount     int32       `json:"limit_count"`
+	Collection      string             `json:"collection"`
+	SectionID       *uuid.UUID         `json:"section_id"`
+	ArticleTypeID   *uuid.UUID         `json:"article_type_id"`
+	ArticleLevelID  *uuid.UUID         `json:"article_level_id"`
+	OwnerID         *uuid.UUID         `json:"owner_id"`
+	ActorID         uuid.UUID          `json:"actor_id"`
+	CursorID        *uuid.UUID         `json:"cursor_id"`
+	CursorUpdatedAt pgtype.Timestamptz `json:"cursor_updated_at"`
+	Search          pgtype.Text        `json:"search"`
+	InContent       bool               `json:"in_content"`
+	LimitCount      int32              `json:"limit_count"`
 }
 
 type ListArticlesRow struct {
@@ -168,11 +182,14 @@ type ListArticlesRow struct {
 
 func (q *Queries) ListArticles(ctx context.Context, arg ListArticlesParams) ([]ListArticlesRow, error) {
 	rows, err := q.db.Query(ctx, listArticles,
+		arg.Collection,
 		arg.SectionID,
 		arg.ArticleTypeID,
 		arg.ArticleLevelID,
 		arg.OwnerID,
+		arg.ActorID,
 		arg.CursorID,
+		arg.CursorUpdatedAt,
 		arg.Search,
 		arg.InContent,
 		arg.LimitCount,
@@ -217,32 +234,45 @@ SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.crea
 FROM articles a
 JOIN article_types t ON t.id = a.article_type_id AND t.deleted_at IS NULL
 LEFT JOIN article_versions v ON v.id = CASE
+  WHEN $1::text = 'continue' THEN a.draft_version_id
   WHEN NOT t.requires_publication AND a.draft_version_id IS NOT NULL THEN a.draft_version_id
   ELSE COALESCE(a.published_version_id, a.draft_version_id)
 END AND v.article_id = a.id
 WHERE a.deleted_at IS NULL
   AND a.archived_at IS NULL
-  AND ($1::uuid IS NULL OR a.section_id = $1::uuid)
-  AND ($2::uuid IS NULL OR a.article_type_id = $2::uuid)
-  AND ($3::uuid IS NULL OR a.article_level_id = $3::uuid)
-  AND ($4::uuid IS NULL OR a.owner_id = $4::uuid)
-  AND a.id > $5::uuid
-  AND ($6::text IS NULL
-    OR COALESCE(v.title, '') ILIKE '%' || $6::text || '%'
-    OR ($7::bool AND COALESCE(v.content_text, '') ILIKE '%' || $6::text || '%'))
-ORDER BY a.id ASC
-LIMIT $8::int
+  AND ($2::uuid IS NULL OR a.section_id = $2::uuid)
+  AND ($3::uuid IS NULL OR a.article_type_id = $3::uuid)
+  AND ($4::uuid IS NULL OR a.article_level_id = $4::uuid)
+  AND ($5::uuid IS NULL OR a.owner_id = $5::uuid)
+  AND ($1::text <> 'owned' OR a.owner_id = $6::uuid)
+  AND ($1::text <> 'continue' OR a.draft_version_id IS NOT NULL)
+  AND ($1::text <> 'contributed' OR EXISTS (
+    SELECT 1 FROM article_contributors ac
+    WHERE ac.article_id = a.id AND ac.user_id = $6::uuid
+  ))
+  AND (($1::text = 'continue'
+      AND (a.updated_at, a.id) > ($7::timestamptz, $8::uuid))
+    OR ($1::text <> 'continue' AND a.id > $8::uuid))
+  AND ($9::text IS NULL
+    OR COALESCE(v.title, '') ILIKE '%' || $9::text || '%'
+    OR ($10::bool AND COALESCE(v.content_text, '') ILIKE '%' || $9::text || '%'))
+ORDER BY CASE WHEN $1::text = 'continue' THEN a.updated_at END ASC,
+         a.id ASC
+LIMIT $11::int
 `
 
 type ListArticlesPreviousParams struct {
-	SectionID      *uuid.UUID  `json:"section_id"`
-	ArticleTypeID  *uuid.UUID  `json:"article_type_id"`
-	ArticleLevelID *uuid.UUID  `json:"article_level_id"`
-	OwnerID        *uuid.UUID  `json:"owner_id"`
-	CursorID       uuid.UUID   `json:"cursor_id"`
-	Search         pgtype.Text `json:"search"`
-	InContent      bool        `json:"in_content"`
-	LimitCount     int32       `json:"limit_count"`
+	Collection      string             `json:"collection"`
+	SectionID       *uuid.UUID         `json:"section_id"`
+	ArticleTypeID   *uuid.UUID         `json:"article_type_id"`
+	ArticleLevelID  *uuid.UUID         `json:"article_level_id"`
+	OwnerID         *uuid.UUID         `json:"owner_id"`
+	ActorID         uuid.UUID          `json:"actor_id"`
+	CursorUpdatedAt pgtype.Timestamptz `json:"cursor_updated_at"`
+	CursorID        uuid.UUID          `json:"cursor_id"`
+	Search          pgtype.Text        `json:"search"`
+	InContent       bool               `json:"in_content"`
+	LimitCount      int32              `json:"limit_count"`
 }
 
 type ListArticlesPreviousRow struct {
@@ -265,10 +295,13 @@ type ListArticlesPreviousRow struct {
 
 func (q *Queries) ListArticlesPrevious(ctx context.Context, arg ListArticlesPreviousParams) ([]ListArticlesPreviousRow, error) {
 	rows, err := q.db.Query(ctx, listArticlesPrevious,
+		arg.Collection,
 		arg.SectionID,
 		arg.ArticleTypeID,
 		arg.ArticleLevelID,
 		arg.OwnerID,
+		arg.ActorID,
+		arg.CursorUpdatedAt,
 		arg.CursorID,
 		arg.Search,
 		arg.InContent,

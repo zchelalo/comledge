@@ -8,6 +8,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/archive"
 	articleauthorize "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/confirmupload"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/contribute"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/create"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createlevel"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createsection"
@@ -69,8 +70,9 @@ func wireArticle(
 	userReferences := articlepg.NewUserReferenceRepository(deps.db)
 	roleReferences := articlepg.NewRoleReferenceRepository(deps.db)
 	files := articlepg.NewFileRepository(deps.db)
+	contributors := articlepg.NewContributorRepository(deps.db)
 	authorizer := articleauthorize.NewChecker(articlepg.NewAuthorizationReader(deps.db))
-	audit := NewArticleAuditAppender(newAuditStore(deps), deps.ids)
+	audit := contribute.New(NewArticleAuditAppender(newAuditStore(deps), deps.ids), contributors)
 	exporter := exportadapter.NewWithFiles(files, deps.storage, cfg.StorageMaxUploadBytes)
 
 	useCases := articlehttp.UseCases{
@@ -85,7 +87,7 @@ func wireArticle(
 			deps.ids,
 			deps.clock,
 		),
-		Get: articleget.New(articles, versions, catalog, authorizer, deps.clock),
+		Get: articleget.New(articles, versions, catalog, contributors, authorizer, deps.clock),
 		Edit: edit.New(
 			articles,
 			versions,

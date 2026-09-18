@@ -100,6 +100,14 @@ func (article *Article) SetDraftVersion(versionID VersionID, now time.Time) erro
 	return nil
 }
 
+func (article *Article) MarkContentUpdated(now time.Time) error {
+	if article.IsArchived() {
+		return ErrArticleArchived
+	}
+	article.updatedAt = now
+	return nil
+}
+
 func (article *Article) PublishVersion(version Version, now time.Time) error {
 	if article.IsArchived() {
 		return ErrArticleArchived

@@ -19,6 +19,8 @@ type ArticleListQuery struct {
 	ArticleTypeID  *domain.ArticleTypeID
 	ArticleLevelID *domain.ArticleLevelID
 	OwnerID        *domain.UserID
+	ActorID        domain.UserID
+	Collection     domain.ArticleCollection
 	Search         string
 	InContent      bool
 	Cursor         string

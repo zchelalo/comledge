@@ -127,6 +127,9 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 			if err := uc.versions.Update(ctx, version); err != nil {
 				return err
 			}
+			if err := article.MarkContentUpdated(now); err != nil {
+				return err
+			}
 		}
 		if err := uc.articles.Update(ctx, article); err != nil {
 			return err

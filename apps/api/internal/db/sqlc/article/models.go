@@ -160,6 +160,13 @@ type Article struct {
 	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
 }
 
+type ArticleContributor struct {
+	ArticleID          uuid.UUID          `json:"article_id"`
+	UserID             uuid.UUID          `json:"user_id"`
+	FirstContributedAt pgtype.Timestamptz `json:"first_contributed_at"`
+	LastContributedAt  pgtype.Timestamptz `json:"last_contributed_at"`
+}
+
 type ArticleFile struct {
 	ID              uuid.UUID               `json:"id"`
 	ArticleID       uuid.UUID               `json:"article_id"`

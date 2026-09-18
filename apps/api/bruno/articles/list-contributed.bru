@@ -1,0 +1,15 @@
+meta {
+  name: List contributed articles
+  type: http
+  seq: 25
+}
+
+get {
+  url: {{baseUrl}}/articles?collection=contributed&limit=10
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

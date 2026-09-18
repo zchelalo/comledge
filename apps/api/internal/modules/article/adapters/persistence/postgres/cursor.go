@@ -3,6 +3,7 @@ package postgres
 import (
 	"encoding/base64"
 	"encoding/json"
+	"time"
 	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
@@ -10,12 +11,13 @@ import (
 )
 
 type articleCursor struct {
-	Direction string    `json:"d"`
-	ID        uuid.UUID `json:"i"`
+	Direction string     `json:"d"`
+	ID        uuid.UUID  `json:"i"`
+	UpdatedAt *time.Time `json:"t,omitempty"`
 }
 
-func encodeArticleCursor(d string, id uuid.UUID) string {
-	b, _ := json.Marshal(articleCursor{d, id})
+func encodeArticleCursor(direction string, id uuid.UUID, updatedAt *time.Time) string {
+	b, _ := json.Marshal(articleCursor{Direction: direction, ID: id, UpdatedAt: updatedAt})
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 

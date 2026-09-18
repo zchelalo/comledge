@@ -37,7 +37,8 @@ func (store catalogStore) ArticleTypeByID(context.Context, domain.ArticleTypeID)
 }
 
 type authorizationReader struct {
-	denied domain.ArticleID
+	denied   domain.ArticleID
+	editable bool
 }
 
 func (reader authorizationReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
@@ -69,12 +70,107 @@ func (reader authorizationReader) ArticleRules(
 		LevelUser: map[domain.ArticleLevelID][]authorize.Rule{}, LevelRole: map[domain.ArticleLevelID]map[domain.RoleID][]authorize.Rule{},
 		RoleGlobal: map[domain.RoleID][]authorize.Rule{},
 	}
+	if reader.editable {
+		actor.Global = append(actor.Global, authorize.Rule{
+			Permission: permissions.ArticleEdit,
+			Effect:     enums.PermissionEffectAllow,
+		})
+	}
 	if articleID == reader.denied {
 		actor.ArticleUser[articleID] = []authorize.Rule{
 			{Permission: permissions.ArticleView, Effect: enums.PermissionEffectDeny},
 		}
 	}
 	return actor, nil
+}
+
+func TestExecuteFiltersContinueCollectionByEditPermission(t *testing.T) {
+	articleTypeID, _ := domain.NewArticleTypeID(uuid.NewV7())
+	articleLevelID, _ := domain.NewArticleLevelID(uuid.NewV7())
+	articleType := domain.NewArticleType(articleTypeID, "guide", "Guide", "", false, false, true, time.Now())
+	article := newArticle(t, articleTypeID, articleLevelID)
+	actorID := uuid.NewV7()
+
+	for _, test := range []struct {
+		name     string
+		editable bool
+		want     int
+	}{
+		{name: "viewer", editable: false, want: 0},
+		{name: "editor", editable: true, want: 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			store := &listStore{batches: []ports.ArticleListResult{{
+				Items: []ports.ArticleListItem{{Article: article, Title: "Draft"}},
+			}}}
+			useCase := New(
+				store,
+				catalogStore{articleType: articleType},
+				authorize.NewChecker(authorizationReader{editable: test.editable}),
+			)
+			result, err := useCase.Execute(context.Background(), Command{
+				ActorID:    actorID,
+				Collection: domain.ArticleCollectionContinue.String(),
+				Limit:      10,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(result.Items) != test.want {
+				t.Fatalf("items=%d want=%d", len(result.Items), test.want)
+			}
+			if store.queries[0].Collection != domain.ArticleCollectionContinue || store.queries[0].ActorID.UUID() != actorID {
+				t.Fatalf("query=%#v", store.queries[0])
+			}
+		})
+	}
+}
+
+func TestExecutePassesOwnedAndContributedCollectionsToStore(t *testing.T) {
+	articleTypeID, _ := domain.NewArticleTypeID(uuid.NewV7())
+	articleLevelID, _ := domain.NewArticleLevelID(uuid.NewV7())
+	articleType := domain.NewArticleType(articleTypeID, "guide", "Guide", "", false, false, true, time.Now())
+	article := newArticle(t, articleTypeID, articleLevelID)
+	actorID := uuid.NewV7()
+
+	for _, collection := range []domain.ArticleCollection{
+		domain.ArticleCollectionOwned,
+		domain.ArticleCollectionContributed,
+	} {
+		t.Run(collection.String(), func(t *testing.T) {
+			store := &listStore{batches: []ports.ArticleListResult{{
+				Items: []ports.ArticleListItem{{Article: article, Title: "Article"}},
+			}}}
+			useCase := New(
+				store,
+				catalogStore{articleType: articleType},
+				authorize.NewChecker(authorizationReader{}),
+			)
+
+			result, err := useCase.Execute(context.Background(), Command{
+				ActorID:    actorID,
+				Collection: collection.String(),
+				Limit:      10,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(result.Items) != 1 {
+				t.Fatalf("items=%d", len(result.Items))
+			}
+			if store.queries[0].Collection != collection || store.queries[0].ActorID.UUID() != actorID {
+				t.Fatalf("query=%#v", store.queries[0])
+			}
+		})
+	}
+}
+
+func TestExecuteRejectsInvalidCollection(t *testing.T) {
+	useCase := New(&listStore{}, catalogStore{}, authorize.NewChecker(authorizationReader{}))
+	_, err := useCase.Execute(context.Background(), Command{ActorID: uuid.NewV7(), Collection: "mine", Limit: 10})
+	if err != ErrInvalidCollection {
+		t.Fatalf("error=%v", err)
+	}
 }
 
 func TestExecuteRefillsPageAndFiltersDeniedArticles(t *testing.T) {

@@ -1,0 +1,74 @@
+package postgres
+
+import (
+	"context"
+	"time"
+
+	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
+	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
+	"uuid"
+)
+
+type contributorQueries interface {
+	UpsertArticleContributor(context.Context, articledb.UpsertArticleContributorParams) error
+	ListArticleContributors(context.Context, uuid.UUID) ([]articledb.ListArticleContributorsRow, error)
+}
+
+type ContributorRepository struct{ queries contributorQueries }
+
+func NewContributorRepository(db articledb.DBTX) *ContributorRepository {
+	return &ContributorRepository{queries: articledb.New(tx.NewContextDBTX(db))}
+}
+
+var _ ports.ContributorStore = (*ContributorRepository)(nil)
+
+func (repository *ContributorRepository) Upsert(
+	ctx context.Context,
+	articleID domain.ArticleID,
+	userID domain.UserID,
+	contributedAt time.Time,
+) error {
+	err := repository.queries.UpsertArticleContributor(
+		ctx,
+		articledb.UpsertArticleContributorParams{
+			ArticleID:          articleID.UUID(),
+			UserID:             userID.UUID(),
+			FirstContributedAt: ts(contributedAt),
+		},
+	)
+	if err != nil {
+		return pgerrors.Map("article.ContributorRepository.Upsert", err)
+	}
+	return nil
+}
+
+func (repository *ContributorRepository) ListByArticle(
+	ctx context.Context,
+	articleID domain.ArticleID,
+) ([]domain.Contributor, error) {
+	rows, err := repository.queries.ListArticleContributors(ctx, articleID.UUID())
+	if err != nil {
+		return nil, pgerrors.Map("article.ContributorRepository.ListByArticle", err)
+	}
+	contributors := make([]domain.Contributor, 0, len(rows))
+	for _, row := range rows {
+		userID, mappingErr := domain.NewUserID(row.UserID)
+		if mappingErr != nil {
+			return nil, apperror.ErrMapping.At("article.ContributorRepository.ListByArticle").Because(mappingErr)
+		}
+		first, mappingErr := timeOf(row.FirstContributedAt)
+		if mappingErr != nil {
+			return nil, apperror.ErrMapping.At("article.ContributorRepository.ListByArticle").Because(mappingErr)
+		}
+		last, mappingErr := timeOf(row.LastContributedAt)
+		if mappingErr != nil {
+			return nil, apperror.ErrMapping.At("article.ContributorRepository.ListByArticle").Because(mappingErr)
+		}
+		contributors = append(contributors, domain.NewContributor(userID, first, last))
+	}
+	return contributors, nil
+}

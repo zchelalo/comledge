@@ -14,32 +14,36 @@ import (
 )
 
 type UseCase struct {
-	articles   ports.ArticleStore
-	versions   ports.VersionStore
-	catalog    ports.CatalogStore
-	authorizer *authorize.Checker
-	clock      clock.Clock
+	articles     ports.ArticleStore
+	versions     ports.VersionStore
+	catalog      ports.CatalogStore
+	contributors ports.ContributorStore
+	authorizer   *authorize.Checker
+	clock        clock.Clock
 }
 
 func New(
 	articles ports.ArticleStore,
 	versions ports.VersionStore,
 	catalog ports.CatalogStore,
+	contributors ports.ContributorStore,
 	authorizer *authorize.Checker,
 	clock clock.Clock,
 ) *UseCase {
 	return &UseCase{
-		articles:   articles,
-		versions:   versions,
-		catalog:    catalog,
-		authorizer: authorizer,
-		clock:      clock,
+		articles:     articles,
+		versions:     versions,
+		catalog:      catalog,
+		contributors: contributors,
+		authorizer:   authorizer,
+		clock:        clock,
 	}
 }
 
 type Result struct {
-	Article domain.Article
-	Version domain.Version
+	Article      domain.Article
+	Version      domain.Version
+	Contributors []domain.Contributor
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
@@ -93,5 +97,9 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	if version.ArticleID() != article.ID() {
 		return Result{}, ports.ErrVersionNotFound
 	}
-	return Result{Article: article, Version: version}, nil
+	contributors, err := uc.contributors.ListByArticle(ctx, article.ID())
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Article: article, Version: version, Contributors: contributors}, nil
 }

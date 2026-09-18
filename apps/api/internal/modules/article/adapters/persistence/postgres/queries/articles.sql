@@ -22,6 +22,7 @@ SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.crea
 FROM articles a
 JOIN article_types t ON t.id = a.article_type_id AND t.deleted_at IS NULL
 LEFT JOIN article_versions v ON v.id = CASE
+  WHEN sqlc.arg(collection)::text = 'continue' THEN a.draft_version_id
   WHEN NOT t.requires_publication AND a.draft_version_id IS NOT NULL THEN a.draft_version_id
   ELSE COALESCE(a.published_version_id, a.draft_version_id)
 END AND v.article_id = a.id
@@ -31,11 +32,21 @@ WHERE a.deleted_at IS NULL
   AND (sqlc.narg(article_type_id)::uuid IS NULL OR a.article_type_id = sqlc.narg(article_type_id)::uuid)
   AND (sqlc.narg(article_level_id)::uuid IS NULL OR a.article_level_id = sqlc.narg(article_level_id)::uuid)
   AND (sqlc.narg(owner_id)::uuid IS NULL OR a.owner_id = sqlc.narg(owner_id)::uuid)
-  AND (sqlc.narg(cursor_id)::uuid IS NULL OR a.id < sqlc.narg(cursor_id)::uuid)
+  AND (sqlc.arg(collection)::text <> 'owned' OR a.owner_id = sqlc.arg(actor_id)::uuid)
+  AND (sqlc.arg(collection)::text <> 'continue' OR a.draft_version_id IS NOT NULL)
+  AND (sqlc.arg(collection)::text <> 'contributed' OR EXISTS (
+    SELECT 1 FROM article_contributors ac
+    WHERE ac.article_id = a.id AND ac.user_id = sqlc.arg(actor_id)::uuid
+  ))
+  AND (sqlc.narg(cursor_id)::uuid IS NULL
+    OR (sqlc.arg(collection)::text = 'continue'
+      AND (a.updated_at, a.id) < (sqlc.narg(cursor_updated_at)::timestamptz, sqlc.narg(cursor_id)::uuid))
+    OR (sqlc.arg(collection)::text <> 'continue' AND a.id < sqlc.narg(cursor_id)::uuid))
   AND (sqlc.narg(search)::text IS NULL
     OR COALESCE(v.title, '') ILIKE '%' || sqlc.narg(search)::text || '%'
     OR (sqlc.arg(in_content)::bool AND COALESCE(v.content_text, '') ILIKE '%' || sqlc.narg(search)::text || '%'))
-ORDER BY a.id DESC
+ORDER BY CASE WHEN sqlc.arg(collection)::text = 'continue' THEN a.updated_at END DESC,
+         a.id DESC
 LIMIT sqlc.arg(limit_count)::int;
 
 -- name: ListArticlesPrevious :many
@@ -44,6 +55,7 @@ SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.crea
 FROM articles a
 JOIN article_types t ON t.id = a.article_type_id AND t.deleted_at IS NULL
 LEFT JOIN article_versions v ON v.id = CASE
+  WHEN sqlc.arg(collection)::text = 'continue' THEN a.draft_version_id
   WHEN NOT t.requires_publication AND a.draft_version_id IS NOT NULL THEN a.draft_version_id
   ELSE COALESCE(a.published_version_id, a.draft_version_id)
 END AND v.article_id = a.id
@@ -53,11 +65,20 @@ WHERE a.deleted_at IS NULL
   AND (sqlc.narg(article_type_id)::uuid IS NULL OR a.article_type_id = sqlc.narg(article_type_id)::uuid)
   AND (sqlc.narg(article_level_id)::uuid IS NULL OR a.article_level_id = sqlc.narg(article_level_id)::uuid)
   AND (sqlc.narg(owner_id)::uuid IS NULL OR a.owner_id = sqlc.narg(owner_id)::uuid)
-  AND a.id > sqlc.arg(cursor_id)::uuid
+  AND (sqlc.arg(collection)::text <> 'owned' OR a.owner_id = sqlc.arg(actor_id)::uuid)
+  AND (sqlc.arg(collection)::text <> 'continue' OR a.draft_version_id IS NOT NULL)
+  AND (sqlc.arg(collection)::text <> 'contributed' OR EXISTS (
+    SELECT 1 FROM article_contributors ac
+    WHERE ac.article_id = a.id AND ac.user_id = sqlc.arg(actor_id)::uuid
+  ))
+  AND ((sqlc.arg(collection)::text = 'continue'
+      AND (a.updated_at, a.id) > (sqlc.narg(cursor_updated_at)::timestamptz, sqlc.arg(cursor_id)::uuid))
+    OR (sqlc.arg(collection)::text <> 'continue' AND a.id > sqlc.arg(cursor_id)::uuid))
   AND (sqlc.narg(search)::text IS NULL
     OR COALESCE(v.title, '') ILIKE '%' || sqlc.narg(search)::text || '%'
     OR (sqlc.arg(in_content)::bool AND COALESCE(v.content_text, '') ILIKE '%' || sqlc.narg(search)::text || '%'))
-ORDER BY a.id ASC
+ORDER BY CASE WHEN sqlc.arg(collection)::text = 'continue' THEN a.updated_at END ASC,
+         a.id ASC
 LIMIT sqlc.arg(limit_count)::int;
 
 -- name: UpdateArticle :execrows

@@ -16,6 +16,8 @@ architectural option and is not part of the current data model.
   Confidential.
 - A **section** organizes navigation independently from type and level.
 - An **article file** is a private attachment whose access follows its article.
+- An **article contributor** is a user who created, edited, or published article
+  content; contribution credit remains even if permissions later change.
 - A **role** is a configurable collection of permissions assigned to users.
 - Permissions can be global, scoped by type, scoped by level, or scoped to an
   individual article.
@@ -32,3 +34,5 @@ must never be trusted to enforce access.
 - References belong to versions, so draft references do not affect the current
   published document.
 - Important mutations produce append-only audit events.
+- Article discovery supports owned, editable-draft, and historically contributed
+  collections without weakening `article.view` authorization.

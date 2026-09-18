@@ -15,4 +15,5 @@
 | Role | Configurable set of permission assignments. |
 | Override | Direct user assignment that takes precedence over a role at the same scope. |
 | Owner | Current responsible user; different from the historical creator. |
+| Contributor | User credited for creating, editing, or publishing article content. |
 | Workflow | Optional set of configurable states associated with an article type. |

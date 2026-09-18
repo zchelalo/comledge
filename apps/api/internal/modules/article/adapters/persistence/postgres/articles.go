@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -117,28 +118,37 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 	}
 	direction := ""
 	var cursorID uuid.UUID
+	var filtersCursorUpdatedAt *time.Time
 	if q.Cursor != "" {
 		cursor, err := decodeArticleCursor(q.Cursor)
 		if err != nil {
 			return ports.ArticleListResult{}, err
 		}
 		direction, cursorID = cursor.Direction, cursor.ID
+		if q.Collection == domain.ArticleCollectionContinue && cursor.UpdatedAt == nil {
+			return ports.ArticleListResult{}, apperror.ErrInvalidCursor
+		}
+		filtersCursorUpdatedAt = cursor.UpdatedAt
 	}
 
 	var rows []articleListRow
 	filters := articleFilters(q)
+	filters.CursorUpdatedAt = nts(filtersCursorUpdatedAt)
 	if direction == "previous" {
 		previous, err := r.q.ListArticlesPrevious(
 			c,
 			articledb.ListArticlesPreviousParams{
-				SectionID:      filters.SectionID,
-				ArticleTypeID:  filters.ArticleTypeID,
-				ArticleLevelID: filters.ArticleLevelID,
-				OwnerID:        filters.OwnerID,
-				CursorID:       cursorID,
-				Search:         filters.Search,
-				InContent:      filters.InContent,
-				LimitCount:     filters.LimitCount,
+				SectionID:       filters.SectionID,
+				ArticleTypeID:   filters.ArticleTypeID,
+				ArticleLevelID:  filters.ArticleLevelID,
+				OwnerID:         filters.OwnerID,
+				Collection:      filters.Collection,
+				ActorID:         filters.ActorID,
+				CursorUpdatedAt: filters.CursorUpdatedAt,
+				CursorID:        cursorID,
+				Search:          filters.Search,
+				InContent:       filters.InContent,
+				LimitCount:      filters.LimitCount,
 			},
 		)
 		if err != nil {
@@ -169,7 +179,7 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 	if direction == "previous" {
 		reverseArticleRows(rows)
 	}
-	next, prev := articleCursors(rows, direction, more)
+	next, prev := articleCursors(rows, direction, more, q.Collection)
 	items := make([]ports.ArticleListItem, 0, len(rows))
 	for _, row := range rows {
 		article, err := articleFrom(row.article)
@@ -181,25 +191,40 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 	return ports.ArticleListResult{Items: items, NextCursor: next, PrevCursor: prev}, nil
 }
 
-func articleCursors(rows []articleListRow, direction string, more bool) (string, string) {
+func articleCursors(
+	rows []articleListRow,
+	direction string,
+	more bool,
+	collection domain.ArticleCollection,
+) (string, string) {
 	if len(rows) == 0 {
 		return "", ""
 	}
 	next, prev := "", ""
+	firstTime := articleCursorTime(rows[0], collection)
+	lastTime := articleCursorTime(rows[len(rows)-1], collection)
 	if direction == "next" {
-		prev = encodeArticleCursor("previous", rows[0].article.ID)
+		prev = encodeArticleCursor("previous", rows[0].article.ID, firstTime)
 		if more {
-			next = encodeArticleCursor("next", rows[len(rows)-1].article.ID)
+			next = encodeArticleCursor("next", rows[len(rows)-1].article.ID, lastTime)
 		}
 	} else if direction == "previous" {
-		next = encodeArticleCursor("next", rows[len(rows)-1].article.ID)
+		next = encodeArticleCursor("next", rows[len(rows)-1].article.ID, lastTime)
 		if more {
-			prev = encodeArticleCursor("previous", rows[0].article.ID)
+			prev = encodeArticleCursor("previous", rows[0].article.ID, firstTime)
 		}
 	} else if more {
-		next = encodeArticleCursor("next", rows[len(rows)-1].article.ID)
+		next = encodeArticleCursor("next", rows[len(rows)-1].article.ID, lastTime)
 	}
 	return next, prev
+}
+
+func articleCursorTime(row articleListRow, collection domain.ArticleCollection) *time.Time {
+	if collection != domain.ArticleCollectionContinue || !row.article.UpdatedAt.Valid {
+		return nil
+	}
+	value := row.article.UpdatedAt.Time.UTC()
+	return &value
 }
 
 func reverseArticleRows(rows []articleListRow) {
@@ -214,6 +239,8 @@ func articleFilters(q ports.ArticleListQuery) articledb.ListArticlesParams {
 		ArticleTypeID:  articleTypeUUID(q.ArticleTypeID),
 		ArticleLevelID: articleLevelUUID(q.ArticleLevelID),
 		OwnerID:        userUUID(q.OwnerID),
+		Collection:     q.Collection.String(),
+		ActorID:        q.ActorID.UUID(),
 		Search:         searchText(q.Search),
 		InContent:      q.InContent,
 		LimitCount:     q.Limit + 1,

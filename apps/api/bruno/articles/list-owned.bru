@@ -1,0 +1,15 @@
+meta {
+  name: List my owned articles
+  type: http
+  seq: 23
+}
+
+get {
+  url: {{baseUrl}}/articles?collection=owned&limit=10
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

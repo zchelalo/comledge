@@ -1,0 +1,15 @@
+meta {
+  name: List drafts to continue
+  type: http
+  seq: 24
+}
+
+get {
+  url: {{baseUrl}}/articles?collection=continue&limit=10
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

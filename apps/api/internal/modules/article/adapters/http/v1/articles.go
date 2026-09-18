@@ -37,15 +37,18 @@ type contentBody struct {
 }
 
 type articleListResponse struct {
-	ID             string  `json:"id"`
-	Slug           string  `json:"slug"`
-	Title          string  `json:"title"`
-	ArticleTypeID  string  `json:"article_type_id"`
-	ArticleLevelID string  `json:"article_level_id"`
-	SectionID      *string `json:"section_id,omitempty"`
-	OwnerID        string  `json:"owner_id"`
-	CreatedAt      string  `json:"created_at"`
-	UpdatedAt      string  `json:"updated_at"`
+	ID                 string  `json:"id"`
+	Slug               string  `json:"slug"`
+	Title              string  `json:"title"`
+	ArticleTypeID      string  `json:"article_type_id"`
+	ArticleLevelID     string  `json:"article_level_id"`
+	SectionID          *string `json:"section_id,omitempty"`
+	CreatedBy          string  `json:"created_by"`
+	OwnerID            string  `json:"owner_id"`
+	PublishedVersionID *string `json:"published_version_id,omitempty"`
+	DraftVersionID     *string `json:"draft_version_id,omitempty"`
+	CreatedAt          string  `json:"created_at"`
+	UpdatedAt          string  `json:"updated_at"`
 }
 
 func (handler *Handler) ListArticles(w http.ResponseWriter, r *http.Request) {
@@ -74,10 +77,20 @@ func (handler *Handler) ListArticles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := handler.List.Execute(r.Context(), articlelist.Command{
-		ActorID: actorID, SectionID: sectionID, ArticleTypeID: typeID, ArticleLevelID: levelID,
-		Search: r.URL.Query().Get("search"), InContent: inContent, Cursor: r.URL.Query().Get("cursor"), Limit: pageSize,
-	})
+	result, err := handler.List.Execute(
+		r.Context(),
+		articlelist.Command{
+			ActorID:        actorID,
+			SectionID:      sectionID,
+			ArticleTypeID:  typeID,
+			ArticleLevelID: levelID,
+			Search:         r.URL.Query().Get("search"),
+			InContent:      inContent,
+			Collection:     strings.TrimSpace(r.URL.Query().Get("collection")),
+			Cursor:         r.URL.Query().Get("cursor"),
+			Limit:          pageSize,
+		},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
@@ -116,13 +129,18 @@ func parseInContent(w http.ResponseWriter, r *http.Request) (bool, bool) {
 func toArticleListItem(item ports.ArticleListItem) articleListResponse {
 	article := item.Article
 	return articleListResponse{
-		ID: article.ID().String(), Slug: article.Slug().String(), Title: item.Title,
-		ArticleTypeID: article.ArticleTypeID().String(), ArticleLevelID: article.ArticleLevelID().String(),
-		SectionID: stringID(article.SectionID()), OwnerID: article.OwnerID().String(),
-		CreatedAt: article.CreatedAt().
-			UTC().
-			Format(time.RFC3339),
-		UpdatedAt: article.UpdatedAt().UTC().Format(time.RFC3339),
+		ID:                 article.ID().String(),
+		Slug:               article.Slug().String(),
+		Title:              item.Title,
+		ArticleTypeID:      article.ArticleTypeID().String(),
+		ArticleLevelID:     article.ArticleLevelID().String(),
+		SectionID:          stringID(article.SectionID()),
+		CreatedBy:          article.CreatedBy().String(),
+		OwnerID:            article.OwnerID().String(),
+		PublishedVersionID: stringID(article.PublishedVersionID()),
+		DraftVersionID:     stringID(article.DraftVersionID()),
+		CreatedAt:          article.CreatedAt().UTC().Format(time.RFC3339),
+		UpdatedAt:          article.UpdatedAt().UTC().Format(time.RFC3339),
 	}
 }
 
@@ -194,7 +212,11 @@ func (handler *Handler) GetArticle(w http.ResponseWriter, r *http.Request) {
 	response.WriteJSON(
 		w,
 		200,
-		map[string]any{"article": toArticle(result.Article), "version": toVersion(result.Version)},
+		map[string]any{
+			"article":      toArticle(result.Article),
+			"version":      toVersion(result.Version),
+			"contributors": toContributors(result.Contributors),
+		},
 		nil,
 		middleware.RequestIDFrom(r.Context()),
 	)

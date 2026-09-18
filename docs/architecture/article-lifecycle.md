@@ -42,6 +42,20 @@ effective version.
 - Archived articles are excluded from normal lists and reads; their selected
   draft and published versions are archived and immutable together with the
   article.
+- Contributors are derived from content creation, editing, and publication, not
+  from current ACL grants. Removing a permission does not remove prior credit.
+
+## Article collections
+
+Article lists may request one actor-relative collection while retaining all
+normal filters and `article.view` checks:
+
+- `owned`: the actor is the current owner;
+- `continue`: the article has a draft and the actor currently has `article.edit`;
+- `contributed`: the actor has historical contributor credit.
+
+The `continue` collection is ordered by most recent article update. Other
+collections preserve the normal article-ID ordering.
 
 ## Exports
 
