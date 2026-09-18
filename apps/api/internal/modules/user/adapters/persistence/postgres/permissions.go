@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"errors"
+	"uuid"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
@@ -11,7 +13,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
-	"uuid"
 )
 
 type permissionQueries interface {
@@ -20,6 +21,7 @@ type permissionQueries interface {
 	ListPermissions(context.Context, userdb.ListPermissionsParams) ([]userdb.Permission, error)
 	ListPermissionsPrevious(context.Context, userdb.ListPermissionsPreviousParams) ([]userdb.Permission, error)
 }
+
 type PermissionRepository struct{ q permissionQueries }
 
 func NewPermissionRepository(db userdb.DBTX) *PermissionRepository {
@@ -32,10 +34,12 @@ func (r *PermissionRepository) ByID(c context.Context, id domain.PermissionID) (
 	v, e := r.q.GetPermissionByID(c, id.UUID())
 	return r.one(v, e)
 }
+
 func (r *PermissionRepository) ByKey(c context.Context, k domain.Key) (domain.Permission, error) {
 	v, e := r.q.GetPermissionByKey(c, k.String())
 	return r.one(v, e)
 }
+
 func (r *PermissionRepository) one(v userdb.Permission, e error) (domain.Permission, error) {
 	if errors.Is(e, pgx.ErrNoRows) {
 		return domain.Permission{}, ports.ErrPermissionNotFound
@@ -49,7 +53,12 @@ func (r *PermissionRepository) one(v userdb.Permission, e error) (domain.Permiss
 	}
 	return x, nil
 }
-func (r *PermissionRepository) List(c context.Context, search, cursor string, limit int32) ([]domain.Permission, string, string, error) {
+
+func (r *PermissionRepository) List(
+	c context.Context,
+	search, cursor string,
+	limit int32,
+) ([]domain.Permission, string, string, error) {
 	if limit <= 0 {
 		return nil, "", "", apperror.ErrInvalidLimit
 	}
@@ -65,7 +74,10 @@ func (r *PermissionRepository) List(c context.Context, search, cursor string, li
 	var v []userdb.Permission
 	var e error
 	if direction == pagination.DirectionPrevious {
-		v, e = r.q.ListPermissionsPrevious(c, userdb.ListPermissionsPreviousParams{CursorID: cursorID, Search: searchText(search), LimitCount: limit + 1})
+		v, e = r.q.ListPermissionsPrevious(
+			c,
+			userdb.ListPermissionsPreviousParams{CursorID: cursorID, Search: searchText(search), LimitCount: limit + 1},
+		)
 	} else {
 		var id *uuid.UUID
 		if direction == pagination.DirectionNext {

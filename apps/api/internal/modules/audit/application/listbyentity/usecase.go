@@ -21,7 +21,11 @@ type AccessRequest struct {
 	EntityID   uuid.UUID
 }
 
-var ErrInvalidEntityType = apperror.New(apperror.InvalidArgument, "invalid_entity_type", "the audit entity type is invalid")
+var ErrInvalidEntityType = apperror.New(
+	apperror.InvalidArgument,
+	"invalid_entity_type",
+	"the audit entity type is invalid",
+)
 
 var ErrAuditEntityNotFound = apperror.New(apperror.NotFound, "audit_entity_not_found", "audit entity not found")
 
@@ -59,7 +63,15 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	if !knownEntityType(cmd.EntityType) {
 		return Result{}, ErrInvalidEntityType
 	}
-	if err = uc.authorizer.CheckAuditAccess(ctx, AccessRequest{ActorID: actor.UUID(), EntityType: cmd.EntityType, EntityID: cmd.EntityID}); err != nil {
+	err = uc.authorizer.CheckAuditAccess(
+		ctx,
+		AccessRequest{
+			ActorID:    actor.UUID(),
+			EntityType: cmd.EntityType,
+			EntityID:   cmd.EntityID,
+		},
+	)
+	if err != nil {
 		log.Warn(
 			"audit access denied",
 			zap.String("stage", "authorize"),

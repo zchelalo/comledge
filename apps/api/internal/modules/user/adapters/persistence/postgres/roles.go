@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"errors"
+	"uuid"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
@@ -11,7 +13,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
-	"uuid"
 )
 
 type roleQueries interface {
@@ -22,6 +23,7 @@ type roleQueries interface {
 	ListRolesPrevious(context.Context, userdb.ListRolesPreviousParams) ([]userdb.Role, error)
 	UpdateRole(context.Context, userdb.UpdateRoleParams) (int64, error)
 }
+
 type RoleRepository struct{ q roleQueries }
 
 func NewRoleRepository(db userdb.DBTX) *RoleRepository {
@@ -31,12 +33,24 @@ func NewRoleRepository(db userdb.DBTX) *RoleRepository {
 var _ ports.RoleStore = (*RoleRepository)(nil)
 
 func (r *RoleRepository) Create(c context.Context, x domain.Role) error {
-	e := r.q.CreateRole(c, userdb.CreateRoleParams{ID: x.ID().UUID(), Key: x.Key().String(), Name: x.Name().String(), Description: text(x.Description()), CreatedAt: ts(x.CreatedAt()), UpdatedAt: ts(x.UpdatedAt()), DeletedAt: nts(x.DeletedAt())})
+	e := r.q.CreateRole(
+		c,
+		userdb.CreateRoleParams{
+			ID:          x.ID().UUID(),
+			Key:         x.Key().String(),
+			Name:        x.Name().String(),
+			Description: text(x.Description()),
+			CreatedAt:   ts(x.CreatedAt()),
+			UpdatedAt:   ts(x.UpdatedAt()),
+			DeletedAt:   nts(x.DeletedAt()),
+		},
+	)
 	if e != nil {
 		return pgerrors.Map("user.RoleRepository.Create", e)
 	}
 	return nil
 }
+
 func (r *RoleRepository) ByID(c context.Context, id domain.RoleID) (domain.Role, error) {
 	v, e := r.q.GetRoleByID(c, id.UUID())
 	if errors.Is(e, pgx.ErrNoRows) {
@@ -66,7 +80,12 @@ func (r *RoleRepository) ByIDForUpdate(c context.Context, id domain.RoleID) (dom
 	}
 	return x, nil
 }
-func (r *RoleRepository) List(c context.Context, search, cursor string, limit int32) ([]domain.Role, string, string, error) {
+
+func (r *RoleRepository) List(
+	c context.Context,
+	search, cursor string,
+	limit int32,
+) ([]domain.Role, string, string, error) {
 	if limit <= 0 {
 		return nil, "", "", apperror.ErrInvalidLimit
 	}
@@ -82,7 +101,10 @@ func (r *RoleRepository) List(c context.Context, search, cursor string, limit in
 	var v []userdb.Role
 	var e error
 	if direction == pagination.DirectionPrevious {
-		v, e = r.q.ListRolesPrevious(c, userdb.ListRolesPreviousParams{CursorID: cursorID, Search: searchText(search), LimitCount: limit + 1})
+		v, e = r.q.ListRolesPrevious(
+			c,
+			userdb.ListRolesPreviousParams{CursorID: cursorID, Search: searchText(search), LimitCount: limit + 1},
+		)
 	} else {
 		var id *uuid.UUID
 		if direction == pagination.DirectionNext {
@@ -138,8 +160,19 @@ func reverseRoles(rows []userdb.Role) {
 		rows[left], rows[right] = rows[right], rows[left]
 	}
 }
+
 func (r *RoleRepository) Update(c context.Context, x domain.Role) error {
-	affected, e := r.q.UpdateRole(c, userdb.UpdateRoleParams{ID: x.ID().UUID(), Key: x.Key().String(), Name: x.Name().String(), Description: text(x.Description()), UpdatedAt: ts(x.UpdatedAt()), DeletedAt: nts(x.DeletedAt())})
+	affected, e := r.q.UpdateRole(
+		c,
+		userdb.UpdateRoleParams{
+			ID:          x.ID().UUID(),
+			Key:         x.Key().String(),
+			Name:        x.Name().String(),
+			Description: text(x.Description()),
+			UpdatedAt:   ts(x.UpdatedAt()),
+			DeletedAt:   nts(x.DeletedAt()),
+		},
+	)
 	if e != nil {
 		return pgerrors.Map("user.RoleRepository.Update", e)
 	}

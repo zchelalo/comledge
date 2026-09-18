@@ -136,7 +136,19 @@ func TestExecuteSystemAdminLocksAndRechecksBeforeMutation(t *testing.T) {
 	if err := useCase.Execute(context.Background(), cmd); err != nil {
 		t.Fatal(err)
 	}
-	recorder.assert(t, "authorize.global", "permission.load", "authorize.global", "tx.begin", "superadmin.lock", "authorize.global", "user.lock", "permission.set", "audit.append", "tx.commit")
+	recorder.assert(
+		t,
+		"authorize.global",
+		"permission.load",
+		"authorize.global",
+		"tx.begin",
+		"superadmin.lock",
+		"authorize.global",
+		"user.lock",
+		"permission.set",
+		"audit.append",
+		"tx.commit",
+	)
 	if audit.calls != 1 {
 		t.Fatalf("audit calls = %d, want 1", audit.calls)
 	}
@@ -147,7 +159,18 @@ func TestExecuteSystemAdminNoOpDoesNotAudit(t *testing.T) {
 	if err := useCase.Execute(context.Background(), cmd); err != nil {
 		t.Fatal(err)
 	}
-	recorder.assert(t, "authorize.global", "permission.load", "authorize.global", "tx.begin", "superadmin.lock", "authorize.global", "user.lock", "permission.set", "tx.commit")
+	recorder.assert(
+		t,
+		"authorize.global",
+		"permission.load",
+		"authorize.global",
+		"tx.begin",
+		"superadmin.lock",
+		"authorize.global",
+		"user.lock",
+		"permission.set",
+		"tx.commit",
+	)
 	if audit.calls != 0 {
 		t.Fatalf("audit calls = %d, want 0", audit.calls)
 	}

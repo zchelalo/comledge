@@ -3,9 +3,9 @@ package domain
 import (
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
-	"uuid"
 )
 
 func TestNewUserPermissionRejectsInvalidEffect(t *testing.T) {

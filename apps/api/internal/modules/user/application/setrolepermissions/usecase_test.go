@@ -4,19 +4,21 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
-	"uuid"
 )
 
 type roleManageReader struct{}
 
 func (roleManageReader) GlobalRules(context.Context, domain.UserID) (authorize.Grants, error) {
-	return authorize.Grants{Direct: []authorize.Rule{{Key: permissions.RoleManage, Effect: enums.PermissionEffectAllow}}}, nil
+	return authorize.Grants{
+		Direct: []authorize.Rule{{Key: permissions.RoleManage, Effect: enums.PermissionEffectAllow}},
+	}, nil
 }
 
 type systemAdminStore struct {
@@ -55,7 +57,14 @@ func TestExecuteRejectsSystemAdminForRole(t *testing.T) {
 		testClock{now: now},
 	)
 
-	err := useCase.Execute(context.Background(), Command{ActorID: actorID, RoleID: roleID, Grants: []Grant{{PermissionID: permissionUUID, Effect: enums.PermissionEffectAllow}}})
+	err := useCase.Execute(
+		context.Background(),
+		Command{
+			ActorID: actorID,
+			RoleID:  roleID,
+			Grants:  []Grant{{PermissionID: permissionUUID, Effect: enums.PermissionEffectAllow}},
+		},
+	)
 	if err != ports.ErrSystemAdminDirectOnly {
 		t.Fatalf("error = %v, want %v", err, ports.ErrSystemAdminDirectOnly)
 	}

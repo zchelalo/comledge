@@ -17,14 +17,29 @@ type AuditEvent struct {
 	createdAt   time.Time
 }
 
-func NewAuditEvent(id EventID, actorUserID *UserID, action, entityType string, entityID *uuid.UUID, metadata json.RawMessage, createdAt time.Time) (AuditEvent, error) {
+func NewAuditEvent(
+	id EventID,
+	actorUserID *UserID,
+	action, entityType string,
+	entityID *uuid.UUID,
+	metadata json.RawMessage,
+	createdAt time.Time,
+) (AuditEvent, error) {
 	if strings.TrimSpace(action) == "" {
 		return AuditEvent{}, ErrInvalidAction
 	}
 	if strings.TrimSpace(entityType) == "" {
 		return AuditEvent{}, ErrInvalidEntityType
 	}
-	return AuditEvent{id: id, actorUserID: actorUserID, action: action, entityType: entityType, entityID: entityID, metadata: metadata, createdAt: createdAt}, nil
+	return AuditEvent{
+		id:          id,
+		actorUserID: actorUserID,
+		action:      action,
+		entityType:  entityType,
+		entityID:    entityID,
+		metadata:    metadata,
+		createdAt:   createdAt,
+	}, nil
 }
 
 func (event AuditEvent) ID() EventID               { return event.id }

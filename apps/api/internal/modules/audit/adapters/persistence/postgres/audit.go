@@ -2,6 +2,9 @@ package postgres
 
 import (
 	"context"
+	"time"
+	"uuid"
+
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	auditdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/audit"
@@ -10,8 +13,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
-	"time"
-	"uuid"
 )
 
 func ts(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
@@ -19,8 +20,12 @@ func ts(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Val
 type auditQueries interface {
 	AppendAuditEvent(context.Context, auditdb.AppendAuditEventParams) error
 	ListAuditEventsByEntity(context.Context, auditdb.ListAuditEventsByEntityParams) ([]auditdb.AuditEvent, error)
-	ListAuditEventsByEntityPrevious(context.Context, auditdb.ListAuditEventsByEntityPreviousParams) ([]auditdb.AuditEvent, error)
+	ListAuditEventsByEntityPrevious(
+		context.Context,
+		auditdb.ListAuditEventsByEntityPreviousParams,
+	) ([]auditdb.AuditEvent, error)
 }
+
 type AuditRepository struct{ q auditQueries }
 
 func NewAuditRepository(db auditdb.DBTX) *AuditRepository {
@@ -35,13 +40,31 @@ func (r *AuditRepository) Append(c context.Context, e domain.AuditEvent) error {
 		x := e.ActorUserID().UUID()
 		actor = &x
 	}
-	err := r.q.AppendAuditEvent(c, auditdb.AppendAuditEventParams{ID: e.ID().UUID(), ActorUserID: actor, Action: e.Action(), EntityType: e.EntityType(), EntityID: e.EntityID(), Metadata: e.Metadata(), CreatedAt: ts(e.CreatedAt())})
+	err := r.q.AppendAuditEvent(
+		c,
+		auditdb.AppendAuditEventParams{
+			ID:          e.ID().UUID(),
+			ActorUserID: actor,
+			Action:      e.Action(),
+			EntityType:  e.EntityType(),
+			EntityID:    e.EntityID(),
+			Metadata:    e.Metadata(),
+			CreatedAt:   ts(e.CreatedAt()),
+		},
+	)
 	if err != nil {
 		return pgerrors.Map("audit.AuditRepository.Append", err)
 	}
 	return nil
 }
-func (r *AuditRepository) ListByEntity(c context.Context, t string, id uuid.UUID, cur string, l int32) ([]domain.AuditEvent, string, string, error) {
+
+func (r *AuditRepository) ListByEntity(
+	c context.Context,
+	t string,
+	id uuid.UUID,
+	cur string,
+	l int32,
+) ([]domain.AuditEvent, string, string, error) {
 	if l <= 0 {
 		return nil, "", "", apperror.ErrInvalidLimit
 	}
@@ -57,7 +80,15 @@ func (r *AuditRepository) ListByEntity(c context.Context, t string, id uuid.UUID
 	var v []auditdb.AuditEvent
 	var e error
 	if direction == pagination.DirectionPrevious {
-		v, e = r.q.ListAuditEventsByEntityPrevious(c, auditdb.ListAuditEventsByEntityPreviousParams{EntityType: t, EntityID: &id, CursorID: cursorID, LimitCount: l + 1})
+		v, e = r.q.ListAuditEventsByEntityPrevious(
+			c,
+			auditdb.ListAuditEventsByEntityPreviousParams{
+				EntityType: t,
+				EntityID:   &id,
+				CursorID:   cursorID,
+				LimitCount: l + 1,
+			},
+		)
 	} else {
 		var x *uuid.UUID
 		if direction == pagination.DirectionNext {

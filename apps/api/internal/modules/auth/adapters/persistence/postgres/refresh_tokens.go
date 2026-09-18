@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	"github.com/zchelalo/comledge/apps/api/internal/db/sqlc/auth"
@@ -18,6 +19,7 @@ type refreshTokenQueries interface {
 	GetRefreshTokenByHashForUpdate(context.Context, string) (authdb.RefreshToken, error)
 	UpdateRefreshToken(context.Context, authdb.UpdateRefreshTokenParams) (int64, error)
 }
+
 type RefreshTokenRepository struct{ q refreshTokenQueries }
 
 func NewRefreshTokenRepository(db authdb.DBTX) *RefreshTokenRepository {
@@ -27,12 +29,23 @@ func NewRefreshTokenRepository(db authdb.DBTX) *RefreshTokenRepository {
 var _ ports.RefreshTokenStore = (*RefreshTokenRepository)(nil)
 
 func (r *RefreshTokenRepository) Create(ctx context.Context, t domain.RefreshToken) error {
-	err := r.q.CreateRefreshToken(ctx, authdb.CreateRefreshTokenParams{ID: t.ID().UUID(), UserID: t.AccountID().UUID(), TokenHash: t.TokenHash().String(), ExpiresAt: ts(t.ExpiresAt()), RevokedAt: nullableTS(t.RevokedAt()), CreatedAt: ts(t.CreatedAt())})
+	err := r.q.CreateRefreshToken(
+		ctx,
+		authdb.CreateRefreshTokenParams{
+			ID:        t.ID().UUID(),
+			UserID:    t.AccountID().UUID(),
+			TokenHash: t.TokenHash().String(),
+			ExpiresAt: ts(t.ExpiresAt()),
+			RevokedAt: nullableTS(t.RevokedAt()),
+			CreatedAt: ts(t.CreatedAt()),
+		},
+	)
 	if err != nil {
 		return pgerrors.Map("auth.RefreshTokenRepository.Create", err)
 	}
 	return nil
 }
+
 func (r *RefreshTokenRepository) ByHash(ctx context.Context, h domain.TokenHash) (domain.RefreshToken, error) {
 	v, err := r.q.GetRefreshTokenByHash(ctx, h.String())
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -62,8 +75,16 @@ func (r *RefreshTokenRepository) ByHashForUpdate(ctx context.Context, h domain.T
 	}
 	return t, nil
 }
+
 func (r *RefreshTokenRepository) Update(ctx context.Context, t domain.RefreshToken) error {
-	affected, err := r.q.UpdateRefreshToken(ctx, authdb.UpdateRefreshTokenParams{ID: t.ID().UUID(), ExpiresAt: ts(t.ExpiresAt()), RevokedAt: nullableTS(t.RevokedAt())})
+	affected, err := r.q.UpdateRefreshToken(
+		ctx,
+		authdb.UpdateRefreshTokenParams{
+			ID:        t.ID().UUID(),
+			ExpiresAt: ts(t.ExpiresAt()),
+			RevokedAt: nullableTS(t.RevokedAt()),
+		},
+	)
 	if err != nil {
 		return pgerrors.Map("auth.RefreshTokenRepository.Update", err)
 	}

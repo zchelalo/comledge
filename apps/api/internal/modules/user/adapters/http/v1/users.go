@@ -25,7 +25,15 @@ func (handler *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	result, err := handler.listUsersUC.Execute(r.Context(), userlist.Command{ActorID: actorID, Search: r.URL.Query().Get("search"), Cursor: r.URL.Query().Get("cursor"), Limit: pageSize})
+	result, err := handler.listUsersUC.Execute(
+		r.Context(),
+		userlist.Command{
+			ActorID: actorID,
+			Search:  r.URL.Query().Get("search"),
+			Cursor:  r.URL.Query().Get("cursor"),
+			Limit:   pageSize,
+		},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
@@ -34,7 +42,13 @@ func (handler *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	for _, item := range result.Users {
 		items = append(items, toUser(item))
 	}
-	response.WriteJSON(w, http.StatusOK, map[string]any{"users": items}, meta.New(result.NextCursor, result.PrevCursor, pageSize), middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"users": items},
+		meta.New(result.NextCursor, result.PrevCursor, pageSize),
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +65,13 @@ func (handler *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
 	}
-	response.WriteJSON(w, http.StatusOK, map[string]any{"user": toUser(result)}, nil, middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"user": toUser(result)},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
@@ -69,7 +89,10 @@ func (handler *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	err := handler.updateUserUC.Execute(r.Context(), update.Command{ActorID: actorID, UserID: userID, Email: body.Email})
+	err := handler.updateUserUC.Execute(
+		r.Context(),
+		update.Command{ActorID: actorID, UserID: userID, Email: body.Email},
+	)
 	writeNoContent(w, r, err)
 }
 
@@ -82,7 +105,11 @@ func (handler *Handler) DeactivateUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeNoContent(w, r, handler.deactivateUserUC.Execute(r.Context(), deactivate.Command{ActorID: actorID, UserID: userID}))
+	writeNoContent(
+		w,
+		r,
+		handler.deactivateUserUC.Execute(r.Context(), deactivate.Command{ActorID: actorID, UserID: userID}),
+	)
 }
 
 func (handler *Handler) AssignRole(w http.ResponseWriter, r *http.Request) {
@@ -98,7 +125,11 @@ func (handler *Handler) AssignRole(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeNoContent(w, r, handler.assignRoleUC.Execute(r.Context(), assignrole.Command{ActorID: actorID, UserID: userID, RoleID: roleID}))
+	writeNoContent(
+		w,
+		r,
+		handler.assignRoleUC.Execute(r.Context(), assignrole.Command{ActorID: actorID, UserID: userID, RoleID: roleID}),
+	)
 }
 
 func (handler *Handler) RemoveRole(w http.ResponseWriter, r *http.Request) {
@@ -114,7 +145,11 @@ func (handler *Handler) RemoveRole(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeNoContent(w, r, handler.removeRoleUC.Execute(r.Context(), removerole.Command{ActorID: actorID, UserID: userID, RoleID: roleID}))
+	writeNoContent(
+		w,
+		r,
+		handler.removeRoleUC.Execute(r.Context(), removerole.Command{ActorID: actorID, UserID: userID, RoleID: roleID}),
+	)
 }
 
 func (handler *Handler) SetPermission(w http.ResponseWriter, r *http.Request) {
@@ -134,7 +169,14 @@ func (handler *Handler) SetPermission(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeNoContent(w, r, handler.setPermissionUC.Execute(r.Context(), setpermission.Command{ActorID: actorID, UserID: userID, PermissionID: permissionID, Effect: value}))
+	writeNoContent(
+		w,
+		r,
+		handler.setPermissionUC.Execute(
+			r.Context(),
+			setpermission.Command{ActorID: actorID, UserID: userID, PermissionID: permissionID, Effect: value},
+		),
+	)
 }
 
 func (handler *Handler) RemovePermission(w http.ResponseWriter, r *http.Request) {
@@ -150,7 +192,14 @@ func (handler *Handler) RemovePermission(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	writeNoContent(w, r, handler.removePermissionUC.Execute(r.Context(), removepermission.Command{ActorID: actorID, UserID: userID, PermissionID: permissionID}))
+	writeNoContent(
+		w,
+		r,
+		handler.removePermissionUC.Execute(
+			r.Context(),
+			removepermission.Command{ActorID: actorID, UserID: userID, PermissionID: permissionID},
+		),
+	)
 }
 
 func writeNoContent(w http.ResponseWriter, r *http.Request, err error) {

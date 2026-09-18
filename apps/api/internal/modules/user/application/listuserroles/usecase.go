@@ -2,20 +2,22 @@ package listuserroles
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
-	"uuid"
 )
 
-type Command struct{ ActorID, UserID uuid.UUID }
-type UseCase struct {
-	users      ports.UserStore
-	grants     ports.UserGrantReader
-	authorizer *authorize.Checker
-}
+type (
+	Command struct{ ActorID, UserID uuid.UUID }
+	UseCase struct {
+		users      ports.UserStore
+		grants     ports.UserGrantReader
+		authorizer *authorize.Checker
+	}
+)
 
 func New(users ports.UserStore, grants ports.UserGrantReader, authorizer *authorize.Checker) *UseCase {
 	return &UseCase{users: users, grants: grants, authorizer: authorizer}

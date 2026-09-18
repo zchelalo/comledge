@@ -6,9 +6,9 @@ import (
 	"crypto/rsa"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/domain"
-	"uuid"
 )
 
 type fixedClock struct{ now time.Time }

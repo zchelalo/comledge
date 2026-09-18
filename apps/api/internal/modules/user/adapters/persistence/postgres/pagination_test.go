@@ -2,9 +2,9 @@ package postgres
 
 import (
 	"testing"
+	"uuid"
 
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
-	"uuid"
 )
 
 func TestShortFirstPagesDoNotReturnCursors(t *testing.T) {

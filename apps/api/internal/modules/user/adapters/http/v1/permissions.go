@@ -3,6 +3,7 @@ package v1
 import (
 	"net/http"
 	"time"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listpermissions"
@@ -16,7 +17,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/pkg/meta"
 	"github.com/zchelalo/comledge/apps/api/pkg/parse"
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
-	"uuid"
 )
 
 type permissionBatchRequest struct {
@@ -54,7 +54,15 @@ func (handler *Handler) ListPermissions(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	result, err := handler.listPermissionsUC.Execute(r.Context(), listpermissions.Command{ActorID: actorID, Search: r.URL.Query().Get("search"), Cursor: r.URL.Query().Get("cursor"), Limit: pageSize})
+	result, err := handler.listPermissionsUC.Execute(
+		r.Context(),
+		listpermissions.Command{
+			ActorID: actorID,
+			Search:  r.URL.Query().Get("search"),
+			Cursor:  r.URL.Query().Get("cursor"),
+			Limit:   pageSize,
+		},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
@@ -63,7 +71,13 @@ func (handler *Handler) ListPermissions(w http.ResponseWriter, r *http.Request) 
 	for _, item := range result.Permissions {
 		items = append(items, toPermission(item))
 	}
-	response.WriteJSON(w, http.StatusOK, map[string]any{"permissions": items}, meta.New(result.NextCursor, result.PrevCursor, pageSize), middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"permissions": items},
+		meta.New(result.NextCursor, result.PrevCursor, pageSize),
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) SetPermissions(w http.ResponseWriter, r *http.Request) {
@@ -83,7 +97,14 @@ func (handler *Handler) SetPermissions(w http.ResponseWriter, r *http.Request) {
 	for _, item := range body {
 		grants = append(grants, setpermissions.Grant{PermissionID: item.id, Effect: item.effect})
 	}
-	writeNoContent(w, r, handler.setPermissionsUC.Execute(r.Context(), setpermissions.Command{ActorID: actorID, UserID: userID, Grants: grants}))
+	writeNoContent(
+		w,
+		r,
+		handler.setPermissionsUC.Execute(
+			r.Context(),
+			setpermissions.Command{ActorID: actorID, UserID: userID, Grants: grants},
+		),
+	)
 }
 
 func (handler *Handler) ListUserPermissions(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +116,10 @@ func (handler *Handler) ListUserPermissions(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	result, err := handler.listUserPermissionsUC.Execute(r.Context(), listuserpermissions.Command{ActorID: actorID, UserID: userID})
+	result, err := handler.listUserPermissionsUC.Execute(
+		r.Context(),
+		listuserpermissions.Command{ActorID: actorID, UserID: userID},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
@@ -104,7 +128,13 @@ func (handler *Handler) ListUserPermissions(w http.ResponseWriter, r *http.Reque
 	for _, item := range result {
 		items = append(items, assignedPermission(item))
 	}
-	response.WriteJSON(w, http.StatusOK, map[string]any{"permissions": items}, nil, middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"permissions": items},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) ListUserRoles(w http.ResponseWriter, r *http.Request) {
@@ -123,7 +153,16 @@ func (handler *Handler) ListUserRoles(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]assignedRoleResponse, 0, len(result))
 	for _, item := range result {
-		items = append(items, assignedRoleResponse{RoleID: item.RoleID.String(), Key: item.RoleKey, Name: item.RoleName, AssignedBy: item.AssignedBy.String(), CreatedAt: item.CreatedAt.UTC().Format(time.RFC3339)})
+		items = append(
+			items,
+			assignedRoleResponse{
+				RoleID:     item.RoleID.String(),
+				Key:        item.RoleKey,
+				Name:       item.RoleName,
+				AssignedBy: item.AssignedBy.String(),
+				CreatedAt:  item.CreatedAt.UTC().Format(time.RFC3339),
+			},
+		)
 	}
 	response.WriteJSON(w, http.StatusOK, map[string]any{"roles": items}, nil, middleware.RequestIDFrom(r.Context()))
 }
@@ -137,7 +176,10 @@ func (handler *Handler) ListRolePermissions(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	result, err := handler.listRolePermissionsUC.Execute(r.Context(), listrolepermissions.Command{ActorID: actorID, RoleID: roleID})
+	result, err := handler.listRolePermissionsUC.Execute(
+		r.Context(),
+		listrolepermissions.Command{ActorID: actorID, RoleID: roleID},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
@@ -146,11 +188,23 @@ func (handler *Handler) ListRolePermissions(w http.ResponseWriter, r *http.Reque
 	for _, item := range result {
 		items = append(items, assignedPermission(item))
 	}
-	response.WriteJSON(w, http.StatusOK, map[string]any{"permissions": items}, nil, middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"permissions": items},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func assignedPermission(item ports.PermissionGrantView) assignedPermissionResponse {
-	result := assignedPermissionResponse{PermissionID: item.PermissionID.String(), Key: item.PermissionKey, Effect: item.Effect, CreatedAt: item.CreatedAt.UTC().Format(time.RFC3339), UpdatedAt: item.UpdatedAt.UTC().Format(time.RFC3339)}
+	result := assignedPermissionResponse{
+		PermissionID: item.PermissionID.String(),
+		Key:          item.PermissionKey,
+		Effect:       item.Effect,
+		CreatedAt:    item.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:    item.UpdatedAt.UTC().Format(time.RFC3339),
+	}
 	if item.GrantedBy != nil {
 		value := item.GrantedBy.String()
 		result.GrantedBy = &value
@@ -175,7 +229,14 @@ func (handler *Handler) SetRolePermissions(w http.ResponseWriter, r *http.Reques
 	for _, item := range body {
 		grants = append(grants, setrolepermissions.Grant{PermissionID: item.id, Effect: item.effect})
 	}
-	writeNoContent(w, r, handler.setRolePermissionsUC.Execute(r.Context(), setrolepermissions.Command{ActorID: actorID, RoleID: roleID, Grants: grants}))
+	writeNoContent(
+		w,
+		r,
+		handler.setRolePermissionsUC.Execute(
+			r.Context(),
+			setrolepermissions.Command{ActorID: actorID, RoleID: roleID, Grants: grants},
+		),
+	)
 }
 
 type decodedPermissionGrant struct {
@@ -192,12 +253,25 @@ func decodePermissionBatch(w http.ResponseWriter, r *http.Request) ([]decodedPer
 	for _, item := range body.Grants {
 		id, err := parse.UUID(item.PermissionID)
 		if err != nil {
-			response.WriteError(w, http.StatusBadRequest, response.APIError{Code: "invalid_id", Message: "invalid permission id"}, middleware.RequestIDFrom(r.Context()))
+			response.WriteError(
+				w,
+				http.StatusBadRequest,
+				response.APIError{Code: "invalid_id", Message: "invalid permission id"},
+				middleware.RequestIDFrom(r.Context()),
+			)
 			return nil, false
 		}
 		effect, err := enums.ParsePermissionEffect(item.Effect)
 		if err != nil {
-			response.WriteError(w, http.StatusBadRequest, response.APIError{Code: "invalid_permission_effect", Message: "permission effect must be allow or deny"}, middleware.RequestIDFrom(r.Context()))
+			response.WriteError(
+				w,
+				http.StatusBadRequest,
+				response.APIError{
+					Code:    "invalid_permission_effect",
+					Message: "permission effect must be allow or deny",
+				},
+				middleware.RequestIDFrom(r.Context()),
+			)
 			return nil, false
 		}
 		result = append(result, decodedPermissionGrant{id: id, effect: effect})

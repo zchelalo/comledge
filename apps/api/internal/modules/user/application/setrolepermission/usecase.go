@@ -86,7 +86,9 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	if err != nil {
 		return err
 	}
-	metadata, err := json.Marshal(auditMetadata{PermissionID: permissionID.UUID(), PermissionKey: key, Effect: cmd.Effect})
+	metadata, err := json.Marshal(
+		auditMetadata{PermissionID: permissionID.UUID(), PermissionKey: key, Effect: cmd.Effect},
+	)
 	if err != nil {
 		return err
 	}

@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"time"
+	"uuid"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/ports"
-	"uuid"
 )
 
 var errInvalidAccessToken = errors.New("invalid access token")

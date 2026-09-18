@@ -4,19 +4,21 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
-	"uuid"
 )
 
 type allowReader struct{}
 
 func (allowReader) GlobalRules(context.Context, domain.UserID) (authorize.Grants, error) {
-	return authorize.Grants{Direct: []authorize.Rule{{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow}}}, nil
+	return authorize.Grants{
+		Direct: []authorize.Rule{{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow}},
+	}, nil
 }
 
 type permissionStore struct {
@@ -108,8 +110,18 @@ func TestExecuteRejectsDuplicateBeforeTransaction(t *testing.T) {
 	key, _ := domain.NewKey(permissions.ArticleView)
 	transactions := &transactionManager{}
 	useCase := New(
-		&grantStore{}, userStore{}, permissionStore{items: map[domain.PermissionID]domain.Permission{permissionID: domain.NewPermission(permissionID, key, "", time.Now())}},
-		authorize.NewChecker(allowReader{}), nil, &auditAppender{}, transactions, fixedClock{now: time.Now()},
+		&grantStore{},
+		userStore{},
+		permissionStore{
+			items: map[domain.PermissionID]domain.Permission{
+				permissionID: domain.NewPermission(permissionID, key, "", time.Now()),
+			},
+		},
+		authorize.NewChecker(allowReader{}),
+		nil,
+		&auditAppender{},
+		transactions,
+		fixedClock{now: time.Now()},
 	)
 	err := useCase.Execute(context.Background(), Command{ActorID: actorID, UserID: userID, Grants: []Grant{
 		{PermissionID: permissionUUID, Effect: enums.PermissionEffectAllow},

@@ -2,9 +2,9 @@ package postgres
 
 import (
 	"testing"
+	"uuid"
 
 	auditdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/audit"
-	"uuid"
 )
 
 func TestShortAuditPageDoesNotReturnCursors(t *testing.T) {

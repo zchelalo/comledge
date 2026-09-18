@@ -3,10 +3,10 @@ package ports
 import (
 	"context"
 	"time"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
-	"uuid"
 )
 
 type PermissionGrantView struct {

@@ -2,6 +2,8 @@ package postgres
 
 import (
 	"context"
+	"uuid"
+
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
 	userauthorize "github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
@@ -9,7 +11,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
-	"uuid"
 )
 
 type grantQueries interface {
@@ -27,6 +28,7 @@ type grantQueries interface {
 	CountActiveDirectSuperadmins(context.Context, uuid.UUID) (int64, error)
 	LoadGlobalAuthorization(context.Context, uuid.UUID) ([]userdb.LoadGlobalAuthorizationRow, error)
 }
+
 type GrantRepository struct{ q grantQueries }
 
 func NewGrantRepository(db userdb.DBTX) *GrantRepository {
@@ -38,7 +40,11 @@ func (r *GrantRepository) GlobalRules(ctx context.Context, userID domain.UserID)
 	if err != nil {
 		return userauthorize.Grants{}, pgerrors.Map("user.GrantRepository.GlobalRules", err)
 	}
-	grants := userauthorize.Grants{Direct: make([]userauthorize.Rule, 0), RoleIDs: make([]domain.RoleID, 0), Roles: make(map[domain.RoleID][]userauthorize.Rule)}
+	grants := userauthorize.Grants{
+		Direct:  make([]userauthorize.Rule, 0),
+		RoleIDs: make([]domain.RoleID, 0),
+		Roles:   make(map[domain.RoleID][]userauthorize.Rule),
+	}
 	seenRoles := make(map[domain.RoleID]struct{})
 	for _, row := range rows {
 		rule := userauthorize.Rule{Key: row.PermissionKey, Effect: row.Effect}
@@ -71,15 +77,25 @@ func (r *GrantRepository) LockPermission(c context.Context, id domain.Permission
 	return nil
 }
 
-func (r *GrantRepository) IsActiveDirectSuperadmin(c context.Context, userID domain.UserID, permissionID domain.PermissionID) (bool, error) {
-	active, err := r.q.IsActiveDirectSuperadmin(c, userdb.IsActiveDirectSuperadminParams{UserID: userID.UUID(), PermissionID: permissionID.UUID()})
+func (r *GrantRepository) IsActiveDirectSuperadmin(
+	c context.Context,
+	userID domain.UserID,
+	permissionID domain.PermissionID,
+) (bool, error) {
+	active, err := r.q.IsActiveDirectSuperadmin(
+		c,
+		userdb.IsActiveDirectSuperadminParams{UserID: userID.UUID(), PermissionID: permissionID.UUID()},
+	)
 	if err != nil {
 		return false, pgerrors.Map("user.GrantRepository.IsActiveDirectSuperadmin", err)
 	}
 	return active, nil
 }
 
-func (r *GrantRepository) CountActiveDirectSuperadmins(c context.Context, permissionID domain.PermissionID) (int64, error) {
+func (r *GrantRepository) CountActiveDirectSuperadmins(
+	c context.Context,
+	permissionID domain.PermissionID,
+) (int64, error) {
 	count, err := r.q.CountActiveDirectSuperadmins(c, permissionID.UUID())
 	if err != nil {
 		return 0, pgerrors.Map("user.GrantRepository.CountActiveDirectSuperadmins", err)
@@ -88,12 +104,21 @@ func (r *GrantRepository) CountActiveDirectSuperadmins(c context.Context, permis
 }
 
 func (r *GrantRepository) AssignRole(c context.Context, g domain.UserRole) (bool, error) {
-	affected, e := r.q.AssignUserRole(c, userdb.AssignUserRoleParams{UserID: g.UserID().UUID(), RoleID: g.RoleID().UUID(), AssignedBy: g.AssignedBy().UUID(), CreatedAt: ts(g.CreatedAt())})
+	affected, e := r.q.AssignUserRole(
+		c,
+		userdb.AssignUserRoleParams{
+			UserID:     g.UserID().UUID(),
+			RoleID:     g.RoleID().UUID(),
+			AssignedBy: g.AssignedBy().UUID(),
+			CreatedAt:  ts(g.CreatedAt()),
+		},
+	)
 	if e != nil {
 		return false, pgerrors.Map("user.GrantRepository.AssignRole", e)
 	}
 	return affected > 0, nil
 }
+
 func (r *GrantRepository) RemoveRole(c context.Context, u domain.UserID, role domain.RoleID) (bool, error) {
 	affected, e := r.q.RemoveUserRole(c, userdb.RemoveUserRoleParams{UserID: u.UUID(), RoleID: role.UUID()})
 	if e != nil {
@@ -101,15 +126,30 @@ func (r *GrantRepository) RemoveRole(c context.Context, u domain.UserID, role do
 	}
 	return affected > 0, nil
 }
+
 func (r *GrantRepository) SetPermission(c context.Context, g domain.UserPermission) (bool, error) {
-	affected, e := r.q.SetUserPermission(c, userdb.SetUserPermissionParams{UserID: g.UserID().UUID(), PermissionID: g.PermissionID().UUID(), Effect: g.Effect(), GrantedBy: g.GrantedBy().UUID(), CreatedAt: ts(g.CreatedAt()), UpdatedAt: ts(g.UpdatedAt())})
+	affected, e := r.q.SetUserPermission(
+		c,
+		userdb.SetUserPermissionParams{
+			UserID:       g.UserID().UUID(),
+			PermissionID: g.PermissionID().UUID(),
+			Effect:       g.Effect(),
+			GrantedBy:    g.GrantedBy().UUID(),
+			CreatedAt:    ts(g.CreatedAt()),
+			UpdatedAt:    ts(g.UpdatedAt()),
+		},
+	)
 	if e != nil {
 		return false, pgerrors.Map("user.GrantRepository.SetPermission", e)
 	}
 	return affected > 0, nil
 }
+
 func (r *GrantRepository) RemovePermission(c context.Context, u domain.UserID, p domain.PermissionID) (bool, error) {
-	affected, e := r.q.RemoveUserPermission(c, userdb.RemoveUserPermissionParams{UserID: u.UUID(), PermissionID: p.UUID()})
+	affected, e := r.q.RemoveUserPermission(
+		c,
+		userdb.RemoveUserPermissionParams{UserID: u.UUID(), PermissionID: p.UUID()},
+	)
 	if e != nil {
 		return false, pgerrors.Map("user.GrantRepository.RemovePermission", e)
 	}
@@ -159,7 +199,14 @@ func (r *GrantRepository) ListUserPermissions(c context.Context, id domain.UserI
 		if err != nil {
 			return nil, apperror.ErrMapping.At("user.GrantRepository.ListUserPermissions").Because(err)
 		}
-		value, err := domain.RehydrateUserPermission(userID, permissionID, row.Effect, grantedBy, row.CreatedAt.Time, row.UpdatedAt.Time)
+		value, err := domain.RehydrateUserPermission(
+			userID,
+			permissionID,
+			row.Effect,
+			grantedBy,
+			row.CreatedAt.Time,
+			row.UpdatedAt.Time,
+		)
 		if err != nil {
 			return nil, apperror.ErrMapping.At("user.GrantRepository.ListUserPermissions").Because(err)
 		}
@@ -188,7 +235,17 @@ func (r *GrantRepository) UserPermissions(c context.Context, id domain.UserID) (
 	result := make([]ports.PermissionGrantView, 0, len(rows))
 	for _, row := range rows {
 		grantedBy := row.GrantedBy
-		result = append(result, ports.PermissionGrantView{PermissionID: row.PermissionID, PermissionKey: row.PermissionKey, Effect: row.Effect, GrantedBy: &grantedBy, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time})
+		result = append(
+			result,
+			ports.PermissionGrantView{
+				PermissionID:  row.PermissionID,
+				PermissionKey: row.PermissionKey,
+				Effect:        row.Effect,
+				GrantedBy:     &grantedBy,
+				CreatedAt:     row.CreatedAt.Time,
+				UpdatedAt:     row.UpdatedAt.Time,
+			},
+		)
 	}
 	return result, nil
 }
@@ -200,28 +257,56 @@ func (r *GrantRepository) UserRoles(c context.Context, id domain.UserID) ([]port
 	}
 	result := make([]ports.RoleGrantView, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, ports.RoleGrantView{RoleID: row.RoleID, RoleKey: row.RoleKey, RoleName: row.RoleName, AssignedBy: row.AssignedBy, CreatedAt: row.CreatedAt.Time})
+		result = append(
+			result,
+			ports.RoleGrantView{
+				RoleID:     row.RoleID,
+				RoleKey:    row.RoleKey,
+				RoleName:   row.RoleName,
+				AssignedBy: row.AssignedBy,
+				CreatedAt:  row.CreatedAt.Time,
+			},
+		)
 	}
 	return result, nil
 }
 
 func (r *RolePermissionRepository) SetRolePermission(c context.Context, grant domain.RolePermission) (bool, error) {
-	affected, err := r.q.SetRolePermission(c, userdb.SetRolePermissionParams{RoleID: grant.RoleID().UUID(), PermissionID: grant.PermissionID().UUID(), Effect: grant.Effect(), CreatedAt: ts(grant.CreatedAt()), UpdatedAt: ts(grant.UpdatedAt())})
+	affected, err := r.q.SetRolePermission(
+		c,
+		userdb.SetRolePermissionParams{
+			RoleID:       grant.RoleID().UUID(),
+			PermissionID: grant.PermissionID().UUID(),
+			Effect:       grant.Effect(),
+			CreatedAt:    ts(grant.CreatedAt()),
+			UpdatedAt:    ts(grant.UpdatedAt()),
+		},
+	)
 	if err != nil {
 		return false, pgerrors.Map("user.RolePermissionRepository.Set", err)
 	}
 	return affected > 0, nil
 }
 
-func (r *RolePermissionRepository) RemoveRolePermission(c context.Context, roleID domain.RoleID, permissionID domain.PermissionID) (bool, error) {
-	affected, err := r.q.RemoveRolePermission(c, userdb.RemoveRolePermissionParams{RoleID: roleID.UUID(), PermissionID: permissionID.UUID()})
+func (r *RolePermissionRepository) RemoveRolePermission(
+	c context.Context,
+	roleID domain.RoleID,
+	permissionID domain.PermissionID,
+) (bool, error) {
+	affected, err := r.q.RemoveRolePermission(
+		c,
+		userdb.RemoveRolePermissionParams{RoleID: roleID.UUID(), PermissionID: permissionID.UUID()},
+	)
 	if err != nil {
 		return false, pgerrors.Map("user.RolePermissionRepository.Remove", err)
 	}
 	return affected > 0, nil
 }
 
-func (r *RolePermissionRepository) ListRolePermissions(c context.Context, roleID domain.RoleID) ([]domain.RolePermission, error) {
+func (r *RolePermissionRepository) ListRolePermissions(
+	c context.Context,
+	roleID domain.RoleID,
+) ([]domain.RolePermission, error) {
 	rows, err := r.q.ListRolePermissions(c, roleID.UUID())
 	if err != nil {
 		return nil, pgerrors.Map("user.RolePermissionRepository.List", err)
@@ -232,7 +317,13 @@ func (r *RolePermissionRepository) ListRolePermissions(c context.Context, roleID
 		if err != nil {
 			return nil, apperror.ErrMapping.At("user.RolePermissionRepository.List").Because(err)
 		}
-		value, err := domain.RehydrateRolePermission(roleID, permissionID, row.Effect, row.CreatedAt.Time, row.UpdatedAt.Time)
+		value, err := domain.RehydrateRolePermission(
+			roleID,
+			permissionID,
+			row.Effect,
+			row.CreatedAt.Time,
+			row.UpdatedAt.Time,
+		)
 		if err != nil {
 			return nil, apperror.ErrMapping.At("user.RolePermissionRepository.List").Because(err)
 		}
@@ -241,14 +332,26 @@ func (r *RolePermissionRepository) ListRolePermissions(c context.Context, roleID
 	return result, nil
 }
 
-func (r *RolePermissionRepository) RolePermissions(c context.Context, id domain.RoleID) ([]ports.PermissionGrantView, error) {
+func (r *RolePermissionRepository) RolePermissions(
+	c context.Context,
+	id domain.RoleID,
+) ([]ports.PermissionGrantView, error) {
 	rows, err := r.q.ListRolePermissions(c, id.UUID())
 	if err != nil {
 		return nil, pgerrors.Map("user.RolePermissionRepository.RolePermissions", err)
 	}
 	result := make([]ports.PermissionGrantView, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, ports.PermissionGrantView{PermissionID: row.PermissionID, PermissionKey: row.PermissionKey, Effect: row.Effect, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time})
+		result = append(
+			result,
+			ports.PermissionGrantView{
+				PermissionID:  row.PermissionID,
+				PermissionKey: row.PermissionKey,
+				Effect:        row.Effect,
+				CreatedAt:     row.CreatedAt.Time,
+				UpdatedAt:     row.UpdatedAt.Time,
+			},
+		)
 	}
 	return result, nil
 }

@@ -45,6 +45,7 @@ func (issuer tokenIssuer) IssueAccess(context.Context, domain.AccountID) (string
 	issuer.recorder.add("access.issue")
 	return "access-token", nil
 }
+
 func (issuer tokenIssuer) IssueRefresh(context.Context, domain.AccountID) (string, error) {
 	issuer.recorder.add("refresh.issue")
 	return "refresh-token", nil

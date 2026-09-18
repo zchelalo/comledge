@@ -39,7 +39,9 @@ type assignReader struct{ recorder *callRecorder }
 
 func (reader assignReader) GlobalRules(context.Context, domain.UserID) (authorize.Grants, error) {
 	reader.recorder.add("authorize")
-	return authorize.Grants{Direct: []authorize.Rule{{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow}}}, nil
+	return authorize.Grants{
+		Direct: []authorize.Rule{{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow}},
+	}, nil
 }
 
 type assignGrants struct {
@@ -112,7 +114,15 @@ func newFixture(changed bool) (*UseCase, *callRecorder, *assignGrants, *assignUs
 	users := &assignUsers{recorder: recorder}
 	roles := &assignRoles{recorder: recorder}
 	audit := &assignAudit{recorder: recorder}
-	return New(grants, users, roles, authorize.NewChecker(assignReader{recorder}), audit, assignTx{recorder}, assignClock{}), recorder, grants, users, roles, audit
+	return New(
+		grants,
+		users,
+		roles,
+		authorize.NewChecker(assignReader{recorder}),
+		audit,
+		assignTx{recorder},
+		assignClock{},
+	), recorder, grants, users, roles, audit
 }
 
 func validCommand() Command { return Command{ActorID: actorUUID, UserID: userUUID, RoleID: roleUUID} }
@@ -134,7 +144,8 @@ func TestExecuteAppendsAuditAfterMutation(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorder.assert(t, "authorize", "tx.begin", "user.lock", "role.lock", "role.assign", "audit.append", "tx.commit")
-	if audit.event.Action != "user.role_assigned" || audit.event.EntityType != "user" || *audit.event.EntityID != userUUID {
+	if audit.event.Action != "user.role_assigned" || audit.event.EntityType != "user" ||
+		*audit.event.EntityID != userUUID {
 		t.Fatalf("unexpected audit event: %+v", audit.event)
 	}
 	if audit.event.ActorID != actorUUID || !audit.event.CreatedAt.Equal(fixedTime) {

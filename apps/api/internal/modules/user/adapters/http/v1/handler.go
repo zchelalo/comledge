@@ -72,13 +72,25 @@ type UseCases struct {
 
 func NewHandler(useCases UseCases, defaultLimit int32) *Handler {
 	return &Handler{
-		listUsersUC: useCases.ListUsers, getUserUC: useCases.GetUser, updateUserUC: useCases.UpdateUser,
-		deactivateUserUC: useCases.DeactivateUser, assignRoleUC: useCases.AssignRole, removeRoleUC: useCases.RemoveRole,
-		setPermissionUC: useCases.SetPermission, setPermissionsUC: useCases.SetPermissions, removePermissionUC: useCases.RemovePermission, listRolesUC: useCases.ListRoles,
-		createRoleUC: useCases.CreateRole, updateRoleUC: useCases.UpdateRole, deleteRoleUC: useCases.DeleteRole,
-		setRolePermissionUC: useCases.SetRolePermission, setRolePermissionsUC: useCases.SetRolePermissions, removeRolePermissionUC: useCases.RemoveRolePermission,
-		listPermissionsUC: useCases.ListPermissions, defaultLimit: defaultLimit,
-		listUserPermissionsUC: useCases.ListUserPermissions, listUserRolesUC: useCases.ListUserRoles,
+		listUsersUC:            useCases.ListUsers,
+		getUserUC:              useCases.GetUser,
+		updateUserUC:           useCases.UpdateUser,
+		deactivateUserUC:       useCases.DeactivateUser,
+		assignRoleUC:           useCases.AssignRole,
+		removeRoleUC:           useCases.RemoveRole,
+		setPermissionUC:        useCases.SetPermission,
+		setPermissionsUC:       useCases.SetPermissions,
+		removePermissionUC:     useCases.RemovePermission,
+		listRolesUC:            useCases.ListRoles,
+		createRoleUC:           useCases.CreateRole,
+		updateRoleUC:           useCases.UpdateRole,
+		deleteRoleUC:           useCases.DeleteRole,
+		setRolePermissionUC:    useCases.SetRolePermission,
+		setRolePermissionsUC:   useCases.SetRolePermissions,
+		removeRolePermissionUC: useCases.RemoveRolePermission,
+		listPermissionsUC:      useCases.ListPermissions,
+		defaultLimit:           defaultLimit,
+		listUserPermissionsUC:  useCases.ListUserPermissions, listUserRolesUC: useCases.ListUserRoles,
 		listRolePermissionsUC: useCases.ListRolePermissions,
 	}
 }

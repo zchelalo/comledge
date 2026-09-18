@@ -29,7 +29,15 @@ func (handler *Handler) ListRoles(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	result, err := handler.listRolesUC.Execute(r.Context(), listroles.Command{ActorID: actorID, Search: r.URL.Query().Get("search"), Cursor: r.URL.Query().Get("cursor"), Limit: pageSize})
+	result, err := handler.listRolesUC.Execute(
+		r.Context(),
+		listroles.Command{
+			ActorID: actorID,
+			Search:  r.URL.Query().Get("search"),
+			Cursor:  r.URL.Query().Get("cursor"),
+			Limit:   pageSize,
+		},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
@@ -38,7 +46,13 @@ func (handler *Handler) ListRoles(w http.ResponseWriter, r *http.Request) {
 	for _, item := range result.Roles {
 		items = append(items, toRole(item))
 	}
-	response.WriteJSON(w, http.StatusOK, map[string]any{"roles": items}, meta.New(result.NextCursor, result.PrevCursor, pageSize), middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"roles": items},
+		meta.New(result.NextCursor, result.PrevCursor, pageSize),
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) CreateRole(w http.ResponseWriter, r *http.Request) {
@@ -50,12 +64,21 @@ func (handler *Handler) CreateRole(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	result, err := handler.createRoleUC.Execute(r.Context(), createrole.Command{ActorID: actorID, Key: body.Key, Name: body.Name, Description: body.Description})
+	result, err := handler.createRoleUC.Execute(
+		r.Context(),
+		createrole.Command{ActorID: actorID, Key: body.Key, Name: body.Name, Description: body.Description},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
 	}
-	response.WriteJSON(w, http.StatusCreated, map[string]any{"role": toRole(result)}, nil, middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		http.StatusCreated,
+		map[string]any{"role": toRole(result)},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) UpdateRole(w http.ResponseWriter, r *http.Request) {
@@ -71,7 +94,20 @@ func (handler *Handler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	writeNoContent(w, r, handler.updateRoleUC.Execute(r.Context(), updaterole.Command{ActorID: actorID, RoleID: roleID, Key: body.Key, Name: body.Name, Description: body.Description}))
+	writeNoContent(
+		w,
+		r,
+		handler.updateRoleUC.Execute(
+			r.Context(),
+			updaterole.Command{
+				ActorID:     actorID,
+				RoleID:      roleID,
+				Key:         body.Key,
+				Name:        body.Name,
+				Description: body.Description,
+			},
+		),
+	)
 }
 
 func (handler *Handler) DeleteRole(w http.ResponseWriter, r *http.Request) {
@@ -83,7 +119,11 @@ func (handler *Handler) DeleteRole(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeNoContent(w, r, handler.deleteRoleUC.Execute(r.Context(), deleterole.Command{ActorID: actorID, RoleID: roleID}))
+	writeNoContent(
+		w,
+		r,
+		handler.deleteRoleUC.Execute(r.Context(), deleterole.Command{ActorID: actorID, RoleID: roleID}),
+	)
 }
 
 func (handler *Handler) SetRolePermission(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +143,14 @@ func (handler *Handler) SetRolePermission(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	writeNoContent(w, r, handler.setRolePermissionUC.Execute(r.Context(), setrolepermission.Command{ActorID: actorID, RoleID: roleID, PermissionID: permissionID, Effect: value}))
+	writeNoContent(
+		w,
+		r,
+		handler.setRolePermissionUC.Execute(
+			r.Context(),
+			setrolepermission.Command{ActorID: actorID, RoleID: roleID, PermissionID: permissionID, Effect: value},
+		),
+	)
 }
 
 func (handler *Handler) RemoveRolePermission(w http.ResponseWriter, r *http.Request) {
@@ -119,5 +166,12 @@ func (handler *Handler) RemoveRolePermission(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	writeNoContent(w, r, handler.removeRolePermissionUC.Execute(r.Context(), removerolepermission.Command{ActorID: actorID, RoleID: roleID, PermissionID: permissionID}))
+	writeNoContent(
+		w,
+		r,
+		handler.removeRolePermissionUC.Execute(
+			r.Context(),
+			removerolepermission.Command{ActorID: actorID, RoleID: roleID, PermissionID: permissionID},
+		),
+	)
 }

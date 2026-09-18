@@ -17,6 +17,19 @@ type Handler struct {
 	refreshTTL    time.Duration
 }
 
-func NewHandler(loginUC *login.UseCase, refreshUC *refresh.UseCase, logoutUC *logout.UseCase, secureCookies bool, accessTTL, refreshTTL time.Duration) *Handler {
-	return &Handler{loginUC: loginUC, refreshUC: refreshUC, logoutUC: logoutUC, secureCookies: secureCookies, accessTTL: accessTTL, refreshTTL: refreshTTL}
+func NewHandler(
+	loginUC *login.UseCase,
+	refreshUC *refresh.UseCase,
+	logoutUC *logout.UseCase,
+	secureCookies bool,
+	accessTTL, refreshTTL time.Duration,
+) *Handler {
+	return &Handler{
+		loginUC:       loginUC,
+		refreshUC:     refreshUC,
+		logoutUC:      logoutUC,
+		secureCookies: secureCookies,
+		accessTTL:     accessTTL,
+		refreshTTL:    refreshTTL,
+	}
 }

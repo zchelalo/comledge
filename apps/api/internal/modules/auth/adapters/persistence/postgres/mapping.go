@@ -1,8 +1,9 @@
 package postgres
 
 import (
-	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"time"
+
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/zchelalo/comledge/apps/api/internal/db/sqlc/auth"
@@ -16,12 +17,14 @@ func nullableTS(t *time.Time) pgtype.Timestamptz {
 	}
 	return ts(*t)
 }
+
 func readTS(v pgtype.Timestamptz) (time.Time, error) {
 	if !v.Valid {
 		return time.Time{}, apperror.ErrMapping
 	}
 	return v.Time, nil
 }
+
 func readNullableTS(v pgtype.Timestamptz) *time.Time {
 	if !v.Valid {
 		return nil

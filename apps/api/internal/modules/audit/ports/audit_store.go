@@ -9,5 +9,11 @@ import (
 
 type AuditStore interface {
 	Append(ctx context.Context, event domain.AuditEvent) error
-	ListByEntity(ctx context.Context, entityType string, entityID uuid.UUID, cursor string, limit int32) ([]domain.AuditEvent, string, string, error)
+	ListByEntity(
+		ctx context.Context,
+		entityType string,
+		entityID uuid.UUID,
+		cursor string,
+		limit int32,
+	) ([]domain.AuditEvent, string, string, error)
 }

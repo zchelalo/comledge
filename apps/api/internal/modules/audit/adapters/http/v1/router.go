@@ -40,24 +40,48 @@ type eventResponse struct {
 func (router *Router) ListByEntity(w http.ResponseWriter, r *http.Request) {
 	actorID, ok := middleware.SubjectIDFrom(r.Context())
 	if !ok {
-		response.WriteError(w, 401, response.APIError{Code: "unauthorized", Message: "subject id not found in context"}, middleware.RequestIDFrom(r.Context()))
+		response.WriteError(
+			w,
+			401,
+			response.APIError{Code: "unauthorized", Message: "subject id not found in context"},
+			middleware.RequestIDFrom(r.Context()),
+		)
 		return
 	}
 	entityID, err := parse.UUID(r.PathValue("entityId"))
 	if err != nil {
-		response.WriteError(w, 400, response.APIError{Code: "invalid_id", Message: "invalid resource id"}, middleware.RequestIDFrom(r.Context()))
+		response.WriteError(
+			w,
+			400,
+			response.APIError{Code: "invalid_id", Message: "invalid resource id"},
+			middleware.RequestIDFrom(r.Context()),
+		)
 		return
 	}
 	pageSize := router.defaultLimit
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		value, err := strconv.ParseInt(raw, 10, 32)
 		if err != nil || value <= 0 {
-			response.WriteError(w, 400, response.APIError{Code: "invalid_limit", Message: "limit must be greater than 0"}, middleware.RequestIDFrom(r.Context()))
+			response.WriteError(
+				w,
+				400,
+				response.APIError{Code: "invalid_limit", Message: "limit must be greater than 0"},
+				middleware.RequestIDFrom(r.Context()),
+			)
 			return
 		}
 		pageSize = int32(value)
 	}
-	result, err := router.useCase.Execute(r.Context(), listbyentity.Command{ActorID: actorID, EntityType: r.PathValue("entityType"), EntityID: entityID, Cursor: r.URL.Query().Get("cursor"), Limit: pageSize})
+	result, err := router.useCase.Execute(
+		r.Context(),
+		listbyentity.Command{
+			ActorID:    actorID,
+			EntityType: r.PathValue("entityType"),
+			EntityID:   entityID,
+			Cursor:     r.URL.Query().Get("cursor"),
+			Limit:      pageSize,
+		},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
@@ -66,11 +90,23 @@ func (router *Router) ListByEntity(w http.ResponseWriter, r *http.Request) {
 	for _, item := range result.Events {
 		items = append(items, toEvent(item))
 	}
-	response.WriteJSON(w, 200, map[string]any{"events": items}, meta.New(result.NextCursor, result.PrevCursor, pageSize), middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		200,
+		map[string]any{"events": items},
+		meta.New(result.NextCursor, result.PrevCursor, pageSize),
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func toEvent(value domain.AuditEvent) eventResponse {
-	result := eventResponse{ID: value.ID().String(), Action: value.Action(), EntityType: value.EntityType(), Metadata: value.Metadata(), CreatedAt: value.CreatedAt().UTC().Format(time.RFC3339)}
+	result := eventResponse{
+		ID:         value.ID().String(),
+		Action:     value.Action(),
+		EntityType: value.EntityType(),
+		Metadata:   value.Metadata(),
+		CreatedAt:  value.CreatedAt().UTC().Format(time.RFC3339),
+	}
 	if value.ActorUserID() != nil {
 		text := value.ActorUserID().String()
 		result.ActorUserID = &text

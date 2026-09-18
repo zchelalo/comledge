@@ -17,7 +17,11 @@ import (
 	"go.uber.org/zap"
 )
 
-var ErrInvalidBatch = apperror.New(apperror.InvalidArgument, "invalid_permission_batch", "grants must contain between 1 and 32 unique permissions")
+var ErrInvalidBatch = apperror.New(
+	apperror.InvalidArgument,
+	"invalid_permission_batch",
+	"grants must contain between 1 and 32 unique permissions",
+)
 
 type preparedGrant struct {
 	grant    domain.UserPermission
@@ -35,8 +39,26 @@ type UseCase struct {
 	clock        clock.Clock
 }
 
-func New(grants ports.GrantStore, users ports.UserStore, permissionStore ports.PermissionStore, authorizer *authorize.Checker, superadmin *superadmin.Guard, audit ports.AuditAppender, transactions tx.Manager, clock clock.Clock) *UseCase {
-	return &UseCase{grants: grants, users: users, permissions: permissionStore, authorizer: authorizer, superadmin: superadmin, audit: audit, transactions: transactions, clock: clock}
+func New(
+	grants ports.GrantStore,
+	users ports.UserStore,
+	permissionStore ports.PermissionStore,
+	authorizer *authorize.Checker,
+	superadmin *superadmin.Guard,
+	audit ports.AuditAppender,
+	transactions tx.Manager,
+	clock clock.Clock,
+) *UseCase {
+	return &UseCase{
+		grants:       grants,
+		users:        users,
+		permissions:  permissionStore,
+		authorizer:   authorizer,
+		superadmin:   superadmin,
+		audit:        audit,
+		transactions: transactions,
+		clock:        clock,
+	}
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
@@ -86,7 +108,9 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if err != nil {
 			return err
 		}
-		metadata, err := json.Marshal(map[string]any{"permission_id": permissionID.UUID(), "permission_key": key, "effect": item.Effect})
+		metadata, err := json.Marshal(
+			map[string]any{"permission_id": permissionID.UUID(), "permission_key": key, "effect": item.Effect},
+		)
 		if err != nil {
 			return err
 		}
@@ -117,7 +141,18 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 				return err
 			}
 			if changed {
-				if err = uc.audit.Append(ctx, ports.AuditEvent{ActorID: actor.UUID(), Action: "user.permission_set", EntityType: "user", EntityID: &entityID, Metadata: item.metadata, CreatedAt: now}); err != nil {
+				err = uc.audit.Append(
+					ctx,
+					ports.AuditEvent{
+						ActorID:    actor.UUID(),
+						Action:     "user.permission_set",
+						EntityType: "user",
+						EntityID:   &entityID,
+						Metadata:   item.metadata,
+						CreatedAt:  now,
+					},
+				)
+				if err != nil {
 					return err
 				}
 			}

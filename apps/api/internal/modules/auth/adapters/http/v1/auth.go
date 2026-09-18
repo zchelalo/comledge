@@ -81,7 +81,12 @@ func (handler *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	response.WriteJSON(w, http.StatusOK, map[string]string{"message": "successfully logged out"}, nil, requestID)
 }
 
-func (handler *Handler) writeTokens(w http.ResponseWriter, r *http.Request, status int, accountID, access, refresh string) {
+func (handler *Handler) writeTokens(
+	w http.ResponseWriter,
+	r *http.Request,
+	status int,
+	accountID, access, refresh string,
+) {
 	result := tokenResponse{AccountID: accountID}
 	if mobile(r) {
 		result.AccessToken, result.RefreshToken = access, refresh
@@ -94,7 +99,19 @@ func (handler *Handler) writeTokens(w http.ResponseWriter, r *http.Request, stat
 }
 
 func (handler *Handler) setCookie(w http.ResponseWriter, name, value, path string, expires time.Time, maxAge int) {
-	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: path, HttpOnly: true, Secure: handler.secureCookies, SameSite: http.SameSiteLaxMode, Expires: expires, MaxAge: maxAge})
+	http.SetCookie(
+		w,
+		&http.Cookie{
+			Name:     name,
+			Value:    value,
+			Path:     path,
+			HttpOnly: true,
+			Secure:   handler.secureCookies,
+			SameSite: http.SameSiteLaxMode,
+			Expires:  expires,
+			MaxAge:   maxAge,
+		},
+	)
 }
 
 func refreshToken(w http.ResponseWriter, r *http.Request, requestID string) (string, bool) {
@@ -108,7 +125,12 @@ func refreshToken(w http.ResponseWriter, r *http.Request, requestID string) (str
 	}
 	cookie, err := r.Cookie(cookieRefreshToken)
 	if err != nil {
-		response.WriteError(w, http.StatusUnauthorized, response.APIError{Code: "missing_refresh_token", Message: "refresh token is required"}, requestID)
+		response.WriteError(
+			w,
+			http.StatusUnauthorized,
+			response.APIError{Code: "missing_refresh_token", Message: "refresh token is required"},
+			requestID,
+		)
 		return "", false
 	}
 	return strings.TrimSpace(cookie.Value), true
@@ -119,5 +141,10 @@ func mobile(r *http.Request) bool {
 }
 
 func writeInvalidJSON(w http.ResponseWriter, requestID string) {
-	response.WriteError(w, http.StatusBadRequest, response.APIError{Code: "invalid_json", Message: "invalid json body"}, requestID)
+	response.WriteError(
+		w,
+		http.StatusBadRequest,
+		response.APIError{Code: "invalid_json", Message: "invalid json body"},
+		requestID,
+	)
 }

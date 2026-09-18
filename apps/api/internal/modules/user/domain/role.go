@@ -16,8 +16,23 @@ func NewRole(id RoleID, key Key, name Name, description string, now time.Time) R
 	return Role{id: id, key: key, name: name, description: description, createdAt: now, updatedAt: now}
 }
 
-func RehydrateRole(id RoleID, key Key, name Name, description string, createdAt, updatedAt time.Time, deletedAt *time.Time) Role {
-	return Role{id: id, key: key, name: name, description: description, createdAt: createdAt, updatedAt: updatedAt, deletedAt: deletedAt}
+func RehydrateRole(
+	id RoleID,
+	key Key,
+	name Name,
+	description string,
+	createdAt, updatedAt time.Time,
+	deletedAt *time.Time,
+) Role {
+	return Role{
+		id:          id,
+		key:         key,
+		name:        name,
+		description: description,
+		createdAt:   createdAt,
+		updatedAt:   updatedAt,
+		deletedAt:   deletedAt,
+	}
 }
 
 func (role Role) ID() RoleID            { return role.id }

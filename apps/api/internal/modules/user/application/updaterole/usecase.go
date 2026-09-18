@@ -82,7 +82,9 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if err != nil {
 			return err
 		}
-		before, err := json.Marshal(snapshot{Key: role.Key().String(), Name: role.Name().String(), Description: role.Description()})
+		before, err := json.Marshal(
+			snapshot{Key: role.Key().String(), Name: role.Name().String(), Description: role.Description()},
+		)
 		if err != nil {
 			return err
 		}
@@ -90,7 +92,9 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if err := uc.roles.Update(ctx, role); err != nil {
 			return err
 		}
-		after, err := json.Marshal(snapshot{Key: role.Key().String(), Name: role.Name().String(), Description: role.Description()})
+		after, err := json.Marshal(
+			snapshot{Key: role.Key().String(), Name: role.Name().String(), Description: role.Description()},
+		)
 		if err != nil {
 			return err
 		}

@@ -2,8 +2,10 @@ package domain
 
 import "uuid"
 
-type EventID struct{ value uuid.UUID }
-type UserID struct{ value uuid.UUID }
+type (
+	EventID struct{ value uuid.UUID }
+	UserID  struct{ value uuid.UUID }
+)
 
 func NewEventID(value uuid.UUID) (EventID, error) {
 	if value == uuid.Nil() {

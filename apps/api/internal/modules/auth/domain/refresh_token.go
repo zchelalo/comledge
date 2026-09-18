@@ -11,12 +11,31 @@ type RefreshToken struct {
 	createdAt time.Time
 }
 
-func NewRefreshToken(id RefreshTokenID, accountID AccountID, tokenHash TokenHash, expiresAt, createdAt time.Time) RefreshToken {
+func NewRefreshToken(
+	id RefreshTokenID,
+	accountID AccountID,
+	tokenHash TokenHash,
+	expiresAt, createdAt time.Time,
+) RefreshToken {
 	return RefreshToken{id: id, accountID: accountID, tokenHash: tokenHash, expiresAt: expiresAt, createdAt: createdAt}
 }
 
-func RehydrateRefreshToken(id RefreshTokenID, accountID AccountID, tokenHash TokenHash, expiresAt time.Time, revokedAt *time.Time, createdAt time.Time) RefreshToken {
-	return RefreshToken{id: id, accountID: accountID, tokenHash: tokenHash, expiresAt: expiresAt, revokedAt: revokedAt, createdAt: createdAt}
+func RehydrateRefreshToken(
+	id RefreshTokenID,
+	accountID AccountID,
+	tokenHash TokenHash,
+	expiresAt time.Time,
+	revokedAt *time.Time,
+	createdAt time.Time,
+) RefreshToken {
+	return RefreshToken{
+		id:        id,
+		accountID: accountID,
+		tokenHash: tokenHash,
+		expiresAt: expiresAt,
+		revokedAt: revokedAt,
+		createdAt: createdAt,
+	}
 }
 
 func (token RefreshToken) ID() RefreshTokenID    { return token.id }

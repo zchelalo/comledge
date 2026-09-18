@@ -15,8 +15,21 @@ func NewAccount(id AccountID, email Email, passwordHash PasswordHash, now time.T
 	return Account{id: id, email: email, passwordHash: passwordHash, createdAt: now, updatedAt: now}
 }
 
-func RehydrateAccount(id AccountID, email Email, passwordHash PasswordHash, createdAt, updatedAt time.Time, deletedAt *time.Time) Account {
-	return Account{id: id, email: email, passwordHash: passwordHash, createdAt: createdAt, updatedAt: updatedAt, deletedAt: deletedAt}
+func RehydrateAccount(
+	id AccountID,
+	email Email,
+	passwordHash PasswordHash,
+	createdAt, updatedAt time.Time,
+	deletedAt *time.Time,
+) Account {
+	return Account{
+		id:           id,
+		email:        email,
+		passwordHash: passwordHash,
+		createdAt:    createdAt,
+		updatedAt:    updatedAt,
+		deletedAt:    deletedAt,
+	}
 }
 
 func (account Account) ID() AccountID              { return account.id }

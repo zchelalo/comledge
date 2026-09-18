@@ -68,10 +68,12 @@ func (store superStore) LockPermission(context.Context, domain.PermissionID) err
 	store.recorder.add("superadmin.lock")
 	return nil
 }
+
 func (store superStore) IsActiveDirectSuperadmin(context.Context, domain.UserID, domain.PermissionID) (bool, error) {
 	store.recorder.add("superadmin.active")
 	return store.active, nil
 }
+
 func (store superStore) CountActiveDirectSuperadmins(context.Context, domain.PermissionID) (int64, error) {
 	store.recorder.add("superadmin.count")
 	return store.count, nil
@@ -130,7 +132,20 @@ func TestExecuteSystemAdminChecksLastAdminBeforeRemoval(t *testing.T) {
 	if err := useCase.Execute(context.Background(), cmd); err != nil {
 		t.Fatal(err)
 	}
-	recorder.assert(t, "authorize.global", "permission.load", "authorize.global", "tx.begin", "superadmin.lock", "authorize.global", "superadmin.active", "superadmin.count", "permission.remove", "audit.append", "tx.commit")
+	recorder.assert(
+		t,
+		"authorize.global",
+		"permission.load",
+		"authorize.global",
+		"tx.begin",
+		"superadmin.lock",
+		"authorize.global",
+		"superadmin.active",
+		"superadmin.count",
+		"permission.remove",
+		"audit.append",
+		"tx.commit",
+	)
 	if audit.calls != 1 {
 		t.Fatalf("audit calls = %d, want 1", audit.calls)
 	}
@@ -141,7 +156,18 @@ func TestExecuteRejectsLastSuperadminBeforeMutation(t *testing.T) {
 	if err := useCase.Execute(context.Background(), cmd); err != ports.ErrLastSuperadmin {
 		t.Fatalf("error = %v, want %v", err, ports.ErrLastSuperadmin)
 	}
-	recorder.assert(t, "authorize.global", "permission.load", "authorize.global", "tx.begin", "superadmin.lock", "authorize.global", "superadmin.active", "superadmin.count", "tx.rollback")
+	recorder.assert(
+		t,
+		"authorize.global",
+		"permission.load",
+		"authorize.global",
+		"tx.begin",
+		"superadmin.lock",
+		"authorize.global",
+		"superadmin.active",
+		"superadmin.count",
+		"tx.rollback",
+	)
 	if audit.calls != 0 {
 		t.Fatalf("audit calls = %d, want 0", audit.calls)
 	}
@@ -152,7 +178,19 @@ func TestExecuteSystemAdminNoOpDoesNotAudit(t *testing.T) {
 	if err := useCase.Execute(context.Background(), cmd); err != nil {
 		t.Fatal(err)
 	}
-	recorder.assert(t, "authorize.global", "permission.load", "authorize.global", "tx.begin", "superadmin.lock", "authorize.global", "superadmin.active", "superadmin.count", "permission.remove", "tx.commit")
+	recorder.assert(
+		t,
+		"authorize.global",
+		"permission.load",
+		"authorize.global",
+		"tx.begin",
+		"superadmin.lock",
+		"authorize.global",
+		"superadmin.active",
+		"superadmin.count",
+		"permission.remove",
+		"tx.commit",
+	)
 	if audit.calls != 0 {
 		t.Fatalf("audit calls = %d, want 0", audit.calls)
 	}

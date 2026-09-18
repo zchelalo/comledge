@@ -1,12 +1,13 @@
 package postgres
 
 import (
+	"strings"
+	"time"
+
 	"github.com/jackc/pgx/v5/pgtype"
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
-	"strings"
-	"time"
 )
 
 func ts(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
@@ -16,6 +17,7 @@ func nts(t *time.Time) pgtype.Timestamptz {
 	}
 	return ts(*t)
 }
+
 func text(s string) pgtype.Text { return pgtype.Text{String: s, Valid: true} }
 func searchText(s string) pgtype.Text {
 	s = strings.TrimSpace(s)
@@ -24,18 +26,21 @@ func searchText(s string) pgtype.Text {
 	}
 	return text(s)
 }
+
 func optText(s pgtype.Text) string {
 	if !s.Valid {
 		return ""
 	}
 	return s.String
 }
+
 func timeOf(v pgtype.Timestamptz) (time.Time, error) {
 	if !v.Valid {
 		return time.Time{}, apperror.ErrMapping
 	}
 	return v.Time, nil
 }
+
 func optTime(v pgtype.Timestamptz) *time.Time {
 	if !v.Valid {
 		return nil
@@ -43,6 +48,7 @@ func optTime(v pgtype.Timestamptz) *time.Time {
 	t := v.Time
 	return &t
 }
+
 func userFrom(r userdb.GetUserByIDRow) (domain.User, error) {
 	id, e := domain.NewUserID(r.ID)
 	if e != nil {
@@ -62,6 +68,7 @@ func userFrom(r userdb.GetUserByIDRow) (domain.User, error) {
 	}
 	return domain.RehydrateUser(id, mail, c, u, optTime(r.DeletedAt)), nil
 }
+
 func roleFrom(r userdb.Role) (domain.Role, error) {
 	id, e := domain.NewRoleID(r.ID)
 	if e != nil {
@@ -85,6 +92,7 @@ func roleFrom(r userdb.Role) (domain.Role, error) {
 	}
 	return domain.RehydrateRole(id, k, n, optText(r.Description), c, u, optTime(r.DeletedAt)), nil
 }
+
 func permissionFrom(r userdb.Permission) (domain.Permission, error) {
 	id, e := domain.NewPermissionID(r.ID)
 	if e != nil {

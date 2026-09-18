@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"errors"
+	"uuid"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
@@ -11,7 +13,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
-	"uuid"
 )
 
 type userQueries interface {
@@ -22,6 +23,7 @@ type userQueries interface {
 	ListUsersPrevious(context.Context, userdb.ListUsersPreviousParams) ([]userdb.ListUsersPreviousRow, error)
 	UpdateUser(context.Context, userdb.UpdateUserParams) (int64, error)
 }
+
 type UserRepository struct{ q userQueries }
 
 func NewUserRepository(db userdb.DBTX) *UserRepository {
@@ -53,7 +55,15 @@ func (r *UserRepository) ByIDForUpdate(c context.Context, id domain.UserID) (dom
 	if err != nil {
 		return domain.User{}, pgerrors.Map("user.UserRepository.ByIDForUpdate", err)
 	}
-	user, err := userFrom(userdb.GetUserByIDRow{ID: row.ID, Email: row.Email, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt})
+	user, err := userFrom(
+		userdb.GetUserByIDRow{
+			ID:        row.ID,
+			Email:     row.Email,
+			CreatedAt: row.CreatedAt,
+			UpdatedAt: row.UpdatedAt,
+			DeletedAt: row.DeletedAt,
+		},
+	)
 	if err != nil {
 		return domain.User{}, apperror.ErrMapping.At("user.UserRepository.ByIDForUpdate").Because(err)
 	}
@@ -68,7 +78,15 @@ func (r *UserRepository) ByEmail(c context.Context, m domain.Email) (domain.User
 	if e != nil {
 		return domain.User{}, pgerrors.Map("user.UserRepository.ByEmail", e)
 	}
-	x, e := userFrom(userdb.GetUserByIDRow{ID: v.ID, Email: v.Email, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt, DeletedAt: v.DeletedAt})
+	x, e := userFrom(
+		userdb.GetUserByIDRow{
+			ID:        v.ID,
+			Email:     v.Email,
+			CreatedAt: v.CreatedAt,
+			UpdatedAt: v.UpdatedAt,
+			DeletedAt: v.DeletedAt,
+		},
+	)
 	if e != nil {
 		return domain.User{}, apperror.ErrMapping.At("user.UserRepository.ByEmail").Because(e)
 	}
@@ -76,7 +94,15 @@ func (r *UserRepository) ByEmail(c context.Context, m domain.Email) (domain.User
 }
 
 func (r *UserRepository) Update(c context.Context, u domain.User) error {
-	affected, e := r.q.UpdateUser(c, userdb.UpdateUserParams{ID: u.ID().UUID(), Email: u.Email().String(), UpdatedAt: ts(u.UpdatedAt()), DeletedAt: nts(u.DeletedAt())})
+	affected, e := r.q.UpdateUser(
+		c,
+		userdb.UpdateUserParams{
+			ID:        u.ID().UUID(),
+			Email:     u.Email().String(),
+			UpdatedAt: ts(u.UpdatedAt()),
+			DeletedAt: nts(u.DeletedAt()),
+		},
+	)
 	if e != nil {
 		return pgerrors.Map("user.UserRepository.Update", e)
 	}
@@ -86,7 +112,11 @@ func (r *UserRepository) Update(c context.Context, u domain.User) error {
 	return nil
 }
 
-func (r *UserRepository) List(c context.Context, search, cursor string, limit int32) ([]domain.User, string, string, error) {
+func (r *UserRepository) List(
+	c context.Context,
+	search, cursor string,
+	limit int32,
+) ([]domain.User, string, string, error) {
 	if limit <= 0 {
 		return nil, "", "", apperror.ErrInvalidLimit
 	}
@@ -103,7 +133,10 @@ func (r *UserRepository) List(c context.Context, search, cursor string, limit in
 
 	var rows []userdb.ListUsersRow
 	if direction == pagination.DirectionPrevious {
-		previous, err := r.q.ListUsersPrevious(c, userdb.ListUsersPreviousParams{Search: searchText(search), CursorID: cursorID, LimitCount: limit + 1})
+		previous, err := r.q.ListUsersPrevious(
+			c,
+			userdb.ListUsersPreviousParams{Search: searchText(search), CursorID: cursorID, LimitCount: limit + 1},
+		)
 		if err != nil {
 			return nil, "", "", pgerrors.Map("user.UserRepository.List", err)
 		}
@@ -133,7 +166,15 @@ func (r *UserRepository) List(c context.Context, search, cursor string, limit in
 	next, prev := userCursors(rows, direction, more)
 	users := make([]domain.User, 0, len(rows))
 	for _, row := range rows {
-		user, err := userFrom(userdb.GetUserByIDRow{ID: row.ID, Email: row.Email, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt})
+		user, err := userFrom(
+			userdb.GetUserByIDRow{
+				ID:        row.ID,
+				Email:     row.Email,
+				CreatedAt: row.CreatedAt,
+				UpdatedAt: row.UpdatedAt,
+				DeletedAt: row.DeletedAt,
+			},
+		)
 		if err != nil {
 			return nil, "", "", apperror.ErrMapping.At("user.UserRepository.List").Because(err)
 		}
