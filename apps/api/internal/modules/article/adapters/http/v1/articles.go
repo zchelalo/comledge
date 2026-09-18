@@ -86,7 +86,13 @@ func (handler *Handler) ListArticles(w http.ResponseWriter, r *http.Request) {
 	for _, item := range result.Items {
 		items = append(items, toArticleListItem(item))
 	}
-	response.WriteJSON(w, http.StatusOK, map[string]any{"articles": items}, meta.New(result.NextCursor, result.PrevCursor, pageSize), middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"articles": items},
+		meta.New(result.NextCursor, result.PrevCursor, pageSize),
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func parseInContent(w http.ResponseWriter, r *http.Request) (bool, bool) {
@@ -97,7 +103,12 @@ func parseInContent(w http.ResponseWriter, r *http.Request) (bool, bool) {
 	case "true", "1":
 		return true, true
 	default:
-		response.WriteError(w, http.StatusBadRequest, response.APIError{Code: "invalid_in_content", Message: "in_content must be true or false"}, middleware.RequestIDFrom(r.Context()))
+		response.WriteError(
+			w,
+			http.StatusBadRequest,
+			response.APIError{Code: "invalid_in_content", Message: "in_content must be true or false"},
+			middleware.RequestIDFrom(r.Context()),
+		)
 		return false, false
 	}
 }
@@ -108,7 +119,10 @@ func toArticleListItem(item ports.ArticleListItem) articleListResponse {
 		ID: article.ID().String(), Slug: article.Slug().String(), Title: item.Title,
 		ArticleTypeID: article.ArticleTypeID().String(), ArticleLevelID: article.ArticleLevelID().String(),
 		SectionID: stringID(article.SectionID()), OwnerID: article.OwnerID().String(),
-		CreatedAt: article.CreatedAt().UTC().Format(time.RFC3339), UpdatedAt: article.UpdatedAt().UTC().Format(time.RFC3339),
+		CreatedAt: article.CreatedAt().
+			UTC().
+			Format(time.RFC3339),
+		UpdatedAt: article.UpdatedAt().UTC().Format(time.RFC3339),
 	}
 }
 
@@ -137,12 +151,30 @@ func (handler *Handler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	result, err := handler.Create.Execute(r.Context(), create.Command{ActorID: actorID, Slug: body.Slug, ArticleTypeID: typeID, ArticleLevelID: levelID, SectionID: sectionID, Title: body.Title, ContentJSON: body.ContentJSON, ContentText: body.ContentText})
+	result, err := handler.Create.Execute(
+		r.Context(),
+		create.Command{
+			ActorID:        actorID,
+			Slug:           body.Slug,
+			ArticleTypeID:  typeID,
+			ArticleLevelID: levelID,
+			SectionID:      sectionID,
+			Title:          body.Title,
+			ContentJSON:    body.ContentJSON,
+			ContentText:    body.ContentText,
+		},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
 	}
-	response.WriteJSON(w, http.StatusCreated, map[string]any{"article": toArticle(result.Article), "version": toVersion(result.Version)}, nil, middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		http.StatusCreated,
+		map[string]any{"article": toArticle(result.Article), "version": toVersion(result.Version)},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) GetArticle(w http.ResponseWriter, r *http.Request) {
@@ -159,7 +191,13 @@ func (handler *Handler) GetArticle(w http.ResponseWriter, r *http.Request) {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
 	}
-	response.WriteJSON(w, 200, map[string]any{"article": toArticle(result.Article), "version": toVersion(result.Version)}, nil, middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		200,
+		map[string]any{"article": toArticle(result.Article), "version": toVersion(result.Version)},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) EditArticle(w http.ResponseWriter, r *http.Request) {
@@ -175,12 +213,27 @@ func (handler *Handler) EditArticle(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	result, err := handler.Edit.Execute(r.Context(), edit.Command{ActorID: actorID, ArticleID: articleID, Title: body.Title, ContentJSON: body.ContentJSON, ContentText: body.ContentText})
+	result, err := handler.Edit.Execute(
+		r.Context(),
+		edit.Command{
+			ActorID:     actorID,
+			ArticleID:   articleID,
+			Title:       body.Title,
+			ContentJSON: body.ContentJSON,
+			ContentText: body.ContentText,
+		},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
 	}
-	response.WriteJSON(w, 200, map[string]any{"article": toArticle(result.Article), "version": toVersion(result.Version)}, nil, middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		200,
+		map[string]any{"article": toArticle(result.Article), "version": toVersion(result.Version)},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) PublishArticle(w http.ResponseWriter, r *http.Request) {
@@ -197,7 +250,13 @@ func (handler *Handler) PublishArticle(w http.ResponseWriter, r *http.Request) {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
 	}
-	response.WriteJSON(w, 200, map[string]any{"article": toArticle(result.Article), "version": toVersion(result.Version)}, nil, middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		200,
+		map[string]any{"article": toArticle(result.Article), "version": toVersion(result.Version)},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) ArchiveArticle(w http.ResponseWriter, r *http.Request) {
@@ -243,5 +302,12 @@ func (handler *Handler) ReassignOwnerHandler(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	noContent(w, r, handler.ReassignOwner.Execute(r.Context(), reassignowner.Command{ActorID: actorID, ArticleID: articleID, OwnerID: ownerID}))
+	noContent(
+		w,
+		r,
+		handler.ReassignOwner.Execute(
+			r.Context(),
+			reassignowner.Command{ActorID: actorID, ArticleID: articleID, OwnerID: ownerID},
+		),
+	)
 }

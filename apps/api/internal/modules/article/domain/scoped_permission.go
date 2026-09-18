@@ -18,27 +18,74 @@ type ScopedPermission struct {
 	updatedAt    time.Time
 }
 
-func NewUserTypePermission(userID UserID, typeID ArticleTypeID, permissionID PermissionID, effect enums.PermissionEffect, grantedBy UserID, now time.Time) (ScopedPermission, error) {
+func NewUserTypePermission(
+	userID UserID,
+	typeID ArticleTypeID,
+	permissionID PermissionID,
+	effect enums.PermissionEffect,
+	grantedBy UserID,
+	now time.Time,
+) (ScopedPermission, error) {
 	return newScopedPermission(&userID, nil, &typeID, nil, permissionID, effect, grantedBy, now)
 }
 
-func NewRoleTypePermission(roleID RoleID, typeID ArticleTypeID, permissionID PermissionID, effect enums.PermissionEffect, grantedBy UserID, now time.Time) (ScopedPermission, error) {
+func NewRoleTypePermission(
+	roleID RoleID,
+	typeID ArticleTypeID,
+	permissionID PermissionID,
+	effect enums.PermissionEffect,
+	grantedBy UserID,
+	now time.Time,
+) (ScopedPermission, error) {
 	return newScopedPermission(nil, &roleID, &typeID, nil, permissionID, effect, grantedBy, now)
 }
 
-func NewUserLevelPermission(userID UserID, levelID ArticleLevelID, permissionID PermissionID, effect enums.PermissionEffect, grantedBy UserID, now time.Time) (ScopedPermission, error) {
+func NewUserLevelPermission(
+	userID UserID,
+	levelID ArticleLevelID,
+	permissionID PermissionID,
+	effect enums.PermissionEffect,
+	grantedBy UserID,
+	now time.Time,
+) (ScopedPermission, error) {
 	return newScopedPermission(&userID, nil, nil, &levelID, permissionID, effect, grantedBy, now)
 }
 
-func NewRoleLevelPermission(roleID RoleID, levelID ArticleLevelID, permissionID PermissionID, effect enums.PermissionEffect, grantedBy UserID, now time.Time) (ScopedPermission, error) {
+func NewRoleLevelPermission(
+	roleID RoleID,
+	levelID ArticleLevelID,
+	permissionID PermissionID,
+	effect enums.PermissionEffect,
+	grantedBy UserID,
+	now time.Time,
+) (ScopedPermission, error) {
 	return newScopedPermission(nil, &roleID, nil, &levelID, permissionID, effect, grantedBy, now)
 }
 
-func newScopedPermission(userID *UserID, roleID *RoleID, typeID *ArticleTypeID, levelID *ArticleLevelID, permissionID PermissionID, effect enums.PermissionEffect, grantedBy UserID, now time.Time) (ScopedPermission, error) {
+func newScopedPermission(
+	userID *UserID,
+	roleID *RoleID,
+	typeID *ArticleTypeID,
+	levelID *ArticleLevelID,
+	permissionID PermissionID,
+	effect enums.PermissionEffect,
+	grantedBy UserID,
+	now time.Time,
+) (ScopedPermission, error) {
 	if !effect.Valid() {
 		return ScopedPermission{}, ErrInvalidPermissionEffect
 	}
-	return ScopedPermission{userID: userID, roleID: roleID, typeID: typeID, levelID: levelID, permissionID: permissionID, effect: effect, grantedBy: grantedBy, createdAt: now, updatedAt: now}, nil
+	return ScopedPermission{
+		userID:       userID,
+		roleID:       roleID,
+		typeID:       typeID,
+		levelID:      levelID,
+		permissionID: permissionID,
+		effect:       effect,
+		grantedBy:    grantedBy,
+		createdAt:    now,
+		updatedAt:    now,
+	}, nil
 }
 
 func (permission ScopedPermission) UserID() *UserID                { return permission.userID }

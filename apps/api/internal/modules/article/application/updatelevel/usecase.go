@@ -3,6 +3,7 @@ package updatelevel
 import (
 	"context"
 	"encoding/json"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
@@ -12,7 +13,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
-	"uuid"
 )
 
 type Command struct {
@@ -128,5 +128,10 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 }
 
 func snapshot(value domain.ArticleLevel) levelSnapshot {
-	return levelSnapshot{Key: value.Key(), Name: value.Name(), Description: value.Description(), SortOrder: value.SortOrder()}
+	return levelSnapshot{
+		Key:         value.Key(),
+		Name:        value.Name(),
+		Description: value.Description(),
+		SortOrder:   value.SortOrder(),
+	}
 }

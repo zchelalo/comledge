@@ -84,7 +84,6 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	now := uc.clock.Now()
 	mutated := false
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
-
 		changed, err := uc.store.RemoveUserLevelPermission(ctx, scopeID, userID, permissionID)
 		if err != nil {
 			return err
@@ -93,7 +92,16 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			return nil
 		}
 		mutated = true
-		metadata, err := json.Marshal(auditMetadata{TargetType: "user", TargetID: cmd.UserID, Scope: "level", ScopeID: cmd.LevelID, PermissionID: cmd.PermissionID, PermissionKey: key})
+		metadata, err := json.Marshal(
+			auditMetadata{
+				TargetType:    "user",
+				TargetID:      cmd.UserID,
+				Scope:         "level",
+				ScopeID:       cmd.LevelID,
+				PermissionID:  cmd.PermissionID,
+				PermissionKey: key,
+			},
+		)
 		if err != nil {
 			return err
 		}

@@ -10,7 +10,7 @@ business module.
 |---|---|
 | `auth` | Accounts, credentials, refresh tokens, and token boundaries |
 | `user` | Users, roles, permissions, and user-level grants |
-| `article` | Articles, sections, article catalogs, versions, links, exports, and document grants |
+| `article` | Articles, sections, catalogs, versions, links, files, exports, and document grants |
 | `audit` | Append-only audit events |
 
 ## Technical shared packages
@@ -20,6 +20,7 @@ business module.
 - `clock`: time source
 - `idgen`: UUIDv7 generation
 - `crypto/password`: password hashing boundary
+- `storage`: object-storage port and S3-compatible adapter
 
 `internal/shared` must not contain business entities or business policy.
 

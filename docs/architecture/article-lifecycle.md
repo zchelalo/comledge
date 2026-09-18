@@ -42,3 +42,27 @@ effective version.
 - Archived articles are excluded from normal lists and reads; their selected
   draft and published versions are archived and immutable together with the
   article.
+
+## Exports
+
+Article exports require both `article.view` and `article.export` and use the same
+effective version as article reads. Markdown and PDF are generated from TipTap
+`content_json`; plain text uses `content_text`. PDF generation is native Go and
+does not use HTML, a browser, external processes, or temporary files. TipTap
+image nodes identify internal attachments with `attrs.file_id`; available PNG
+and JPEG files are embedded directly, while GIF and WebP files are converted to
+PNG for PDF output. Missing, corrupt, PDF, or unsupported image references
+become labeled placeholders. Markdown represents internal attachments as
+`file:<id>` links.
+
+## Article files
+
+Article files are private objects stored behind the shared storage port. Uploads
+use short-lived pre-signed PUT URLs and become visible only after confirmation
+verifies that the object exists and that its actual storage size is within the
+configured maximum. The confirmed metadata stores the real object size rather
+than the client-declared size. Listing and download URL generation require
+`article.view`; requesting, confirming, and deleting files additionally require
+`article.edit`. File deletion is soft deletion in PostgreSQL and object deletion
+in storage. Unconfirmed uploads older than the configured TTL are marked as
+errors and removed by the cleanup worker.

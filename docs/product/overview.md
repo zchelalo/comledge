@@ -15,6 +15,7 @@ architectural option and is not part of the current data model.
 - An **article level** describes sensitivity and access, such as Internal or
   Confidential.
 - A **section** organizes navigation independently from type and level.
+- An **article file** is a private attachment whose access follows its article.
 - A **role** is a configurable collection of permissions assigned to users.
 - Permissions can be global, scoped by type, scoped by level, or scoped to an
   individual article.

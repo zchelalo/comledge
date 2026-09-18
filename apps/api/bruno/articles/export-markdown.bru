@@ -1,0 +1,19 @@
+meta {
+  name: Export article as Markdown
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/articles/{{articleId}}/exports
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {"format":"markdown"}
+}

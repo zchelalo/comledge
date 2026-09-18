@@ -27,6 +27,7 @@ func (store createArticleStore) Create(context.Context, domain.Article) error {
 	store.recorder.add("article.create")
 	return nil
 }
+
 func (store createArticleStore) Update(context.Context, domain.Article) error {
 	store.recorder.add("article.update")
 	return nil
@@ -51,6 +52,7 @@ func (store createCatalogStore) ArticleTypeByID(context.Context, domain.ArticleT
 	store.recorder.add("article_type.load")
 	return domain.ArticleType{}, nil
 }
+
 func (store createCatalogStore) ArticleLevelByID(context.Context, domain.ArticleLevelID) (domain.ArticleLevel, error) {
 	store.recorder.add("article_level.load")
 	return domain.ArticleLevel{}, nil
@@ -61,11 +63,26 @@ type createReader struct{ recorder *createRecorder }
 func (createReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
-func (reader createReader) TypeLevelRules(context.Context, domain.UserID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+
+func (reader createReader) TypeLevelRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	reader.recorder.add("authorize.type_level")
-	return authorize.Actor{Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}}}, nil
+	return authorize.Actor{
+		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	}, nil
 }
-func (createReader) ArticleRules(context.Context, domain.UserID, domain.ArticleID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+
+func (createReader) ArticleRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
 
@@ -133,7 +150,17 @@ func TestExecuteCreatesArticleVersionDraftAndAuditInOneTransaction(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"article_type.load", "article_level.load", "authorize.type_level", "tx.begin", "article.create", "version.create", "article.update", "audit.append", "tx.commit"}
+	want := []string{
+		"article_type.load",
+		"article_level.load",
+		"authorize.type_level",
+		"tx.begin",
+		"article.create",
+		"version.create",
+		"article.update",
+		"audit.append",
+		"tx.commit",
+	}
 	if !reflect.DeepEqual(recorder.calls, want) {
 		t.Fatalf("calls = %v, want %v", recorder.calls, want)
 	}

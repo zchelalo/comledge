@@ -34,7 +34,16 @@ func (handler *Handler) ListSectionsHandler(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	result, err := handler.ListSections.Execute(r.Context(), listsections.Command{ActorID: actorID, ParentID: parentID, Search: r.URL.Query().Get("search"), Cursor: r.URL.Query().Get("cursor"), Limit: pageSize})
+	result, err := handler.ListSections.Execute(
+		r.Context(),
+		listsections.Command{
+			ActorID:  actorID,
+			ParentID: parentID,
+			Search:   r.URL.Query().Get("search"),
+			Cursor:   r.URL.Query().Get("cursor"),
+			Limit:    pageSize,
+		},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
@@ -43,7 +52,13 @@ func (handler *Handler) ListSectionsHandler(w http.ResponseWriter, r *http.Reque
 	for _, item := range result.Sections {
 		items = append(items, toSection(item))
 	}
-	response.WriteJSON(w, 200, map[string]any{"sections": items}, meta.New(result.NextCursor, result.PrevCursor, pageSize), middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		200,
+		map[string]any{"sections": items},
+		meta.New(result.NextCursor, result.PrevCursor, pageSize),
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) CreateSectionHandler(w http.ResponseWriter, r *http.Request) {
@@ -63,7 +78,17 @@ func (handler *Handler) CreateSectionHandler(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	result, err := handler.CreateSection.Execute(r.Context(), createsection.Command{ActorID: actorID, ParentID: parentID, Name: body.Name, Slug: body.Slug, Description: body.Description, SortOrder: body.SortOrder})
+	result, err := handler.CreateSection.Execute(
+		r.Context(),
+		createsection.Command{
+			ActorID:     actorID,
+			ParentID:    parentID,
+			Name:        body.Name,
+			Slug:        body.Slug,
+			Description: body.Description,
+			SortOrder:   body.SortOrder,
+		},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
@@ -109,7 +134,22 @@ func (handler *Handler) UpdateSectionHandler(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	noContent(w, r, handler.UpdateSection.Execute(r.Context(), updatesection.Command{ActorID: actorID, SectionID: id, ParentID: parentID, Name: body.Name, Slug: body.Slug, Description: body.Description, SortOrder: body.SortOrder}))
+	noContent(
+		w,
+		r,
+		handler.UpdateSection.Execute(
+			r.Context(),
+			updatesection.Command{
+				ActorID:     actorID,
+				SectionID:   id,
+				ParentID:    parentID,
+				Name:        body.Name,
+				Slug:        body.Slug,
+				Description: body.Description,
+				SortOrder:   body.SortOrder,
+			},
+		),
+	)
 }
 
 func (handler *Handler) DeleteSectionHandler(w http.ResponseWriter, r *http.Request) {

@@ -1,0 +1,19 @@
+meta {
+  name: Confirm article file upload
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/articles/{{articleId}}/files/{{fileId}}/confirm
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {"status":"available"}
+}

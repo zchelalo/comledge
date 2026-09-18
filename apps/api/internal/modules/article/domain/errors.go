@@ -16,6 +16,7 @@ var (
 	ErrInvalidArticleStatus    = errors.New("invalid article version status")
 	ErrInvalidPermissionEffect = errors.New("invalid permission effect")
 	ErrInvalidVersionNumber    = errors.New("invalid version number")
+	ErrInvalidArticleFileID    = errors.New("invalid article file id")
 	ErrVersionNotPublishable   = errors.New("version is not publishable")
 	ErrArticleArchived         = errors.New("article is archived")
 )

@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
-	"uuid"
 )
 
 const (
@@ -23,16 +23,31 @@ func (middleware *Middleware) Auth(next http.Handler) http.Handler {
 		requestID := RequestIDFrom(r.Context())
 		token := accessToken(r)
 		if token == "" {
-			response.WriteError(w, http.StatusUnauthorized, response.APIError{Code: "missing_access_token", Message: "missing access token"}, requestID)
+			response.WriteError(
+				w,
+				http.StatusUnauthorized,
+				response.APIError{Code: "missing_access_token", Message: "missing access token"},
+				requestID,
+			)
 			return
 		}
 		if middleware.verifier == nil {
-			response.WriteError(w, http.StatusUnauthorized, response.APIError{Code: "invalid_access_token", Message: "invalid access token"}, requestID)
+			response.WriteError(
+				w,
+				http.StatusUnauthorized,
+				response.APIError{Code: "invalid_access_token", Message: "invalid access token"},
+				requestID,
+			)
 			return
 		}
 		claims, err := middleware.verifier.VerifyAccess(r.Context(), token)
 		if err != nil {
-			response.WriteError(w, http.StatusUnauthorized, response.APIError{Code: "invalid_access_token", Message: "invalid access token"}, requestID)
+			response.WriteError(
+				w,
+				http.StatusUnauthorized,
+				response.APIError{Code: "invalid_access_token", Message: "invalid access token"},
+				requestID,
+			)
 			return
 		}
 		ctx := context.WithValue(r.Context(), subjectIDContextKey{}, claims.SubjectID.UUID())

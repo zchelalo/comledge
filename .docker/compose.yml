@@ -27,6 +27,14 @@ services:
     environment:
       PORT: 8000
       DB_HOST: db
+      STORAGE_PROVIDER: s3
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-comledge-local-files}
+      STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
+      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT:-9000}
+      STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:-comledge}
+      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:-comledge-secret}
+      STORAGE_FORCE_PATH_STYLE: "true"
     volumes:
       - ../apps/api:/usr/src/app
       - comledge-go-mod:/go/pkg/mod
@@ -36,6 +44,40 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY_ID:-comledge}
+      MINIO_ROOT_PASSWORD: ${STORAGE_SECRET_ACCESS_KEY:-comledge-secret}
+      MINIO_API_CORS_ALLOW_ORIGIN: ${ALLOWED_ORIGINS:-http://localhost:5173}
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - comledge-minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 ${STORAGE_ACCESS_KEY_ID:-comledge} ${STORAGE_SECRET_ACCESS_KEY:-comledge-secret};
+      mc mb --ignore-existing local/${STORAGE_BUCKET:-comledge-local-files};
+      mc anonymous set none local/${STORAGE_BUCKET:-comledge-local-files};
+      "
 
   adminer:
     image: adminer
@@ -49,3 +91,4 @@ volumes:
   comledge-db-data:
   comledge-go-mod:
   comledge-go-cache:
+  comledge-minio-data:

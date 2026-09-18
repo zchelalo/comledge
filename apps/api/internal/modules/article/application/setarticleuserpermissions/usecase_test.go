@@ -4,13 +4,13 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
-	"uuid"
 )
 
 type permissionReferences struct{ key string }
@@ -35,11 +35,24 @@ func (clock fixedClock) Now() time.Time { return clock.now }
 func TestExecuteRejectsDuplicateBeforeTransaction(t *testing.T) {
 	permissionID := uuid.NewV7()
 	transactions := &transactionRecorder{}
-	useCase := New(nil, nil, nil, permissionReferences{key: permissions.ArticleView}, nil, nil, nil, transactions, fixedClock{now: time.Now()})
+	useCase := New(
+		nil,
+		nil,
+		nil,
+		permissionReferences{key: permissions.ArticleView},
+		nil,
+		nil,
+		nil,
+		transactions,
+		fixedClock{now: time.Now()},
+	)
 
 	err := useCase.Execute(context.Background(), Command{
 		ActorID: uuid.NewV7(), ArticleID: uuid.NewV7(), UserID: uuid.NewV7(),
-		Grants: []Grant{{PermissionID: permissionID, Effect: enums.PermissionEffectAllow}, {PermissionID: permissionID, Effect: enums.PermissionEffectDeny}},
+		Grants: []Grant{
+			{PermissionID: permissionID, Effect: enums.PermissionEffectAllow},
+			{PermissionID: permissionID, Effect: enums.PermissionEffectDeny},
+		},
 	})
 	if err != ErrInvalidBatch {
 		t.Fatalf("error = %v, want %v", err, ErrInvalidBatch)
@@ -51,7 +64,17 @@ func TestExecuteRejectsDuplicateBeforeTransaction(t *testing.T) {
 
 func TestExecuteRejectsPermissionOutsideArticleScope(t *testing.T) {
 	transactions := &transactionRecorder{}
-	useCase := New(nil, nil, nil, permissionReferences{key: permissions.UserManage}, nil, nil, nil, transactions, fixedClock{now: time.Now()})
+	useCase := New(
+		nil,
+		nil,
+		nil,
+		permissionReferences{key: permissions.UserManage},
+		nil,
+		nil,
+		nil,
+		transactions,
+		fixedClock{now: time.Now()},
+	)
 
 	err := useCase.Execute(context.Background(), Command{
 		ActorID: uuid.NewV7(), ArticleID: uuid.NewV7(), UserID: uuid.NewV7(),

@@ -20,8 +20,18 @@ type AuditAuthorizer struct {
 	userChecker    *userauthorize.Checker
 }
 
-func NewAuditAuthorizer(articles articleports.ArticleStore, catalog articleports.CatalogStore, articleChecker *articleauthorize.Checker, userChecker *userauthorize.Checker) *AuditAuthorizer {
-	return &AuditAuthorizer{articles: articles, catalog: catalog, articleChecker: articleChecker, userChecker: userChecker}
+func NewAuditAuthorizer(
+	articles articleports.ArticleStore,
+	catalog articleports.CatalogStore,
+	articleChecker *articleauthorize.Checker,
+	userChecker *userauthorize.Checker,
+) *AuditAuthorizer {
+	return &AuditAuthorizer{
+		articles:       articles,
+		catalog:        catalog,
+		articleChecker: articleChecker,
+		userChecker:    userChecker,
+	}
 }
 
 var _ auditapp.Authorizer = (*AuditAuthorizer)(nil)
@@ -34,7 +44,14 @@ func (a *AuditAuthorizer) CheckAuditAccess(ctx context.Context, request auditapp
 	if err != nil {
 		return err
 	}
-	permission := map[string]string{"user": permissions.UserManage, "role": permissions.RoleManage, "permission": permissions.RoleManage, "article_type": permissions.ArticleTypeManage, "article_level": permissions.ArticleLevelManage, "section": permissions.SectionManage}[request.EntityType]
+	permission := map[string]string{
+		"user":          permissions.UserManage,
+		"role":          permissions.RoleManage,
+		"permission":    permissions.RoleManage,
+		"article_type":  permissions.ArticleTypeManage,
+		"article_level": permissions.ArticleLevelManage,
+		"section":       permissions.SectionManage,
+	}[request.EntityType]
 	if permission == "" {
 		return auditapp.ErrInvalidEntityType
 	}

@@ -73,7 +73,12 @@ type removePermissionStore struct {
 	changed bool
 }
 
-func (store removePermissionStore) RemoveRolePermission(context.Context, domain.ArticleID, domain.RoleID, domain.PermissionID) (bool, error) {
+func (store removePermissionStore) RemoveRolePermission(
+	context.Context,
+	domain.ArticleID,
+	domain.RoleID,
+	domain.PermissionID,
+) (bool, error) {
 	return store.changed, nil
 }
 
@@ -83,11 +88,22 @@ func (removeReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor
 	return authorize.Actor{Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: "allow"}}}, nil
 }
 
-func (removeReader) TypeLevelRules(context.Context, domain.UserID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+func (removeReader) TypeLevelRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
 
-func (removeReader) ArticleRules(context.Context, domain.UserID, domain.ArticleID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+func (removeReader) ArticleRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	return authorize.Actor{Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: "allow"}}}, nil
 }
 
@@ -133,7 +149,10 @@ func TestExecuteNoOpDoesNotAppendAudit(t *testing.T) {
 		removeClock{},
 	)
 
-	err := useCase.Execute(context.Background(), Command{ActorID: actorID.UUID(), ArticleID: articleID.UUID(), RoleID: uuid.NewV7(), PermissionID: uuid.NewV7()})
+	err := useCase.Execute(
+		context.Background(),
+		Command{ActorID: actorID.UUID(), ArticleID: articleID.UUID(), RoleID: uuid.NewV7(), PermissionID: uuid.NewV7()},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,9 +170,27 @@ func TestExecuteAppendsAuditWhenPermissionIsRemoved(t *testing.T) {
 	slug, _ := domain.NewSlug("article")
 	article := domain.NewArticle(articleID, slug, typeID, levelID, &sectionID, actorID, actorID, time.Unix(0, 0))
 	audit := &removeAudit{}
-	useCase := New(removeArticleStore{article: article}, catalogSpy{}, removePermissionStore{changed: true}, removePermissionRefs{}, authorize.NewChecker(removeReader{}), audit, removeTx{}, removeClock{})
+	useCase := New(
+		removeArticleStore{article: article},
+		catalogSpy{},
+		removePermissionStore{changed: true},
+		removePermissionRefs{},
+		authorize.NewChecker(removeReader{}),
+		audit,
+		removeTx{},
+		removeClock{},
+	)
 
-	if err := useCase.Execute(context.Background(), Command{ActorID: actorID.UUID(), ArticleID: articleID.UUID(), RoleID: uuid.NewV7(), PermissionID: uuid.NewV7()}); err != nil {
+	err := useCase.Execute(
+		context.Background(),
+		Command{
+			ActorID:      actorID.UUID(),
+			ArticleID:    articleID.UUID(),
+			RoleID:       uuid.NewV7(),
+			PermissionID: uuid.NewV7(),
+		},
+	)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if audit.calls != 1 {
@@ -161,5 +198,7 @@ func TestExecuteAppendsAuditWhenPermissionIsRemoved(t *testing.T) {
 	}
 }
 
-var _ clock.Clock = removeClock{}
-var _ tx.Manager = removeTx{}
+var (
+	_ clock.Clock = removeClock{}
+	_ tx.Manager  = removeTx{}
+)

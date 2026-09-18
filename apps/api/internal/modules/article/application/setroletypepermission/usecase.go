@@ -115,7 +115,17 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			return nil
 		}
 		mutated = true
-		metadata, err := json.Marshal(auditMetadata{TargetType: "role", TargetID: cmd.RoleID, Scope: "type", ScopeID: cmd.TypeID, PermissionID: cmd.PermissionID, PermissionKey: key, Effect: cmd.Effect})
+		metadata, err := json.Marshal(
+			auditMetadata{
+				TargetType:    "role",
+				TargetID:      cmd.RoleID,
+				Scope:         "type",
+				ScopeID:       cmd.TypeID,
+				PermissionID:  cmd.PermissionID,
+				PermissionKey: key,
+				Effect:        cmd.Effect,
+			},
+		)
 		if err != nil {
 			return err
 		}

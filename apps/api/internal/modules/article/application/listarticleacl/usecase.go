@@ -2,24 +2,31 @@ package listarticleacl
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
-	"uuid"
 )
 
-type Command struct{ ActorID, ArticleID uuid.UUID }
-type Result struct{ Users, Roles []ports.ACLGrant }
-type UseCase struct {
-	articles   ports.ArticleStore
-	catalog    ports.CatalogStore
-	grants     ports.PermissionStore
-	authorizer *authorize.Checker
-}
+type (
+	Command struct{ ActorID, ArticleID uuid.UUID }
+	Result  struct{ Users, Roles []ports.ACLGrant }
+	UseCase struct {
+		articles   ports.ArticleStore
+		catalog    ports.CatalogStore
+		grants     ports.PermissionStore
+		authorizer *authorize.Checker
+	}
+)
 
-func New(articles ports.ArticleStore, catalog ports.CatalogStore, grants ports.PermissionStore, authorizer *authorize.Checker) *UseCase {
+func New(
+	articles ports.ArticleStore,
+	catalog ports.CatalogStore,
+	grants ports.PermissionStore,
+	authorizer *authorize.Checker,
+) *UseCase {
 	return &UseCase{articles: articles, catalog: catalog, grants: grants, authorizer: authorizer}
 }
 

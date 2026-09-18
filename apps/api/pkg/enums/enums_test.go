@@ -18,6 +18,12 @@ func TestParseArticleVersionStatusRejectsUnknownValue(t *testing.T) {
 	}
 }
 
+func TestParseArticleFileStatusRejectsUnknownValue(t *testing.T) {
+	if _, err := ParseArticleFileStatus("pending"); err == nil {
+		t.Fatal("expected unknown article file status to be rejected")
+	}
+}
+
 func TestEnumValues(t *testing.T) {
 	values := []struct {
 		name  string
@@ -29,6 +35,10 @@ func TestEnumValues(t *testing.T) {
 		{"version draft", ArticleVersionStatusDraft.String(), ArticleVersionStatusDraft.Valid},
 		{"version published", ArticleVersionStatusPublished.String(), ArticleVersionStatusPublished.Valid},
 		{"version archived", ArticleVersionStatusArchived.String(), ArticleVersionStatusArchived.Valid},
+		{"file uploading", ArticleFileStatusUploading.String(), ArticleFileStatusUploading.Valid},
+		{"file available", ArticleFileStatusAvailable.String(), ArticleFileStatusAvailable.Valid},
+		{"file error", ArticleFileStatusError.String(), ArticleFileStatusError.Valid},
+		{"file deleted", ArticleFileStatusDeleted.String(), ArticleFileStatusDeleted.Valid},
 	}
 
 	for _, test := range values {

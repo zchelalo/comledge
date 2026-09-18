@@ -3,6 +3,7 @@ package updatetype
 import (
 	"context"
 	"encoding/json"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
@@ -12,7 +13,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
-	"uuid"
 )
 
 type Command struct {
@@ -88,7 +88,15 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			return err
 		}
 
-		value.Change(cmd.Key, cmd.Name, cmd.Description, cmd.OwnerCanEdit, cmd.OwnerCanManagePermissions, cmd.RequiresPublication, now)
+		value.Change(
+			cmd.Key,
+			cmd.Name,
+			cmd.Description,
+			cmd.OwnerCanEdit,
+			cmd.OwnerCanManagePermissions,
+			cmd.RequiresPublication,
+			now,
+		)
 		if err := uc.catalog.UpdateArticleType(ctx, value); err != nil {
 			return err
 		}
@@ -134,7 +142,9 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 func snapshotType(value domain.ArticleType) typeSnapshot {
 	return typeSnapshot{
 		Key: value.Key(), Name: value.Name(), Description: value.Description(),
-		OwnerCanEdit: value.OwnerCanEdit(), OwnerCanManagePermissions: value.OwnerCanManagePermissions(), RequiresPublication: value.RequiresPublication(),
+		OwnerCanEdit:              value.OwnerCanEdit(),
+		OwnerCanManagePermissions: value.OwnerCanManagePermissions(),
+		RequiresPublication:       value.RequiresPublication(),
 	}
 }
 

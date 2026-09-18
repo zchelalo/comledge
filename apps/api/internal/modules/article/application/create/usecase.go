@@ -2,6 +2,8 @@ package create
 
 import (
 	"context"
+	"uuid"
+
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
@@ -12,7 +14,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
-	"uuid"
 )
 
 type UseCase struct {
@@ -118,7 +119,18 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	version, err := domain.NewVersion(versionID, id, 1, title, cmd.ContentJSON, cmd.ContentText, enums.ArticleVersionStatusDraft, actor, actor, now)
+	version, err := domain.NewVersion(
+		versionID,
+		id,
+		1,
+		title,
+		cmd.ContentJSON,
+		cmd.ContentText,
+		enums.ArticleVersionStatusDraft,
+		actor,
+		actor,
+		now,
+	)
 	if err != nil {
 		return Result{}, err
 	}

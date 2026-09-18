@@ -3,6 +3,7 @@ package setarticlerolepermissions
 import (
 	"context"
 	"encoding/json"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
@@ -12,25 +13,31 @@ import (
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
-	"uuid"
 )
 
 const MaxGrants = 32
 
-var ErrInvalidBatch = apperror.New(apperror.InvalidArgument, "invalid_permission_batch", "grants must contain between 1 and 32 unique permissions")
+var ErrInvalidBatch = apperror.New(
+	apperror.InvalidArgument,
+	"invalid_permission_batch",
+	"grants must contain between 1 and 32 unique permissions",
+)
 
 type Grant struct {
 	PermissionID uuid.UUID
 	Effect       enums.PermissionEffect
 }
+
 type Command struct {
 	ActorID, ArticleID, RoleID uuid.UUID
 	Grants                     []Grant
 }
+
 type prepared struct {
 	grant domain.RolePermission
 	key   string
 }
+
 type UseCase struct {
 	articles     ports.ArticleStore
 	catalog      ports.CatalogStore
@@ -43,8 +50,28 @@ type UseCase struct {
 	clock        clock.Clock
 }
 
-func New(articles ports.ArticleStore, catalog ports.CatalogStore, store ports.PermissionStore, refs ports.PermissionReferenceRepository, roles ports.RoleReferenceRepository, authorizer *authorize.Checker, audit ports.AuditAppender, transactions tx.Manager, clock clock.Clock) *UseCase {
-	return &UseCase{articles: articles, catalog: catalog, store: store, refs: refs, roles: roles, authorizer: authorizer, audit: audit, transactions: transactions, clock: clock}
+func New(
+	articles ports.ArticleStore,
+	catalog ports.CatalogStore,
+	store ports.PermissionStore,
+	refs ports.PermissionReferenceRepository,
+	roles ports.RoleReferenceRepository,
+	authorizer *authorize.Checker,
+	audit ports.AuditAppender,
+	transactions tx.Manager,
+	clock clock.Clock,
+) *UseCase {
+	return &UseCase{
+		articles:     articles,
+		catalog:      catalog,
+		store:        store,
+		refs:         refs,
+		roles:        roles,
+		authorizer:   authorizer,
+		audit:        audit,
+		transactions: transactions,
+		clock:        clock,
+	}
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
@@ -75,8 +102,25 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 				return err
 			}
 			if changed {
-				metadata, _ := json.Marshal(map[string]any{"permission_key": value.key, "target_id": cmd.RoleID, "effect": value.grant.Effect()})
-				if err = uc.audit.Append(ctx, ports.AuditEvent{ActorID: actor, Action: "article.role_permission_set", EntityType: "article", EntityID: &entityID, Metadata: metadata, CreatedAt: now}); err != nil {
+				metadata, _ := json.Marshal(
+					map[string]any{
+						"permission_key": value.key,
+						"target_id":      cmd.RoleID,
+						"effect":         value.grant.Effect(),
+					},
+				)
+				err = uc.audit.Append(
+					ctx,
+					ports.AuditEvent{
+						ActorID:    actor,
+						Action:     "article.role_permission_set",
+						EntityType: "article",
+						EntityID:   &entityID,
+						Metadata:   metadata,
+						CreatedAt:  now,
+					},
+				)
+				if err != nil {
 					return err
 				}
 			}
@@ -85,7 +129,10 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	})
 }
 
-func (uc *UseCase) prepare(ctx context.Context, cmd Command) (domain.UserID, domain.ArticleID, domain.RoleID, []prepared, error) {
+func (uc *UseCase) prepare(
+	ctx context.Context,
+	cmd Command,
+) (domain.UserID, domain.ArticleID, domain.RoleID, []prepared, error) {
 	if len(cmd.Grants) == 0 || len(cmd.Grants) > MaxGrants {
 		return domain.UserID{}, domain.ArticleID{}, domain.RoleID{}, nil, ErrInvalidBatch
 	}

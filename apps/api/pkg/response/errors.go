@@ -10,7 +10,12 @@ import (
 func WriteAppError(w http.ResponseWriter, err error, requestID string) {
 	var appErr *apperror.Error
 	if !errors.As(err, &appErr) {
-		WriteError(w, http.StatusInternalServerError, APIError{Code: "internal_error", Message: "an internal error occurred"}, requestID)
+		WriteError(
+			w,
+			http.StatusInternalServerError,
+			APIError{Code: "internal_error", Message: "an internal error occurred"},
+			requestID,
+		)
 		return
 	}
 	status := http.StatusInternalServerError

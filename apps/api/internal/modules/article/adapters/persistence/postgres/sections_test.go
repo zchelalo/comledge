@@ -3,10 +3,10 @@ package postgres
 import (
 	"errors"
 	"testing"
+	"uuid"
 
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
-	"uuid"
 )
 
 func TestDecodeSectionCursorMapsInvalidBase64(t *testing.T) {

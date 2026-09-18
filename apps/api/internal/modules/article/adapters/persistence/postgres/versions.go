@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"errors"
+	"uuid"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
@@ -11,7 +13,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
-	"uuid"
 )
 
 type versionQueries interface {
@@ -22,6 +23,7 @@ type versionQueries interface {
 	NextVersionNumber(context.Context, uuid.UUID) (int32, error)
 	UpdateVersion(context.Context, articledb.UpdateVersionParams) (int64, error)
 }
+
 type VersionRepository struct{ q versionQueries }
 
 func NewVersionRepository(db articledb.DBTX) *VersionRepository {
@@ -31,12 +33,30 @@ func NewVersionRepository(db articledb.DBTX) *VersionRepository {
 var _ ports.VersionStore = (*VersionRepository)(nil)
 
 func (r *VersionRepository) Create(c context.Context, v domain.Version) error {
-	e := r.q.CreateVersion(c, articledb.CreateVersionParams{ID: v.ID().UUID(), ArticleID: v.ArticleID().UUID(), VersionNumber: int32(v.Number()), Title: v.Title().String(), ContentJson: v.ContentJSON(), ContentText: v.ContentText(), Status: v.Status(), CreatedBy: v.CreatedBy().UUID(), LastUpdatedBy: v.LastUpdatedBy().UUID(), CreatedAt: ts(v.CreatedAt()), UpdatedAt: ts(v.UpdatedAt()), PublishedAt: nts(v.PublishedAt()), ArchivedAt: nts(v.ArchivedAt())})
+	e := r.q.CreateVersion(
+		c,
+		articledb.CreateVersionParams{
+			ID:            v.ID().UUID(),
+			ArticleID:     v.ArticleID().UUID(),
+			VersionNumber: int32(v.Number()),
+			Title:         v.Title().String(),
+			ContentJson:   v.ContentJSON(),
+			ContentText:   v.ContentText(),
+			Status:        v.Status(),
+			CreatedBy:     v.CreatedBy().UUID(),
+			LastUpdatedBy: v.LastUpdatedBy().UUID(),
+			CreatedAt:     ts(v.CreatedAt()),
+			UpdatedAt:     ts(v.UpdatedAt()),
+			PublishedAt:   nts(v.PublishedAt()),
+			ArchivedAt:    nts(v.ArchivedAt()),
+		},
+	)
 	if e != nil {
 		return pgerrors.Map("article.VersionRepository.Create", e)
 	}
 	return nil
 }
+
 func (r *VersionRepository) ByID(c context.Context, id domain.VersionID) (domain.Version, error) {
 	v, e := r.q.GetVersionByID(c, id.UUID())
 	if errors.Is(e, pgx.ErrNoRows) {
@@ -66,7 +86,13 @@ func (r *VersionRepository) ByIDForUpdate(c context.Context, id domain.VersionID
 	}
 	return x, nil
 }
-func (r *VersionRepository) ListByArticle(c context.Context, id domain.ArticleID, search, cursor string, limit int32) ([]domain.Version, string, error) {
+
+func (r *VersionRepository) ListByArticle(
+	c context.Context,
+	id domain.ArticleID,
+	search, cursor string,
+	limit int32,
+) ([]domain.Version, string, error) {
 	if limit <= 0 {
 		return nil, "", apperror.ErrInvalidLimit
 	}
@@ -78,7 +104,15 @@ func (r *VersionRepository) ListByArticle(c context.Context, id domain.ArticleID
 		}
 		cur = &v
 	}
-	v, e := r.q.ListVersionsByArticle(c, articledb.ListVersionsByArticleParams{ArticleID: id.UUID(), CursorID: cur, Search: searchText(search), LimitCount: limit + 1})
+	v, e := r.q.ListVersionsByArticle(
+		c,
+		articledb.ListVersionsByArticleParams{
+			ArticleID:  id.UUID(),
+			CursorID:   cur,
+			Search:     searchText(search),
+			LimitCount: limit + 1,
+		},
+	)
 	if e != nil {
 		return nil, "", pgerrors.Map("article.VersionRepository.ListByArticle", e)
 	}
@@ -105,8 +139,22 @@ func (r *VersionRepository) NextVersionNumber(c context.Context, id domain.Artic
 	}
 	return int(number), nil
 }
+
 func (r *VersionRepository) Update(c context.Context, v domain.Version) error {
-	affected, e := r.q.UpdateVersion(c, articledb.UpdateVersionParams{ID: v.ID().UUID(), Title: v.Title().String(), ContentJson: v.ContentJSON(), ContentText: v.ContentText(), Status: v.Status(), LastUpdatedBy: v.LastUpdatedBy().UUID(), UpdatedAt: ts(v.UpdatedAt()), PublishedAt: nts(v.PublishedAt()), ArchivedAt: nts(v.ArchivedAt())})
+	affected, e := r.q.UpdateVersion(
+		c,
+		articledb.UpdateVersionParams{
+			ID:            v.ID().UUID(),
+			Title:         v.Title().String(),
+			ContentJson:   v.ContentJSON(),
+			ContentText:   v.ContentText(),
+			Status:        v.Status(),
+			LastUpdatedBy: v.LastUpdatedBy().UUID(),
+			UpdatedAt:     ts(v.UpdatedAt()),
+			PublishedAt:   nts(v.PublishedAt()),
+			ArchivedAt:    nts(v.ArchivedAt()),
+		},
+	)
 	if e != nil {
 		return pgerrors.Map("article.VersionRepository.Update", e)
 	}

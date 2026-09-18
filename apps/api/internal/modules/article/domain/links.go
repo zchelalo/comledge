@@ -30,11 +30,26 @@ type UserPermission struct {
 	updatedAt    time.Time
 }
 
-func NewUserPermission(articleID ArticleID, userID UserID, permissionID PermissionID, effect enums.PermissionEffect, grantedBy UserID, now time.Time) (UserPermission, error) {
+func NewUserPermission(
+	articleID ArticleID,
+	userID UserID,
+	permissionID PermissionID,
+	effect enums.PermissionEffect,
+	grantedBy UserID,
+	now time.Time,
+) (UserPermission, error) {
 	if !effect.Valid() {
 		return UserPermission{}, ErrInvalidPermissionEffect
 	}
-	return UserPermission{articleID: articleID, userID: userID, permissionID: permissionID, effect: effect, grantedBy: grantedBy, createdAt: now, updatedAt: now}, nil
+	return UserPermission{
+		articleID:    articleID,
+		userID:       userID,
+		permissionID: permissionID,
+		effect:       effect,
+		grantedBy:    grantedBy,
+		createdAt:    now,
+		updatedAt:    now,
+	}, nil
 }
 
 func (grant UserPermission) ArticleID() ArticleID           { return grant.articleID }
@@ -55,11 +70,26 @@ type RolePermission struct {
 	updatedAt    time.Time
 }
 
-func NewRolePermission(articleID ArticleID, roleID RoleID, permissionID PermissionID, effect enums.PermissionEffect, grantedBy UserID, now time.Time) (RolePermission, error) {
+func NewRolePermission(
+	articleID ArticleID,
+	roleID RoleID,
+	permissionID PermissionID,
+	effect enums.PermissionEffect,
+	grantedBy UserID,
+	now time.Time,
+) (RolePermission, error) {
 	if !effect.Valid() {
 		return RolePermission{}, ErrInvalidPermissionEffect
 	}
-	return RolePermission{articleID: articleID, roleID: roleID, permissionID: permissionID, effect: effect, grantedBy: grantedBy, createdAt: now, updatedAt: now}, nil
+	return RolePermission{
+		articleID:    articleID,
+		roleID:       roleID,
+		permissionID: permissionID,
+		effect:       effect,
+		grantedBy:    grantedBy,
+		createdAt:    now,
+		updatedAt:    now,
+	}, nil
 }
 
 func (grant RolePermission) ArticleID() ArticleID           { return grant.articleID }

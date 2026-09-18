@@ -1,0 +1,19 @@
+meta {
+  name: Export article as plain text
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/articles/{{articleId}}/exports
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {"format":"plain_text"}
+}

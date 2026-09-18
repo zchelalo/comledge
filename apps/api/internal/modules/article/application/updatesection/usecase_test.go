@@ -16,9 +16,17 @@ func (store *sectionLockStore) Create(context.Context, domain.Section) error { r
 func (store *sectionLockStore) ByID(context.Context, domain.SectionID) (domain.Section, error) {
 	return domain.Section{}, nil
 }
-func (store *sectionLockStore) ListChildren(context.Context, *domain.SectionID, string, string, int32) ([]domain.Section, string, string, error) {
+
+func (store *sectionLockStore) ListChildren(
+	context.Context,
+	*domain.SectionID,
+	string,
+	string,
+	int32,
+) ([]domain.Section, string, string, error) {
 	return nil, "", "", nil
 }
+
 func (store *sectionLockStore) Update(context.Context, domain.Section) error { return nil }
 func (store *sectionLockStore) ByIDForUpdate(_ context.Context, id domain.SectionID) (domain.Section, error) {
 	store.ids = append(store.ids, id.UUID())

@@ -15,12 +15,44 @@ type ArticleType struct {
 	deletedAt                 *time.Time
 }
 
-func NewArticleType(id ArticleTypeID, key, name, description string, ownerCanEdit, ownerCanManagePermissions, requiresPublication bool, now time.Time) ArticleType {
-	return ArticleType{id: id, key: key, name: name, description: description, ownerCanEdit: ownerCanEdit, ownerCanManagePermissions: ownerCanManagePermissions, requiresPublication: requiresPublication, createdAt: now, updatedAt: now}
+func NewArticleType(
+	id ArticleTypeID,
+	key, name, description string,
+	ownerCanEdit, ownerCanManagePermissions, requiresPublication bool,
+	now time.Time,
+) ArticleType {
+	return ArticleType{
+		id:                        id,
+		key:                       key,
+		name:                      name,
+		description:               description,
+		ownerCanEdit:              ownerCanEdit,
+		ownerCanManagePermissions: ownerCanManagePermissions,
+		requiresPublication:       requiresPublication,
+		createdAt:                 now,
+		updatedAt:                 now,
+	}
 }
 
-func RehydrateArticleType(id ArticleTypeID, key, name, description string, ownerCanEdit, ownerCanManagePermissions, requiresPublication bool, createdAt, updatedAt time.Time, deletedAt *time.Time) ArticleType {
-	return ArticleType{id: id, key: key, name: name, description: description, ownerCanEdit: ownerCanEdit, ownerCanManagePermissions: ownerCanManagePermissions, requiresPublication: requiresPublication, createdAt: createdAt, updatedAt: updatedAt, deletedAt: deletedAt}
+func RehydrateArticleType(
+	id ArticleTypeID,
+	key, name, description string,
+	ownerCanEdit, ownerCanManagePermissions, requiresPublication bool,
+	createdAt, updatedAt time.Time,
+	deletedAt *time.Time,
+) ArticleType {
+	return ArticleType{
+		id:                        id,
+		key:                       key,
+		name:                      name,
+		description:               description,
+		ownerCanEdit:              ownerCanEdit,
+		ownerCanManagePermissions: ownerCanManagePermissions,
+		requiresPublication:       requiresPublication,
+		createdAt:                 createdAt,
+		updatedAt:                 updatedAt,
+		deletedAt:                 deletedAt,
+	}
 }
 
 func (catalog ArticleType) ID() ArticleTypeID               { return catalog.id }
@@ -39,7 +71,11 @@ func (catalog *ArticleType) SoftDelete(now time.Time) {
 	catalog.updatedAt = now
 }
 
-func (catalog *ArticleType) Change(key, name, description string, ownerCanEdit, ownerCanManagePermissions, requiresPublication bool, now time.Time) {
+func (catalog *ArticleType) Change(
+	key, name, description string,
+	ownerCanEdit, ownerCanManagePermissions, requiresPublication bool,
+	now time.Time,
+) {
 	catalog.key = key
 	catalog.name = name
 	catalog.description = description
@@ -61,11 +97,34 @@ type ArticleLevel struct {
 }
 
 func NewArticleLevel(id ArticleLevelID, key, name, description string, sortOrder int, now time.Time) ArticleLevel {
-	return ArticleLevel{id: id, key: key, name: name, description: description, sortOrder: sortOrder, createdAt: now, updatedAt: now}
+	return ArticleLevel{
+		id:          id,
+		key:         key,
+		name:        name,
+		description: description,
+		sortOrder:   sortOrder,
+		createdAt:   now,
+		updatedAt:   now,
+	}
 }
 
-func RehydrateArticleLevel(id ArticleLevelID, key, name, description string, sortOrder int, createdAt, updatedAt time.Time, deletedAt *time.Time) ArticleLevel {
-	return ArticleLevel{id: id, key: key, name: name, description: description, sortOrder: sortOrder, createdAt: createdAt, updatedAt: updatedAt, deletedAt: deletedAt}
+func RehydrateArticleLevel(
+	id ArticleLevelID,
+	key, name, description string,
+	sortOrder int,
+	createdAt, updatedAt time.Time,
+	deletedAt *time.Time,
+) ArticleLevel {
+	return ArticleLevel{
+		id:          id,
+		key:         key,
+		name:        name,
+		description: description,
+		sortOrder:   sortOrder,
+		createdAt:   createdAt,
+		updatedAt:   updatedAt,
+		deletedAt:   deletedAt,
+	}
 }
 
 func (level ArticleLevel) ID() ArticleLevelID    { return level.id }

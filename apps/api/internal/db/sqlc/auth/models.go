@@ -14,6 +14,50 @@ import (
 	"uuid"
 )
 
+type ArticleFileStatus string
+
+const (
+	ArticleFileStatusUploading ArticleFileStatus = "uploading"
+	ArticleFileStatusAvailable ArticleFileStatus = "available"
+	ArticleFileStatusError     ArticleFileStatus = "error"
+	ArticleFileStatusDeleted   ArticleFileStatus = "deleted"
+)
+
+func (e *ArticleFileStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ArticleFileStatus(s)
+	case string:
+		*e = ArticleFileStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ArticleFileStatus: %T", src)
+	}
+	return nil
+}
+
+type NullArticleFileStatus struct {
+	ArticleFileStatus ArticleFileStatus `json:"article_file_status"`
+	Valid             bool              `json:"valid"` // Valid is true if ArticleFileStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullArticleFileStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.ArticleFileStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ArticleFileStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullArticleFileStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ArticleFileStatus), nil
+}
+
 type ArticleVersionStatus string
 
 const (
@@ -114,6 +158,22 @@ type Article struct {
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt         pgtype.Timestamptz `json:"archived_at"`
 	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type ArticleFile struct {
+	ID              uuid.UUID               `json:"id"`
+	ArticleID       uuid.UUID               `json:"article_id"`
+	OriginalName    string                  `json:"original_name"`
+	StoragePath     string                  `json:"storage_path"`
+	MimeType        string                  `json:"mime_type"`
+	SizeBytes       int64                   `json:"size_bytes"`
+	Status          enums.ArticleFileStatus `json:"status"`
+	StorageProvider string                  `json:"storage_provider"`
+	UploadedBy      uuid.UUID               `json:"uploaded_by"`
+	UploadedAt      pgtype.Timestamptz      `json:"uploaded_at"`
+	CreatedAt       pgtype.Timestamptz      `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz      `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz      `json:"deleted_at"`
 }
 
 type ArticleLevel struct {

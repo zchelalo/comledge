@@ -11,6 +11,16 @@ var (
 	ErrPermissionNotFound   = apperror.New(apperror.NotFound, "permission_not_found", "permission not found")
 	ErrUserNotFound         = apperror.New(apperror.NotFound, "user_not_found", "user not found")
 	ErrRoleNotFound         = apperror.New(apperror.NotFound, "role_not_found", "role not found")
-	ErrSectionCycle         = apperror.New(apperror.InvalidArgument, "section_cycle", "section hierarchy cannot contain cycles")
-	ErrSectionSelfParent    = apperror.New(apperror.InvalidArgument, "section_self_parent", "a section cannot be its own parent")
+	ErrArticleFileNotFound  = apperror.New(apperror.NotFound, "article_file_not_found", "article file not found")
+	ErrArticleFileNotReady  = apperror.New(apperror.Conflict, "article_file_not_ready", "article file is not available")
+	ErrSectionCycle         = apperror.New(
+		apperror.InvalidArgument,
+		"section_cycle",
+		"section hierarchy cannot contain cycles",
+	)
+	ErrSectionSelfParent = apperror.New(
+		apperror.InvalidArgument,
+		"section_self_parent",
+		"a section cannot be its own parent",
+	)
 )

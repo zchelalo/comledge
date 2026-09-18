@@ -15,12 +15,52 @@ type Section struct {
 	deletedAt   *time.Time
 }
 
-func NewSection(id SectionID, parentID *SectionID, name string, slug Slug, description string, sortOrder int, createdBy UserID, now time.Time) Section {
-	return Section{id: id, parentID: parentID, name: name, slug: slug, description: description, sortOrder: sortOrder, createdBy: createdBy, createdAt: now, updatedAt: now}
+func NewSection(
+	id SectionID,
+	parentID *SectionID,
+	name string,
+	slug Slug,
+	description string,
+	sortOrder int,
+	createdBy UserID,
+	now time.Time,
+) Section {
+	return Section{
+		id:          id,
+		parentID:    parentID,
+		name:        name,
+		slug:        slug,
+		description: description,
+		sortOrder:   sortOrder,
+		createdBy:   createdBy,
+		createdAt:   now,
+		updatedAt:   now,
+	}
 }
 
-func RehydrateSection(id SectionID, parentID *SectionID, name string, slug Slug, description string, sortOrder int, createdBy UserID, createdAt, updatedAt time.Time, deletedAt *time.Time) Section {
-	return Section{id: id, parentID: parentID, name: name, slug: slug, description: description, sortOrder: sortOrder, createdBy: createdBy, createdAt: createdAt, updatedAt: updatedAt, deletedAt: deletedAt}
+func RehydrateSection(
+	id SectionID,
+	parentID *SectionID,
+	name string,
+	slug Slug,
+	description string,
+	sortOrder int,
+	createdBy UserID,
+	createdAt, updatedAt time.Time,
+	deletedAt *time.Time,
+) Section {
+	return Section{
+		id:          id,
+		parentID:    parentID,
+		name:        name,
+		slug:        slug,
+		description: description,
+		sortOrder:   sortOrder,
+		createdBy:   createdBy,
+		createdAt:   createdAt,
+		updatedAt:   updatedAt,
+		deletedAt:   deletedAt,
+	}
 }
 
 func (section Section) ID() SectionID         { return section.id }
@@ -39,7 +79,14 @@ func (section *Section) SoftDelete(now time.Time) {
 	section.updatedAt = now
 }
 
-func (section *Section) Change(parentID *SectionID, name string, slug Slug, description string, sortOrder int, now time.Time) {
+func (section *Section) Change(
+	parentID *SectionID,
+	name string,
+	slug Slug,
+	description string,
+	sortOrder int,
+	now time.Time,
+) {
 	section.parentID = parentID
 	section.name = name
 	section.slug = slug

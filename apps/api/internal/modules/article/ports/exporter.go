@@ -7,5 +7,16 @@ import (
 )
 
 type Exporter interface {
-	Export(ctx context.Context, version domain.Version, format domain.ExportFormat) ([]byte, string, error)
+	Export(
+		ctx context.Context,
+		article domain.Article,
+		version domain.Version,
+		format domain.ExportFormat,
+	) (ExportedFile, error)
+}
+
+type ExportedFile struct {
+	Data        []byte
+	Filename    string
+	ContentType string
 }

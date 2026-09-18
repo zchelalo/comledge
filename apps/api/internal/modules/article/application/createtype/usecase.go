@@ -2,6 +2,7 @@ package createtype
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
@@ -12,7 +13,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
-	"uuid"
 )
 
 type Command struct {
@@ -70,7 +70,16 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.ArticleType
 	}
 
 	now := uc.clock.Now()
-	value := domain.NewArticleType(id, cmd.Key, cmd.Name, cmd.Description, cmd.OwnerCanEdit, cmd.OwnerCanManagePermissions, cmd.RequiresPublication, now)
+	value := domain.NewArticleType(
+		id,
+		cmd.Key,
+		cmd.Name,
+		cmd.Description,
+		cmd.OwnerCanEdit,
+		cmd.OwnerCanManagePermissions,
+		cmd.RequiresPublication,
+		now,
+	)
 
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		if err := uc.catalog.CreateArticleType(ctx, value); err != nil {

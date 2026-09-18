@@ -33,7 +33,20 @@ type actorRules struct {
 }
 
 func newActor(userID domain.UserID) *actorRules {
-	return &actorRules{actor: authorize.Actor{UserID: userID, RoleIDs: make([]domain.RoleID, 0), Global: make([]authorize.Rule, 0), RoleGlobal: make(map[domain.RoleID][]authorize.Rule), ArticleUser: make(map[domain.ArticleID][]authorize.Rule), ArticleRole: make(map[domain.ArticleID]map[domain.RoleID][]authorize.Rule), TypeUser: make(map[domain.ArticleTypeID][]authorize.Rule), TypeRole: make(map[domain.ArticleTypeID]map[domain.RoleID][]authorize.Rule), LevelUser: make(map[domain.ArticleLevelID][]authorize.Rule), LevelRole: make(map[domain.ArticleLevelID]map[domain.RoleID][]authorize.Rule)}}
+	return &actorRules{
+		actor: authorize.Actor{
+			UserID:      userID,
+			RoleIDs:     make([]domain.RoleID, 0),
+			Global:      make([]authorize.Rule, 0),
+			RoleGlobal:  make(map[domain.RoleID][]authorize.Rule),
+			ArticleUser: make(map[domain.ArticleID][]authorize.Rule),
+			ArticleRole: make(map[domain.ArticleID]map[domain.RoleID][]authorize.Rule),
+			TypeUser:    make(map[domain.ArticleTypeID][]authorize.Rule),
+			TypeRole:    make(map[domain.ArticleTypeID]map[domain.RoleID][]authorize.Rule),
+			LevelUser:   make(map[domain.ArticleLevelID][]authorize.Rule),
+			LevelRole:   make(map[domain.ArticleLevelID]map[domain.RoleID][]authorize.Rule),
+		},
+	}
 }
 
 func (rules *actorRules) addRole(id domain.RoleID) {
@@ -45,7 +58,15 @@ func (rules *actorRules) addRole(id domain.RoleID) {
 	rules.actor.RoleIDs = append(rules.actor.RoleIDs, id)
 }
 
-func (rules *actorRules) add(scope string, permission string, effect enums.PermissionEffect, roleID *uuid.UUID, articleID domain.ArticleID, typeID domain.ArticleTypeID, levelID domain.ArticleLevelID) error {
+func (rules *actorRules) add(
+	scope string,
+	permission string,
+	effect enums.PermissionEffect,
+	roleID *uuid.UUID,
+	articleID domain.ArticleID,
+	typeID domain.ArticleTypeID,
+	levelID domain.ArticleLevelID,
+) error {
 	rule := authorize.Rule{Permission: permission, Effect: effect}
 	if roleID == nil {
 		switch scope {
@@ -94,20 +115,37 @@ func (reader *AuthorizationReader) GlobalRules(ctx context.Context, userID domai
 		return authorize.Actor{}, pgerrors.Map("article.AuthorizationReader.GlobalRules", err)
 	}
 	for _, row := range rows {
-		if err := rules.add("global", row.PermissionKey, row.Effect, row.RoleID, domain.ArticleID{}, domain.ArticleTypeID{}, domain.ArticleLevelID{}); err != nil {
+		err := rules.add(
+			"global",
+			row.PermissionKey,
+			row.Effect,
+			row.RoleID,
+			domain.ArticleID{},
+			domain.ArticleTypeID{},
+			domain.ArticleLevelID{},
+		)
+		if err != nil {
 			return authorize.Actor{}, err
 		}
 	}
 	return rules.actor, nil
 }
 
-func (reader *AuthorizationReader) TypeLevelRules(ctx context.Context, userID domain.UserID, typeID domain.ArticleTypeID, levelID domain.ArticleLevelID) (authorize.Actor, error) {
+func (reader *AuthorizationReader) TypeLevelRules(
+	ctx context.Context,
+	userID domain.UserID,
+	typeID domain.ArticleTypeID,
+	levelID domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	rules, err := reader.GlobalRules(ctx, userID)
 	if err != nil {
 		return authorize.Actor{}, err
 	}
 	acc := &actorRules{actor: rules}
-	typeRows, err := reader.q.LoadArticleTypeRules(ctx, articledb.LoadArticleTypeRulesParams{ID: userID.UUID(), ArticleTypeID: typeID.UUID()})
+	typeRows, err := reader.q.LoadArticleTypeRules(
+		ctx,
+		articledb.LoadArticleTypeRulesParams{ID: userID.UUID(), ArticleTypeID: typeID.UUID()},
+	)
 	if err != nil {
 		return authorize.Actor{}, pgerrors.Map("article.AuthorizationReader.TypeRules", err)
 	}
@@ -116,7 +154,10 @@ func (reader *AuthorizationReader) TypeLevelRules(ctx context.Context, userID do
 			return authorize.Actor{}, err
 		}
 	}
-	levelRows, err := reader.q.LoadArticleLevelRules(ctx, articledb.LoadArticleLevelRulesParams{ID: userID.UUID(), ArticleLevelID: levelID.UUID()})
+	levelRows, err := reader.q.LoadArticleLevelRules(
+		ctx,
+		articledb.LoadArticleLevelRulesParams{ID: userID.UUID(), ArticleLevelID: levelID.UUID()},
+	)
 	if err != nil {
 		return authorize.Actor{}, pgerrors.Map("article.AuthorizationReader.LevelRules", err)
 	}
@@ -128,13 +169,22 @@ func (reader *AuthorizationReader) TypeLevelRules(ctx context.Context, userID do
 	return acc.actor, nil
 }
 
-func (reader *AuthorizationReader) ArticleRules(ctx context.Context, userID domain.UserID, articleID domain.ArticleID, typeID domain.ArticleTypeID, levelID domain.ArticleLevelID) (authorize.Actor, error) {
+func (reader *AuthorizationReader) ArticleRules(
+	ctx context.Context,
+	userID domain.UserID,
+	articleID domain.ArticleID,
+	typeID domain.ArticleTypeID,
+	levelID domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	rules, err := reader.TypeLevelRules(ctx, userID, typeID, levelID)
 	if err != nil {
 		return authorize.Actor{}, err
 	}
 	acc := &actorRules{actor: rules}
-	rows, err := reader.q.LoadArticleRules(ctx, articledb.LoadArticleRulesParams{ID: userID.UUID(), ArticleID: articleID.UUID()})
+	rows, err := reader.q.LoadArticleRules(
+		ctx,
+		articledb.LoadArticleRulesParams{ID: userID.UUID(), ArticleID: articleID.UUID()},
+	)
 	if err != nil {
 		return authorize.Actor{}, pgerrors.Map("article.AuthorizationReader.ArticleRules", err)
 	}

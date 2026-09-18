@@ -66,12 +66,27 @@ type publishReader struct{ recorder *publishRecorder }
 func (publishReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
-func (publishReader) TypeLevelRules(context.Context, domain.UserID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+
+func (publishReader) TypeLevelRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
-func (reader publishReader) ArticleRules(context.Context, domain.UserID, domain.ArticleID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+
+func (reader publishReader) ArticleRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	reader.recorder.add("authorize.article")
-	return authorize.Actor{Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}}}, nil
+	return authorize.Actor{
+		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	}, nil
 }
 
 type publishAudit struct {
@@ -115,7 +130,18 @@ func TestExecutePublishesDraftInsideTransaction(t *testing.T) {
 	if err := article.SetDraftVersion(versionID, createdAt); err != nil {
 		t.Fatal(err)
 	}
-	version, err := domain.NewVersion(versionID, articleID, 1, title, []byte(`{"type":"doc"}`), "content", enums.ArticleVersionStatusDraft, actorID, actorID, createdAt)
+	version, err := domain.NewVersion(
+		versionID,
+		articleID,
+		1,
+		title,
+		[]byte(`{"type":"doc"}`),
+		"content",
+		enums.ArticleVersionStatusDraft,
+		actorID,
+		actorID,
+		createdAt,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,17 +160,29 @@ func TestExecutePublishesDraftInsideTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"tx.begin", "article.lock", "article_type.load", "authorize.article", "version.lock", "version.update", "article.update", "audit.append", "tx.commit"}
+	want := []string{
+		"tx.begin",
+		"article.lock",
+		"article_type.load",
+		"authorize.article",
+		"version.lock",
+		"version.update",
+		"article.update",
+		"audit.append",
+		"tx.commit",
+	}
 	if !reflect.DeepEqual(recorder.calls, want) {
 		t.Fatalf("calls = %v, want %v", recorder.calls, want)
 	}
 	if result.Version.Status() != enums.ArticleVersionStatusPublished || result.Version.PublishedAt() == nil {
 		t.Fatal("version was not published")
 	}
-	if result.Article.DraftVersionID() != nil || result.Article.PublishedVersionID() == nil || *result.Article.PublishedVersionID() != versionID {
+	if result.Article.DraftVersionID() != nil || result.Article.PublishedVersionID() == nil ||
+		*result.Article.PublishedVersionID() != versionID {
 		t.Fatal("article did not promote its draft version")
 	}
-	if audit.event.Action != "article.published" || audit.event.EntityID == nil || *audit.event.EntityID != articleID.UUID() {
+	if audit.event.Action != "article.published" || audit.event.EntityID == nil ||
+		*audit.event.EntityID != articleID.UUID() {
 		t.Fatalf("unexpected audit event: %+v", audit.event)
 	}
 }

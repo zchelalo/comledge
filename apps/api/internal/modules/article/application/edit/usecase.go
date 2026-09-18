@@ -100,7 +100,18 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 			if err != nil {
 				return err
 			}
-			version, err = domain.NewVersion(versionID, articleID, number, title, cmd.ContentJSON, cmd.ContentText, enums.ArticleVersionStatusDraft, actor, actor, now)
+			version, err = domain.NewVersion(
+				versionID,
+				articleID,
+				number,
+				title,
+				cmd.ContentJSON,
+				cmd.ContentText,
+				enums.ArticleVersionStatusDraft,
+				actor,
+				actor,
+				now,
+			)
 			if err != nil {
 				return err
 			}

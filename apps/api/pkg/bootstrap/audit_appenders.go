@@ -26,7 +26,17 @@ func NewUserAuditAppender(store auditports.AuditStore, ids idgen.Generator) *Use
 var _ userports.AuditAppender = (*UserAuditAppender)(nil)
 
 func (appender *UserAuditAppender) Append(ctx context.Context, event userports.AuditEvent) error {
-	return appendAudit(ctx, appender.store, appender.ids, event.ActorID, event.Action, event.EntityType, event.EntityID, event.Metadata, event.CreatedAt)
+	return appendAudit(
+		ctx,
+		appender.store,
+		appender.ids,
+		event.ActorID,
+		event.Action,
+		event.EntityType,
+		event.EntityID,
+		event.Metadata,
+		event.CreatedAt,
+	)
 }
 
 type ArticleAuditAppender struct {
@@ -41,10 +51,29 @@ func NewArticleAuditAppender(store auditports.AuditStore, ids idgen.Generator) *
 var _ articleports.AuditAppender = (*ArticleAuditAppender)(nil)
 
 func (appender *ArticleAuditAppender) Append(ctx context.Context, event articleports.AuditEvent) error {
-	return appendAudit(ctx, appender.store, appender.ids, event.ActorID.UUID(), event.Action, event.EntityType, event.EntityID, event.Metadata, event.CreatedAt)
+	return appendAudit(
+		ctx,
+		appender.store,
+		appender.ids,
+		event.ActorID.UUID(),
+		event.Action,
+		event.EntityType,
+		event.EntityID,
+		event.Metadata,
+		event.CreatedAt,
+	)
 }
 
-func appendAudit(ctx context.Context, store auditports.AuditStore, ids idgen.Generator, actorID uuid.UUID, action, entityType string, entityID *uuid.UUID, metadata json.RawMessage, createdAt time.Time) error {
+func appendAudit(
+	ctx context.Context,
+	store auditports.AuditStore,
+	ids idgen.Generator,
+	actorID uuid.UUID,
+	action, entityType string,
+	entityID *uuid.UUID,
+	metadata json.RawMessage,
+	createdAt time.Time,
+) error {
 	eventID, err := auditdomain.NewEventID(ids.NewUUID())
 	if err != nil {
 		return apperror.ErrMapping.At("bootstrap.appendAudit.event_id").Because(err)

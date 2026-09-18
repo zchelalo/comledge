@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
@@ -11,7 +12,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
-	"uuid"
 )
 
 type articleQueries interface {
@@ -19,9 +19,13 @@ type articleQueries interface {
 	GetArticleByID(context.Context, uuid.UUID) (articledb.Article, error)
 	GetArticleByIDForUpdate(context.Context, uuid.UUID) (articledb.Article, error)
 	ListArticles(context.Context, articledb.ListArticlesParams) ([]articledb.ListArticlesRow, error)
-	ListArticlesPrevious(context.Context, articledb.ListArticlesPreviousParams) ([]articledb.ListArticlesPreviousRow, error)
+	ListArticlesPrevious(
+		context.Context,
+		articledb.ListArticlesPreviousParams,
+	) ([]articledb.ListArticlesPreviousRow, error)
 	UpdateArticle(context.Context, articledb.UpdateArticleParams) (int64, error)
 }
+
 type ArticleRepository struct{ q articleQueries }
 
 type articleListRow struct {
@@ -36,12 +40,31 @@ func NewArticleRepository(db articledb.DBTX) *ArticleRepository {
 var _ ports.ArticleStore = (*ArticleRepository)(nil)
 
 func (r *ArticleRepository) Create(c context.Context, a domain.Article) error {
-	e := r.q.CreateArticle(c, articledb.CreateArticleParams{ID: a.ID().UUID(), Slug: a.Slug().String(), ArticleTypeID: a.ArticleTypeID().UUID(), ArticleLevelID: a.ArticleLevelID().UUID(), SectionID: sectionUUID(a.SectionID()), CreatedBy: a.CreatedBy().UUID(), OwnerID: a.OwnerID().UUID(), PublishedVersionID: versionUUID(a.PublishedVersionID()), DraftVersionID: versionUUID(a.DraftVersionID()), SortOrder: int32(a.SortOrder()), CreatedAt: ts(a.CreatedAt()), UpdatedAt: ts(a.UpdatedAt()), ArchivedAt: nts(a.ArchivedAt()), DeletedAt: nts(a.DeletedAt())})
+	e := r.q.CreateArticle(
+		c,
+		articledb.CreateArticleParams{
+			ID:                 a.ID().UUID(),
+			Slug:               a.Slug().String(),
+			ArticleTypeID:      a.ArticleTypeID().UUID(),
+			ArticleLevelID:     a.ArticleLevelID().UUID(),
+			SectionID:          sectionUUID(a.SectionID()),
+			CreatedBy:          a.CreatedBy().UUID(),
+			OwnerID:            a.OwnerID().UUID(),
+			PublishedVersionID: versionUUID(a.PublishedVersionID()),
+			DraftVersionID:     versionUUID(a.DraftVersionID()),
+			SortOrder:          int32(a.SortOrder()),
+			CreatedAt:          ts(a.CreatedAt()),
+			UpdatedAt:          ts(a.UpdatedAt()),
+			ArchivedAt:         nts(a.ArchivedAt()),
+			DeletedAt:          nts(a.DeletedAt()),
+		},
+	)
 	if e != nil {
 		return pgerrors.Map("article.ArticleRepository.Create", e)
 	}
 	return nil
 }
+
 func sectionUUID(v *domain.SectionID) *uuid.UUID {
 	if v == nil {
 		return nil
@@ -49,6 +72,7 @@ func sectionUUID(v *domain.SectionID) *uuid.UUID {
 	x := v.UUID()
 	return &x
 }
+
 func versionUUID(v *domain.VersionID) *uuid.UUID {
 	if v == nil {
 		return nil
@@ -56,6 +80,7 @@ func versionUUID(v *domain.VersionID) *uuid.UUID {
 	x := v.UUID()
 	return &x
 }
+
 func (r *ArticleRepository) ByID(c context.Context, id domain.ArticleID) (domain.Article, error) {
 	v, e := r.q.GetArticleByID(c, id.UUID())
 	if errors.Is(e, pgx.ErrNoRows) {
@@ -85,6 +110,7 @@ func (r *ArticleRepository) ByIDForUpdate(c context.Context, id domain.ArticleID
 	}
 	return article, nil
 }
+
 func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (ports.ArticleListResult, error) {
 	if q.Limit <= 0 {
 		return ports.ArticleListResult{}, apperror.ErrInvalidLimit
@@ -102,7 +128,19 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 	var rows []articleListRow
 	filters := articleFilters(q)
 	if direction == "previous" {
-		previous, err := r.q.ListArticlesPrevious(c, articledb.ListArticlesPreviousParams{SectionID: filters.SectionID, ArticleTypeID: filters.ArticleTypeID, ArticleLevelID: filters.ArticleLevelID, OwnerID: filters.OwnerID, CursorID: cursorID, Search: filters.Search, InContent: filters.InContent, LimitCount: filters.LimitCount})
+		previous, err := r.q.ListArticlesPrevious(
+			c,
+			articledb.ListArticlesPreviousParams{
+				SectionID:      filters.SectionID,
+				ArticleTypeID:  filters.ArticleTypeID,
+				ArticleLevelID: filters.ArticleLevelID,
+				OwnerID:        filters.OwnerID,
+				CursorID:       cursorID,
+				Search:         filters.Search,
+				InContent:      filters.InContent,
+				LimitCount:     filters.LimitCount,
+			},
+		)
 		if err != nil {
 			return ports.ArticleListResult{}, pgerrors.Map("article.ArticleRepository.List", err)
 		}
@@ -171,16 +209,55 @@ func reverseArticleRows(rows []articleListRow) {
 }
 
 func articleFilters(q ports.ArticleListQuery) articledb.ListArticlesParams {
-	return articledb.ListArticlesParams{SectionID: sectionUUID(q.SectionID), ArticleTypeID: articleTypeUUID(q.ArticleTypeID), ArticleLevelID: articleLevelUUID(q.ArticleLevelID), OwnerID: userUUID(q.OwnerID), Search: searchText(q.Search), InContent: q.InContent, LimitCount: q.Limit + 1}
+	return articledb.ListArticlesParams{
+		SectionID:      sectionUUID(q.SectionID),
+		ArticleTypeID:  articleTypeUUID(q.ArticleTypeID),
+		ArticleLevelID: articleLevelUUID(q.ArticleLevelID),
+		OwnerID:        userUUID(q.OwnerID),
+		Search:         searchText(q.Search),
+		InContent:      q.InContent,
+		LimitCount:     q.Limit + 1,
+	}
 }
 
 func articleFromListRow(row articledb.ListArticlesRow) articledb.Article {
-	return articledb.Article{ID: row.ID, Slug: row.Slug, ArticleTypeID: row.ArticleTypeID, ArticleLevelID: row.ArticleLevelID, SectionID: row.SectionID, CreatedBy: row.CreatedBy, OwnerID: row.OwnerID, PublishedVersionID: row.PublishedVersionID, DraftVersionID: row.DraftVersionID, SortOrder: row.SortOrder, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, ArchivedAt: row.ArchivedAt, DeletedAt: row.DeletedAt}
+	return articledb.Article{
+		ID:                 row.ID,
+		Slug:               row.Slug,
+		ArticleTypeID:      row.ArticleTypeID,
+		ArticleLevelID:     row.ArticleLevelID,
+		SectionID:          row.SectionID,
+		CreatedBy:          row.CreatedBy,
+		OwnerID:            row.OwnerID,
+		PublishedVersionID: row.PublishedVersionID,
+		DraftVersionID:     row.DraftVersionID,
+		SortOrder:          row.SortOrder,
+		CreatedAt:          row.CreatedAt,
+		UpdatedAt:          row.UpdatedAt,
+		ArchivedAt:         row.ArchivedAt,
+		DeletedAt:          row.DeletedAt,
+	}
 }
 
 func articleFromPreviousRow(row articledb.ListArticlesPreviousRow) articledb.Article {
-	return articledb.Article{ID: row.ID, Slug: row.Slug, ArticleTypeID: row.ArticleTypeID, ArticleLevelID: row.ArticleLevelID, SectionID: row.SectionID, CreatedBy: row.CreatedBy, OwnerID: row.OwnerID, PublishedVersionID: row.PublishedVersionID, DraftVersionID: row.DraftVersionID, SortOrder: row.SortOrder, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, ArchivedAt: row.ArchivedAt, DeletedAt: row.DeletedAt}
+	return articledb.Article{
+		ID:                 row.ID,
+		Slug:               row.Slug,
+		ArticleTypeID:      row.ArticleTypeID,
+		ArticleLevelID:     row.ArticleLevelID,
+		SectionID:          row.SectionID,
+		CreatedBy:          row.CreatedBy,
+		OwnerID:            row.OwnerID,
+		PublishedVersionID: row.PublishedVersionID,
+		DraftVersionID:     row.DraftVersionID,
+		SortOrder:          row.SortOrder,
+		CreatedAt:          row.CreatedAt,
+		UpdatedAt:          row.UpdatedAt,
+		ArchivedAt:         row.ArchivedAt,
+		DeletedAt:          row.DeletedAt,
+	}
 }
+
 func articleTypeUUID(v *domain.ArticleTypeID) *uuid.UUID {
 	if v == nil {
 		return nil
@@ -188,6 +265,7 @@ func articleTypeUUID(v *domain.ArticleTypeID) *uuid.UUID {
 	x := v.UUID()
 	return &x
 }
+
 func articleLevelUUID(v *domain.ArticleLevelID) *uuid.UUID {
 	if v == nil {
 		return nil
@@ -195,6 +273,7 @@ func articleLevelUUID(v *domain.ArticleLevelID) *uuid.UUID {
 	x := v.UUID()
 	return &x
 }
+
 func userUUID(v *domain.UserID) *uuid.UUID {
 	if v == nil {
 		return nil
@@ -202,8 +281,25 @@ func userUUID(v *domain.UserID) *uuid.UUID {
 	x := v.UUID()
 	return &x
 }
+
 func (r *ArticleRepository) Update(c context.Context, a domain.Article) error {
-	affected, e := r.q.UpdateArticle(c, articledb.UpdateArticleParams{ID: a.ID().UUID(), Slug: a.Slug().String(), ArticleTypeID: a.ArticleTypeID().UUID(), ArticleLevelID: a.ArticleLevelID().UUID(), SectionID: sectionUUID(a.SectionID()), OwnerID: a.OwnerID().UUID(), PublishedVersionID: versionUUID(a.PublishedVersionID()), DraftVersionID: versionUUID(a.DraftVersionID()), SortOrder: int32(a.SortOrder()), UpdatedAt: ts(a.UpdatedAt()), ArchivedAt: nts(a.ArchivedAt()), DeletedAt: nts(a.DeletedAt())})
+	affected, e := r.q.UpdateArticle(
+		c,
+		articledb.UpdateArticleParams{
+			ID:                 a.ID().UUID(),
+			Slug:               a.Slug().String(),
+			ArticleTypeID:      a.ArticleTypeID().UUID(),
+			ArticleLevelID:     a.ArticleLevelID().UUID(),
+			SectionID:          sectionUUID(a.SectionID()),
+			OwnerID:            a.OwnerID().UUID(),
+			PublishedVersionID: versionUUID(a.PublishedVersionID()),
+			DraftVersionID:     versionUUID(a.DraftVersionID()),
+			SortOrder:          int32(a.SortOrder()),
+			UpdatedAt:          ts(a.UpdatedAt()),
+			ArchivedAt:         nts(a.ArchivedAt()),
+			DeletedAt:          nts(a.DeletedAt()),
+		},
+	)
 	if e != nil {
 		return pgerrors.Map("article.ArticleRepository.Update", e)
 	}

@@ -35,12 +35,27 @@ type authReader struct{ recorder *recorder }
 
 func (reader authReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
 	reader.recorder.add("authorize.global")
-	return authorize.Actor{Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}}}, nil
+	return authorize.Actor{
+		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	}, nil
 }
-func (authReader) TypeLevelRules(context.Context, domain.UserID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+
+func (authReader) TypeLevelRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
-func (authReader) ArticleRules(context.Context, domain.UserID, domain.ArticleID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+
+func (authReader) ArticleRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
 
@@ -50,7 +65,12 @@ type scopedStore struct {
 	changed  bool
 }
 
-func (store scopedStore) RemoveUserTypePermission(context.Context, domain.ArticleTypeID, domain.UserID, domain.PermissionID) (bool, error) {
+func (store scopedStore) RemoveUserTypePermission(
+	context.Context,
+	domain.ArticleTypeID,
+	domain.UserID,
+	domain.PermissionID,
+) (bool, error) {
 	store.recorder.add("permission.remove")
 	return store.changed, nil
 }
@@ -106,7 +126,15 @@ func TestExecuteRemovesAndAuditsInsideTransaction(t *testing.T) {
 	if err := useCase.Execute(context.Background(), cmd); err != nil {
 		t.Fatal(err)
 	}
-	recorder.assert(t, "permission.load", "authorize.global", "tx.begin", "permission.remove", "audit.append", "tx.commit")
+	recorder.assert(
+		t,
+		"permission.load",
+		"authorize.global",
+		"tx.begin",
+		"permission.remove",
+		"audit.append",
+		"tx.commit",
+	)
 	if audit.calls != 1 {
 		t.Fatalf("audit calls = %d, want 1", audit.calls)
 	}

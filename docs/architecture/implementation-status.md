@@ -12,6 +12,8 @@ implemented.
 | Article type/level ACL | Yes | Partial | Partial | Yes |
 | Article-specific ACL | Yes | Partial | Partial (article grants) | Yes |
 | Article/version lifecycle | Yes | Partial | Partial (create, publish, authorize) | Yes |
+| Article exports (Markdown, text, PDF) | N/A | N/A | Yes | Partial (HTTP) |
+| Article files and object storage | Yes | Yes | Yes | Partial (HTTP) |
 | Sections and catalog lists | Yes | Partial | Partial (sections) | Partial (sections) |
 | Search and cursor pagination | Partial | Partial | Partial (ACL-filtered article search) | Partial (articles) |
 | Audit append/list | Yes | Partial | Partial (list by entity) | Yes |

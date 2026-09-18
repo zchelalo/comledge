@@ -43,6 +43,21 @@ type Config struct {
 	JWTAccessPublicKeyPath   string
 	JWTRefreshPrivateKeyPath string
 	JWTRefreshPublicKeyPath  string
+
+	StorageProvider          string
+	StorageBucket            string
+	StorageRegion            string
+	StorageEndpoint          string
+	StoragePublicEndpoint    string
+	StorageAccessKeyID       string
+	StorageSecretAccessKey   string
+	StorageForcePathStyle    bool
+	StorageUploadURLTTL      time.Duration
+	StorageDownloadURLTTL    time.Duration
+	StorageMaxUploadBytes    int64
+	AbandonedUploadTTL       time.Duration
+	AbandonedPollInterval    time.Duration
+	AbandonedUploadBatchSize int
 }
 
 func LoadConfig(dotenvPath string) (Config, error) {
@@ -56,6 +71,16 @@ func LoadConfig(dotenvPath string) (Config, error) {
 
 			"ACCESS_TOKEN_TTL":  "15m",
 			"REFRESH_TOKEN_TTL": "720h",
+
+			"STORAGE_PROVIDER":               "s3",
+			"STORAGE_REGION":                 "us-east-1",
+			"STORAGE_FORCE_PATH_STYLE":       false,
+			"STORAGE_UPLOAD_URL_TTL":         "15m",
+			"STORAGE_DOWNLOAD_URL_TTL":       "15m",
+			"STORAGE_MAX_UPLOAD_BYTES":       10485760,
+			"ABANDONED_UPLOAD_TTL":           "1h",
+			"ABANDONED_UPLOAD_POLL_INTERVAL": "1m",
+			"ABANDONED_UPLOAD_BATCH_SIZE":    100,
 		}, "."), nil)
 		if loadErr != nil {
 			return
@@ -90,6 +115,7 @@ func LoadConfig(dotenvPath string) (Config, error) {
 			"JWT_ACCESS_PUBLIC_KEY_PATH",
 			"JWT_REFRESH_PRIVATE_KEY_PATH",
 			"JWT_REFRESH_PUBLIC_KEY_PATH",
+			"STORAGE_BUCKET",
 		}
 
 		for _, key := range shouldExistKeys {
@@ -141,6 +167,39 @@ func LoadConfig(dotenvPath string) (Config, error) {
 			return
 		}
 
+		if k.String("STORAGE_PROVIDER") != "s3" {
+			loadErr = fmt.Errorf("STORAGE_PROVIDER must be s3")
+			return
+		}
+		if k.String("STORAGE_REGION") == "" {
+			loadErr = fmt.Errorf("STORAGE_REGION is required")
+			return
+		}
+		storageUploadTTL, err := positiveDuration("STORAGE_UPLOAD_URL_TTL")
+		if err != nil {
+			loadErr = err
+			return
+		}
+		storageDownloadTTL, err := positiveDuration("STORAGE_DOWNLOAD_URL_TTL")
+		if err != nil {
+			loadErr = err
+			return
+		}
+		abandonedTTL, err := positiveDuration("ABANDONED_UPLOAD_TTL")
+		if err != nil {
+			loadErr = err
+			return
+		}
+		abandonedPollInterval, err := positiveDuration("ABANDONED_UPLOAD_POLL_INTERVAL")
+		if err != nil {
+			loadErr = err
+			return
+		}
+		if k.Int64("STORAGE_MAX_UPLOAD_BYTES") <= 0 || k.Int("ABANDONED_UPLOAD_BATCH_SIZE") <= 0 {
+			loadErr = fmt.Errorf("storage upload limits must be greater than zero")
+			return
+		}
+
 		accessPrivateKeyPath := k.String("JWT_ACCESS_PRIVATE_KEY_PATH")
 		if _, err := os.Stat(accessPrivateKeyPath); err != nil {
 			loadErr = fmt.Errorf("JWT_ACCESS_PRIVATE_KEY_PATH invalid: %w", err)
@@ -178,9 +237,31 @@ func LoadConfig(dotenvPath string) (Config, error) {
 			JWTAccessPublicKeyPath:   accessPublicKeyPath,
 			JWTRefreshPrivateKeyPath: refreshPrivateKeyPath,
 			JWTRefreshPublicKeyPath:  refreshPublicKeyPath,
+			StorageProvider:          k.String("STORAGE_PROVIDER"),
+			StorageBucket:            k.String("STORAGE_BUCKET"),
+			StorageRegion:            k.String("STORAGE_REGION"),
+			StorageEndpoint:          k.String("STORAGE_ENDPOINT"),
+			StoragePublicEndpoint:    k.String("STORAGE_PUBLIC_ENDPOINT"),
+			StorageAccessKeyID:       k.String("STORAGE_ACCESS_KEY_ID"),
+			StorageSecretAccessKey:   k.String("STORAGE_SECRET_ACCESS_KEY"),
+			StorageForcePathStyle:    k.Bool("STORAGE_FORCE_PATH_STYLE"),
+			StorageUploadURLTTL:      storageUploadTTL,
+			StorageDownloadURLTTL:    storageDownloadTTL,
+			StorageMaxUploadBytes:    k.Int64("STORAGE_MAX_UPLOAD_BYTES"),
+			AbandonedUploadTTL:       abandonedTTL,
+			AbandonedPollInterval:    abandonedPollInterval,
+			AbandonedUploadBatchSize: k.Int("ABANDONED_UPLOAD_BATCH_SIZE"),
 		}
 	})
 	return config, loadErr
 }
 
 func GetConfig() Config { return config }
+
+func positiveDuration(key string) (time.Duration, error) {
+	value, err := time.ParseDuration(k.String(key))
+	if err != nil || value <= 0 {
+		return 0, fmt.Errorf("%s must be a valid positive duration", key)
+	}
+	return value, nil
+}

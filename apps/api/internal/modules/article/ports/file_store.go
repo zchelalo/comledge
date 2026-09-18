@@ -1,0 +1,17 @@
+package ports
+
+import (
+	"context"
+	"time"
+
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
+)
+
+type FileStore interface {
+	Create(ctx context.Context, file domain.ArticleFile) error
+	ByID(ctx context.Context, id domain.ArticleFileID) (domain.ArticleFile, error)
+	ByIDForUpdate(ctx context.Context, id domain.ArticleFileID) (domain.ArticleFile, error)
+	ListByArticle(ctx context.Context, articleID domain.ArticleID, limit int32) ([]domain.ArticleFile, error)
+	ListStaleForCleanup(ctx context.Context, olderThan time.Time, limit int32) ([]domain.ArticleFile, error)
+	Update(ctx context.Context, file domain.ArticleFile) error
+}

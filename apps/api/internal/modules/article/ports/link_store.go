@@ -8,5 +8,10 @@ import (
 
 type LinkStore interface {
 	Create(ctx context.Context, link domain.VersionLink) error
-	ListByVersion(ctx context.Context, versionID domain.VersionID, cursor string, limit int32) ([]domain.VersionLink, string, error)
+	ListByVersion(
+		ctx context.Context,
+		versionID domain.VersionID,
+		cursor string,
+		limit int32,
+	) ([]domain.VersionLink, string, error)
 }

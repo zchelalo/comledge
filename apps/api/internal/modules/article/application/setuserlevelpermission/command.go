@@ -1,8 +1,9 @@
 package setuserlevelpermission
 
 import (
-	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"uuid"
+
+	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 )
 
 type Command struct {

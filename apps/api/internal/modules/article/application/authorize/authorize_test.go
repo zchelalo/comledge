@@ -22,12 +22,23 @@ func (reader *staticReader) GlobalRules(context.Context, domain.UserID) (Actor, 
 	return reader.actor, nil
 }
 
-func (reader *staticReader) TypeLevelRules(context.Context, domain.UserID, domain.ArticleTypeID, domain.ArticleLevelID) (Actor, error) {
+func (reader *staticReader) TypeLevelRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (Actor, error) {
 	reader.loads++
 	return reader.actor, nil
 }
 
-func (reader *staticReader) ArticleRules(context.Context, domain.UserID, domain.ArticleID, domain.ArticleTypeID, domain.ArticleLevelID) (Actor, error) {
+func (reader *staticReader) ArticleRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (Actor, error) {
 	reader.loads++
 	return reader.actor, nil
 }
@@ -40,7 +51,9 @@ func TestCheckVisibleArticleHidesArticleWithoutView(t *testing.T) {
 	slug, _ := domain.NewSlug("article")
 	article := domain.NewArticle(articleID, slug, typeID, levelID, nil, actorID, actorID, now())
 	articleType := domain.NewArticleType(typeID, "guide", "Guide", "", false, false, false, now())
-	reader := &staticReader{actor: Actor{Global: []Rule{{Permission: permissions.ArticlePublish, Effect: enums.PermissionEffectAllow}}}}
+	reader := &staticReader{
+		actor: Actor{Global: []Rule{{Permission: permissions.ArticlePublish, Effect: enums.PermissionEffectAllow}}},
+	}
 	checker := NewChecker(reader)
 
 	err := checker.CheckVisibleArticle(context.Background(), actorID, article, articleType, permissions.ArticlePublish)
@@ -60,7 +73,9 @@ func TestCheckVisibleArticleRequiresOperationPermission(t *testing.T) {
 	slug, _ := domain.NewSlug("article")
 	article := domain.NewArticle(articleID, slug, typeID, levelID, nil, actorID, actorID, now())
 	articleType := domain.NewArticleType(typeID, "guide", "Guide", "", false, false, false, now())
-	reader := &staticReader{actor: Actor{Global: []Rule{{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow}}}}
+	reader := &staticReader{
+		actor: Actor{Global: []Rule{{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow}}},
+	}
 	checker := NewChecker(reader)
 
 	err := checker.CheckVisibleArticle(context.Background(), actorID, article, articleType, permissions.ArticlePublish)

@@ -2,8 +2,10 @@ package domain
 
 import "strings"
 
-type Slug struct{ value string }
-type Title struct{ value string }
+type (
+	Slug  struct{ value string }
+	Title struct{ value string }
+)
 
 func NewSlug(value string) (Slug, error) {
 	value = strings.TrimSpace(value)

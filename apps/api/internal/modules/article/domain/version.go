@@ -23,24 +23,71 @@ type Version struct {
 	archivedAt    *time.Time
 }
 
-func NewVersion(id VersionID, articleID ArticleID, versionNumber int, title Title, contentJSON json.RawMessage, contentText string, status enums.ArticleVersionStatus, createdBy, lastUpdatedBy UserID, now time.Time) (Version, error) {
+func NewVersion(
+	id VersionID,
+	articleID ArticleID,
+	versionNumber int,
+	title Title,
+	contentJSON json.RawMessage,
+	contentText string,
+	status enums.ArticleVersionStatus,
+	createdBy, lastUpdatedBy UserID,
+	now time.Time,
+) (Version, error) {
 	if versionNumber < 1 {
 		return Version{}, ErrInvalidVersionNumber
 	}
 	if !status.Valid() {
 		return Version{}, ErrInvalidArticleStatus
 	}
-	return Version{id: id, articleID: articleID, versionNumber: versionNumber, title: title, contentJSON: contentJSON, contentText: contentText, status: status, createdBy: createdBy, lastUpdatedBy: lastUpdatedBy, createdAt: now, updatedAt: now}, nil
+	return Version{
+		id:            id,
+		articleID:     articleID,
+		versionNumber: versionNumber,
+		title:         title,
+		contentJSON:   contentJSON,
+		contentText:   contentText,
+		status:        status,
+		createdBy:     createdBy,
+		lastUpdatedBy: lastUpdatedBy,
+		createdAt:     now,
+		updatedAt:     now,
+	}, nil
 }
 
-func RehydrateVersion(id VersionID, articleID ArticleID, versionNumber int, title Title, contentJSON json.RawMessage, contentText string, status enums.ArticleVersionStatus, createdBy, lastUpdatedBy UserID, createdAt, updatedAt time.Time, publishedAt, archivedAt *time.Time) (Version, error) {
+func RehydrateVersion(
+	id VersionID,
+	articleID ArticleID,
+	versionNumber int,
+	title Title,
+	contentJSON json.RawMessage,
+	contentText string,
+	status enums.ArticleVersionStatus,
+	createdBy, lastUpdatedBy UserID,
+	createdAt, updatedAt time.Time,
+	publishedAt, archivedAt *time.Time,
+) (Version, error) {
 	if versionNumber < 1 {
 		return Version{}, ErrInvalidVersionNumber
 	}
 	if !status.Valid() {
 		return Version{}, ErrInvalidArticleStatus
 	}
-	return Version{id: id, articleID: articleID, versionNumber: versionNumber, title: title, contentJSON: contentJSON, contentText: contentText, status: status, createdBy: createdBy, lastUpdatedBy: lastUpdatedBy, createdAt: createdAt, updatedAt: updatedAt, publishedAt: publishedAt, archivedAt: archivedAt}, nil
+	return Version{
+		id:            id,
+		articleID:     articleID,
+		versionNumber: versionNumber,
+		title:         title,
+		contentJSON:   contentJSON,
+		contentText:   contentText,
+		status:        status,
+		createdBy:     createdBy,
+		lastUpdatedBy: lastUpdatedBy,
+		createdAt:     createdAt,
+		updatedAt:     updatedAt,
+		publishedAt:   publishedAt,
+		archivedAt:    archivedAt,
+	}, nil
 }
 
 func (version Version) ID() VersionID                      { return version.id }
@@ -57,7 +104,13 @@ func (version Version) UpdatedAt() time.Time               { return version.upda
 func (version Version) PublishedAt() *time.Time            { return version.publishedAt }
 func (version Version) ArchivedAt() *time.Time             { return version.archivedAt }
 
-func (version *Version) UpdateContent(title Title, contentJSON json.RawMessage, contentText string, updatedBy UserID, now time.Time) error {
+func (version *Version) UpdateContent(
+	title Title,
+	contentJSON json.RawMessage,
+	contentText string,
+	updatedBy UserID,
+	now time.Time,
+) error {
 	if version.status != enums.ArticleVersionStatusDraft {
 		return ErrVersionNotPublishable
 	}

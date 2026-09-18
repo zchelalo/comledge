@@ -35,8 +35,19 @@ type Actor struct {
 
 type Reader interface {
 	GlobalRules(ctx context.Context, userID domain.UserID) (Actor, error)
-	TypeLevelRules(ctx context.Context, userID domain.UserID, typeID domain.ArticleTypeID, levelID domain.ArticleLevelID) (Actor, error)
-	ArticleRules(ctx context.Context, userID domain.UserID, articleID domain.ArticleID, typeID domain.ArticleTypeID, levelID domain.ArticleLevelID) (Actor, error)
+	TypeLevelRules(
+		ctx context.Context,
+		userID domain.UserID,
+		typeID domain.ArticleTypeID,
+		levelID domain.ArticleLevelID,
+	) (Actor, error)
+	ArticleRules(
+		ctx context.Context,
+		userID domain.UserID,
+		articleID domain.ArticleID,
+		typeID domain.ArticleTypeID,
+		levelID domain.ArticleLevelID,
+	) (Actor, error)
 }
 
 type Checker struct {
@@ -63,7 +74,13 @@ func NewChecker(
 	}
 }
 
-func (c *Checker) CheckTypeLevel(ctx context.Context, userID domain.UserID, typeID domain.ArticleTypeID, levelID domain.ArticleLevelID, permission string) error {
+func (c *Checker) CheckTypeLevel(
+	ctx context.Context,
+	userID domain.UserID,
+	typeID domain.ArticleTypeID,
+	levelID domain.ArticleLevelID,
+	permission string,
+) error {
 	actor, err := c.reader.TypeLevelRules(ctx, userID, typeID, levelID)
 	if err != nil {
 		return err
@@ -84,7 +101,13 @@ func (c *Checker) CheckTypeLevel(ctx context.Context, userID domain.UserID, type
 	return ErrForbidden
 }
 
-func (c *Checker) CheckArticle(ctx context.Context, actorID domain.UserID, article domain.Article, articleType domain.ArticleType, permission string) error {
+func (c *Checker) CheckArticle(
+	ctx context.Context,
+	actorID domain.UserID,
+	article domain.Article,
+	articleType domain.ArticleType,
+	permission string,
+) error {
 	actor, err := c.reader.ArticleRules(ctx, actorID, article.ID(), article.ArticleTypeID(), article.ArticleLevelID())
 	if err != nil {
 		return err
@@ -92,7 +115,13 @@ func (c *Checker) CheckArticle(ctx context.Context, actorID domain.UserID, artic
 	return checkArticle(ctx, actor, actorID, article, articleType, permission)
 }
 
-func (c *Checker) CheckVisibleArticle(ctx context.Context, actorID domain.UserID, article domain.Article, articleType domain.ArticleType, permission string) error {
+func (c *Checker) CheckVisibleArticle(
+	ctx context.Context,
+	actorID domain.UserID,
+	article domain.Article,
+	articleType domain.ArticleType,
+	permission string,
+) error {
 	actor, err := c.reader.ArticleRules(ctx, actorID, article.ID(), article.ArticleTypeID(), article.ArticleLevelID())
 	if err != nil {
 		return err
@@ -109,7 +138,14 @@ func (c *Checker) CheckVisibleArticle(ctx context.Context, actorID domain.UserID
 	return checkArticle(ctx, actor, actorID, article, articleType, permission)
 }
 
-func checkArticle(ctx context.Context, actor Actor, actorID domain.UserID, article domain.Article, articleType domain.ArticleType, permission string) error {
+func checkArticle(
+	ctx context.Context,
+	actor Actor,
+	actorID domain.UserID,
+	article domain.Article,
+	articleType domain.ArticleType,
+	permission string,
+) error {
 	if isSystemAdmin(actor, permission) {
 		return nil
 	}
@@ -130,7 +166,13 @@ func checkArticle(ctx context.Context, actor Actor, actorID domain.UserID, artic
 	if article.OwnerID() == actorID && ownerAllows(articleType, permission) {
 		return nil
 	}
-	if decision := decideTypeAndLevel(actor, article.ArticleTypeID(), article.ArticleLevelID(), permission); decision == enums.PermissionEffectAllow {
+	decision := decideTypeAndLevel(
+		actor,
+		article.ArticleTypeID(),
+		article.ArticleLevelID(),
+		permission,
+	)
+	if decision == enums.PermissionEffectAllow {
 		return nil
 	} else if decision == enums.PermissionEffectDeny {
 		logDenied(ctx, "type_level", actorID, permission, article.ID().String())
@@ -154,7 +196,12 @@ func decideGlobal(actor Actor, permission string) enums.PermissionEffect {
 	return decideRoleRules(actor.RoleIDs, actor.RoleGlobal, permission)
 }
 
-func decideTypeAndLevel(actor Actor, typeID domain.ArticleTypeID, levelID domain.ArticleLevelID, permission string) enums.PermissionEffect {
+func decideTypeAndLevel(
+	actor Actor,
+	typeID domain.ArticleTypeID,
+	levelID domain.ArticleLevelID,
+	permission string,
+) enums.PermissionEffect {
 	userType := decisionForRules(actor.TypeUser[typeID], permission)
 	userLevel := decisionForRules(actor.LevelUser[levelID], permission)
 	if userType == enums.PermissionEffectDeny || userLevel == enums.PermissionEffectDeny {
@@ -182,7 +229,11 @@ func decideArticleRoles(actor Actor, articleID domain.ArticleID, permission stri
 	return decideRoleRules(actor.RoleIDs, roleRules, permission)
 }
 
-func decideRoleRules(roleIDs []domain.RoleID, rules map[domain.RoleID][]Rule, permission string) enums.PermissionEffect {
+func decideRoleRules(
+	roleIDs []domain.RoleID,
+	rules map[domain.RoleID][]Rule,
+	permission string,
+) enums.PermissionEffect {
 	for _, roleID := range roleIDs {
 		if decisionForRules(rules[roleID], permission) == enums.PermissionEffectDeny {
 			return enums.PermissionEffectDeny
@@ -223,7 +274,12 @@ func ownerAllows(articleType domain.ArticleType, permission string) bool {
 
 func logDenied(ctx context.Context, scope string, actorID domain.UserID, permission, resourceID string) {
 	log := middleware.LoggerFrom(ctx)
-	fields := []zap.Field{zap.String("stage", "authorize"), zap.String("scope", scope), zap.String("actor_id", actorID.String()), zap.String("permission", permission)}
+	fields := []zap.Field{
+		zap.String("stage", "authorize"),
+		zap.String("scope", scope),
+		zap.String("actor_id", actorID.String()),
+		zap.String("permission", permission),
+	}
 	if resourceID != "" {
 		fields = append(fields, zap.String("resource_id", resourceID))
 	}

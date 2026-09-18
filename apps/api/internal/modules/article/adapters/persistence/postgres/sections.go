@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"uuid"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
@@ -13,7 +15,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
-	"uuid"
 )
 
 type sectionCursor struct {
@@ -26,6 +27,7 @@ func encSection(direction string, r articledb.Section) string {
 	b, _ := json.Marshal(sectionCursor{Direction: direction, Sort: r.SortOrder, ID: r.ID})
 	return base64.RawURLEncoding.EncodeToString(b)
 }
+
 func decSection(s string) (sectionCursor, error) {
 	var c sectionCursor
 	b, e := base64.RawURLEncoding.DecodeString(s)
@@ -44,9 +46,13 @@ type sectionQueries interface {
 	GetSectionByID(context.Context, uuid.UUID) (articledb.Section, error)
 	GetSectionByIDForUpdate(context.Context, uuid.UUID) (articledb.Section, error)
 	ListSectionChildren(context.Context, articledb.ListSectionChildrenParams) ([]articledb.Section, error)
-	ListSectionChildrenPrevious(context.Context, articledb.ListSectionChildrenPreviousParams) ([]articledb.Section, error)
+	ListSectionChildrenPrevious(
+		context.Context,
+		articledb.ListSectionChildrenPreviousParams,
+	) ([]articledb.Section, error)
 	UpdateSection(context.Context, articledb.UpdateSectionParams) (int64, error)
 }
+
 type SectionRepository struct{ q sectionQueries }
 
 func NewSectionRepository(db articledb.DBTX) *SectionRepository {
@@ -56,12 +62,27 @@ func NewSectionRepository(db articledb.DBTX) *SectionRepository {
 var _ ports.SectionStore = (*SectionRepository)(nil)
 
 func (r *SectionRepository) Create(c context.Context, s domain.Section) error {
-	e := r.q.CreateSection(c, articledb.CreateSectionParams{ID: s.ID().UUID(), ParentID: sectionUUID(s.ParentID()), Name: s.Name(), Slug: s.Slug().String(), Description: text(s.Description()), SortOrder: int32(s.SortOrder()), CreatedBy: s.CreatedBy().UUID(), CreatedAt: ts(s.CreatedAt()), UpdatedAt: ts(s.UpdatedAt()), DeletedAt: nts(s.DeletedAt())})
+	e := r.q.CreateSection(
+		c,
+		articledb.CreateSectionParams{
+			ID:          s.ID().UUID(),
+			ParentID:    sectionUUID(s.ParentID()),
+			Name:        s.Name(),
+			Slug:        s.Slug().String(),
+			Description: text(s.Description()),
+			SortOrder:   int32(s.SortOrder()),
+			CreatedBy:   s.CreatedBy().UUID(),
+			CreatedAt:   ts(s.CreatedAt()),
+			UpdatedAt:   ts(s.UpdatedAt()),
+			DeletedAt:   nts(s.DeletedAt()),
+		},
+	)
 	if e != nil {
 		return pgerrors.Map("article.SectionRepository.Create", e)
 	}
 	return nil
 }
+
 func (r *SectionRepository) ByID(c context.Context, id domain.SectionID) (domain.Section, error) {
 	v, e := r.q.GetSectionByID(c, id.UUID())
 	if errors.Is(e, pgx.ErrNoRows) {
@@ -92,7 +113,12 @@ func (r *SectionRepository) ByIDForUpdate(c context.Context, id domain.SectionID
 	return x, nil
 }
 
-func (r *SectionRepository) ListChildren(c context.Context, p *domain.SectionID, search, cursor string, limit int32) ([]domain.Section, string, string, error) {
+func (r *SectionRepository) ListChildren(
+	c context.Context,
+	p *domain.SectionID,
+	search, cursor string,
+	limit int32,
+) ([]domain.Section, string, string, error) {
 	if limit <= 0 {
 		return nil, "", "", apperror.ErrInvalidLimit
 	}
@@ -109,7 +135,16 @@ func (r *SectionRepository) ListChildren(c context.Context, p *domain.SectionID,
 	var v []articledb.Section
 	var e error
 	if direction == "previous" {
-		v, e = r.q.ListSectionChildrenPrevious(c, articledb.ListSectionChildrenPreviousParams{ParentID: sectionUUID(p), CursorSortOrder: decoded.Sort, CursorID: decoded.ID, Search: searchText(search), LimitCount: limit + 1})
+		v, e = r.q.ListSectionChildrenPrevious(
+			c,
+			articledb.ListSectionChildrenPreviousParams{
+				ParentID:        sectionUUID(p),
+				CursorSortOrder: decoded.Sort,
+				CursorID:        decoded.ID,
+				Search:          searchText(search),
+				LimitCount:      limit + 1,
+			},
+		)
 	} else {
 		var id *uuid.UUID
 		var sort pgtype.Int4
@@ -117,7 +152,16 @@ func (r *SectionRepository) ListChildren(c context.Context, p *domain.SectionID,
 			id = &decoded.ID
 			sort = pgtype.Int4{Int32: decoded.Sort, Valid: true}
 		}
-		v, e = r.q.ListSectionChildren(c, articledb.ListSectionChildrenParams{ParentID: sectionUUID(p), CursorSortOrder: sort, CursorID: id, Search: searchText(search), LimitCount: limit + 1})
+		v, e = r.q.ListSectionChildren(
+			c,
+			articledb.ListSectionChildrenParams{
+				ParentID:        sectionUUID(p),
+				CursorSortOrder: sort,
+				CursorID:        id,
+				Search:          searchText(search),
+				LimitCount:      limit + 1,
+			},
+		)
 	}
 	if e != nil {
 		return nil, "", "", pgerrors.Map("article.SectionRepository.ListChildren", e)
@@ -167,8 +211,21 @@ func reverseSections(rows []articledb.Section) {
 		rows[left], rows[right] = rows[right], rows[left]
 	}
 }
+
 func (r *SectionRepository) Update(c context.Context, s domain.Section) error {
-	affected, e := r.q.UpdateSection(c, articledb.UpdateSectionParams{ID: s.ID().UUID(), ParentID: sectionUUID(s.ParentID()), Name: s.Name(), Slug: s.Slug().String(), Description: text(s.Description()), SortOrder: int32(s.SortOrder()), UpdatedAt: ts(s.UpdatedAt()), DeletedAt: nts(s.DeletedAt())})
+	affected, e := r.q.UpdateSection(
+		c,
+		articledb.UpdateSectionParams{
+			ID:          s.ID().UUID(),
+			ParentID:    sectionUUID(s.ParentID()),
+			Name:        s.Name(),
+			Slug:        s.Slug().String(),
+			Description: text(s.Description()),
+			SortOrder:   int32(s.SortOrder()),
+			UpdatedAt:   ts(s.UpdatedAt()),
+			DeletedAt:   nts(s.DeletedAt()),
+		},
+	)
 	if e != nil {
 		return pgerrors.Map("article.SectionRepository.Update", e)
 	}

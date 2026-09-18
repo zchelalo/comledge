@@ -1,0 +1,19 @@
+meta {
+  name: Export article as PDF
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/articles/{{articleId}}/exports
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {"format":"pdf"}
+}

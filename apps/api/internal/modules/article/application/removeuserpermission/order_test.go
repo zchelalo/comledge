@@ -52,13 +52,26 @@ func (orderedReader) GlobalRules(context.Context, domain.UserID) (authorize.Acto
 	return authorize.Actor{}, nil
 }
 
-func (orderedReader) TypeLevelRules(context.Context, domain.UserID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+func (orderedReader) TypeLevelRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
 
-func (reader orderedReader) ArticleRules(context.Context, domain.UserID, domain.ArticleID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+func (reader orderedReader) ArticleRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	reader.recorder.add("authorize.article")
-	return authorize.Actor{Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}}}, nil
+	return authorize.Actor{
+		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	}, nil
 }
 
 type orderedPermissionStore struct {
@@ -67,7 +80,12 @@ type orderedPermissionStore struct {
 	changed  bool
 }
 
-func (store orderedPermissionStore) RemoveUserPermission(context.Context, domain.ArticleID, domain.UserID, domain.PermissionID) (bool, error) {
+func (store orderedPermissionStore) RemoveUserPermission(
+	context.Context,
+	domain.ArticleID,
+	domain.UserID,
+	domain.PermissionID,
+) (bool, error) {
 	store.recorder.add("permission.remove")
 	return store.changed, nil
 }
@@ -132,7 +150,15 @@ func TestExecuteOrdersRemovalAndAuditInsideTransaction(t *testing.T) {
 	if err := useCase.Execute(context.Background(), command); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"tx.begin", "article.lock", "article_type.load", "authorize.article", "permission.remove", "audit.append", "tx.commit"}
+	want := []string{
+		"tx.begin",
+		"article.lock",
+		"article_type.load",
+		"authorize.article",
+		"permission.remove",
+		"audit.append",
+		"tx.commit",
+	}
 	if !reflect.DeepEqual(recorder.calls, want) {
 		t.Fatalf("calls = %v, want %v", recorder.calls, want)
 	}
@@ -163,7 +189,14 @@ func TestExecuteOrdersNoOpWithoutAudit(t *testing.T) {
 	if err := useCase.Execute(context.Background(), command); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"tx.begin", "article.lock", "article_type.load", "authorize.article", "permission.remove", "tx.commit"}
+	want := []string{
+		"tx.begin",
+		"article.lock",
+		"article_type.load",
+		"authorize.article",
+		"permission.remove",
+		"tx.commit",
+	}
 	if !reflect.DeepEqual(recorder.calls, want) {
 		t.Fatalf("calls = %v, want %v", recorder.calls, want)
 	}

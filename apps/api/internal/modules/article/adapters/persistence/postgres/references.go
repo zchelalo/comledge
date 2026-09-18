@@ -3,24 +3,28 @@ package postgres
 import (
 	"context"
 	"errors"
+	"uuid"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
-	"uuid"
 )
 
 type userRefQueries interface {
 	LockArticleUserReference(context.Context, uuid.UUID) (uuid.UUID, error)
 }
+
 type roleRefQueries interface {
 	LockArticleRoleReference(context.Context, uuid.UUID) (uuid.UUID, error)
 }
+
 type permissionRefQueries interface {
 	ArticlePermissionKeyByID(context.Context, uuid.UUID) (string, error)
 }
+
 type UserReferenceRepository struct{ q userRefQueries }
 
 func NewUserReferenceRepository(db articledb.DBTX) *UserReferenceRepository {

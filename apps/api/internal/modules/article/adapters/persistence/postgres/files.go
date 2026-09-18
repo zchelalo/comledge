@@ -1,0 +1,173 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
+	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
+)
+
+type fileQueries interface {
+	CreateArticleFile(context.Context, articledb.CreateArticleFileParams) error
+	GetArticleFileByID(context.Context, uuid.UUID) (articledb.ArticleFile, error)
+	GetArticleFileByIDForUpdate(context.Context, uuid.UUID) (articledb.ArticleFile, error)
+	ListArticleFiles(context.Context, articledb.ListArticleFilesParams) ([]articledb.ArticleFile, error)
+	ListStaleArticleFilesForCleanup(
+		context.Context,
+		articledb.ListStaleArticleFilesForCleanupParams,
+	) ([]articledb.ArticleFile, error)
+	UpdateArticleFile(context.Context, articledb.UpdateArticleFileParams) (int64, error)
+}
+
+type FileRepository struct{ q fileQueries }
+
+func NewFileRepository(db articledb.DBTX) *FileRepository {
+	return &FileRepository{q: articledb.New(tx.NewContextDBTX(db))}
+}
+
+var _ ports.FileStore = (*FileRepository)(nil)
+
+func (repository *FileRepository) Create(ctx context.Context, file domain.ArticleFile) error {
+	err := repository.q.CreateArticleFile(ctx, articledb.CreateArticleFileParams{
+		ID: file.ID().UUID(), ArticleID: file.ArticleID().UUID(), OriginalName: file.OriginalName(),
+		StoragePath: file.StoragePath(), MimeType: file.MimeType(), SizeBytes: file.SizeBytes(),
+		Status: file.Status(), StorageProvider: file.StorageProvider(), UploadedBy: file.UploadedBy().UUID(),
+		UploadedAt: nts(
+			file.UploadedAt(),
+		), CreatedAt: ts(file.CreatedAt()), UpdatedAt: ts(file.UpdatedAt()), DeletedAt: nts(file.DeletedAt()),
+	})
+	if err != nil {
+		return pgerrors.Map("article.FileRepository.Create", err)
+	}
+	return nil
+}
+
+func (repository *FileRepository) ByID(ctx context.Context, id domain.ArticleFileID) (domain.ArticleFile, error) {
+	row, err := repository.q.GetArticleFileByID(ctx, id.UUID())
+	return mapFileResult("article.FileRepository.ByID", row, err)
+}
+
+func (repository *FileRepository) ByIDForUpdate(
+	ctx context.Context,
+	id domain.ArticleFileID,
+) (domain.ArticleFile, error) {
+	row, err := repository.q.GetArticleFileByIDForUpdate(ctx, id.UUID())
+	return mapFileResult("article.FileRepository.ByIDForUpdate", row, err)
+}
+
+func (repository *FileRepository) ListByArticle(
+	ctx context.Context,
+	articleID domain.ArticleID,
+	limit int32,
+) ([]domain.ArticleFile, error) {
+	rows, err := repository.q.ListArticleFiles(
+		ctx,
+		articledb.ListArticleFilesParams{ArticleID: articleID.UUID(), Limit: limit},
+	)
+	return mapFiles("article.FileRepository.ListByArticle", rows, err)
+}
+
+func (repository *FileRepository) ListStaleForCleanup(
+	ctx context.Context,
+	olderThan time.Time,
+	limit int32,
+) ([]domain.ArticleFile, error) {
+	rows, err := repository.q.ListStaleArticleFilesForCleanup(
+		ctx,
+		articledb.ListStaleArticleFilesForCleanupParams{CreatedAt: ts(olderThan), Limit: limit},
+	)
+	return mapFiles("article.FileRepository.ListStaleForCleanup", rows, err)
+}
+
+func (repository *FileRepository) Update(ctx context.Context, file domain.ArticleFile) error {
+	count, err := repository.q.UpdateArticleFile(ctx, articledb.UpdateArticleFileParams{
+		ID:         file.ID().UUID(),
+		SizeBytes:  file.SizeBytes(),
+		Status:     file.Status(),
+		UploadedAt: nts(file.UploadedAt()),
+		UpdatedAt:  ts(file.UpdatedAt()),
+		DeletedAt:  nts(file.DeletedAt()),
+	})
+	if err != nil {
+		return pgerrors.Map("article.FileRepository.Update", err)
+	}
+	if count == 0 {
+		return ports.ErrArticleFileNotFound
+	}
+	return nil
+}
+
+func mapFileResult(op string, row articledb.ArticleFile, err error) (domain.ArticleFile, error) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ArticleFile{}, ports.ErrArticleFileNotFound
+	}
+	if err != nil {
+		return domain.ArticleFile{}, pgerrors.Map(op, err)
+	}
+	file, err := fileFrom(row)
+	if err != nil {
+		return domain.ArticleFile{}, apperror.ErrMapping.At(op).Because(err)
+	}
+	return file, nil
+}
+
+func mapFiles(op string, rows []articledb.ArticleFile, err error) ([]domain.ArticleFile, error) {
+	if err != nil {
+		return nil, pgerrors.Map(op, err)
+	}
+	files := make([]domain.ArticleFile, 0, len(rows))
+	for _, row := range rows {
+		file, mappingErr := fileFrom(row)
+		if mappingErr != nil {
+			return nil, apperror.ErrMapping.At(op).Because(mappingErr)
+		}
+		files = append(files, file)
+	}
+	return files, nil
+}
+
+func fileFrom(row articledb.ArticleFile) (domain.ArticleFile, error) {
+	id, err := domain.NewArticleFileID(row.ID)
+	if err != nil {
+		return domain.ArticleFile{}, err
+	}
+	articleID, err := domain.NewArticleID(row.ArticleID)
+	if err != nil {
+		return domain.ArticleFile{}, err
+	}
+	uploadedBy, err := domain.NewUserID(row.UploadedBy)
+	if err != nil {
+		return domain.ArticleFile{}, err
+	}
+	createdAt, err := timeOf(row.CreatedAt)
+	if err != nil {
+		return domain.ArticleFile{}, err
+	}
+	updatedAt, err := timeOf(row.UpdatedAt)
+	if err != nil {
+		return domain.ArticleFile{}, err
+	}
+	return domain.RehydrateArticleFile(
+		id,
+		articleID,
+		row.OriginalName,
+		row.StoragePath,
+		row.MimeType,
+		row.SizeBytes,
+		row.Status,
+		row.StorageProvider,
+		uploadedBy,
+		optTime(row.UploadedAt),
+		createdAt,
+		updatedAt,
+		optTime(row.DeletedAt),
+	), nil
+}

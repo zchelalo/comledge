@@ -5,20 +5,43 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
-	"uuid"
 )
 
 func TestWriteACLGroupsGrantsByPrincipal(t *testing.T) {
 	userID, roleID := uuid.NewV7(), uuid.NewV7()
 	now := time.Now().UTC()
 	users := []ports.ACLGrant{
-		{PrincipalID: userID, PermissionID: uuid.NewV7(), PermissionKey: "article.view", Effect: enums.PermissionEffectAllow, CreatedAt: now, UpdatedAt: now},
-		{PrincipalID: userID, PermissionID: uuid.NewV7(), PermissionKey: "article.edit", Effect: enums.PermissionEffectDeny, CreatedAt: now, UpdatedAt: now},
+		{
+			PrincipalID:   userID,
+			PermissionID:  uuid.NewV7(),
+			PermissionKey: "article.view",
+			Effect:        enums.PermissionEffectAllow,
+			CreatedAt:     now,
+			UpdatedAt:     now,
+		},
+		{
+			PrincipalID:   userID,
+			PermissionID:  uuid.NewV7(),
+			PermissionKey: "article.edit",
+			Effect:        enums.PermissionEffectDeny,
+			CreatedAt:     now,
+			UpdatedAt:     now,
+		},
 	}
-	roles := []ports.ACLGrant{{PrincipalID: roleID, PermissionID: uuid.NewV7(), PermissionKey: "article.view", Effect: enums.PermissionEffectAllow, CreatedAt: now, UpdatedAt: now}}
+	roles := []ports.ACLGrant{
+		{
+			PrincipalID:   roleID,
+			PermissionID:  uuid.NewV7(),
+			PermissionKey: "article.view",
+			Effect:        enums.PermissionEffectAllow,
+			CreatedAt:     now,
+			UpdatedAt:     now,
+		},
+	}
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest("GET", "/", nil)
 

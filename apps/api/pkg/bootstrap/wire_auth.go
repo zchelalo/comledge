@@ -19,8 +19,23 @@ func wireAuth(deps dependencies, keys *jwt.Keys, cfg Config) (*authhttp.Handler,
 	hasher := password.NewBcryptHasher(12)
 
 	loginUC := login.New(credentials, hasher, issuer, refreshes, deps.ids, deps.clock, cfg.RefreshTokenTTL)
-	refreshUC := refresh.New(credentials, issuer, refreshes, deps.ids, deps.clock, deps.transactions, cfg.RefreshTokenTTL)
+	refreshUC := refresh.New(
+		credentials,
+		issuer,
+		refreshes,
+		deps.ids,
+		deps.clock,
+		deps.transactions,
+		cfg.RefreshTokenTTL,
+	)
 	logoutUC := logout.New(refreshes, deps.clock, deps.transactions)
-	handler := authhttp.NewHandler(loginUC, refreshUC, logoutUC, cfg.Environment == "production", cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
+	handler := authhttp.NewHandler(
+		loginUC,
+		refreshUC,
+		logoutUC,
+		cfg.Environment == "production",
+		cfg.AccessTokenTTL,
+		cfg.RefreshTokenTTL,
+	)
 	return handler, verifier
 }

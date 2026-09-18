@@ -4,9 +4,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
-	"uuid"
 )
 
 const (

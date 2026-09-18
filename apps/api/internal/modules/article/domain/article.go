@@ -23,12 +23,56 @@ type Article struct {
 	deletedAt          *time.Time
 }
 
-func NewArticle(id ArticleID, slug Slug, articleTypeID ArticleTypeID, articleLevelID ArticleLevelID, sectionID *SectionID, createdBy, ownerID UserID, now time.Time) Article {
-	return Article{id: id, slug: slug, articleTypeID: articleTypeID, articleLevelID: articleLevelID, sectionID: sectionID, createdBy: createdBy, ownerID: ownerID, createdAt: now, updatedAt: now}
+func NewArticle(
+	id ArticleID,
+	slug Slug,
+	articleTypeID ArticleTypeID,
+	articleLevelID ArticleLevelID,
+	sectionID *SectionID,
+	createdBy, ownerID UserID,
+	now time.Time,
+) Article {
+	return Article{
+		id:             id,
+		slug:           slug,
+		articleTypeID:  articleTypeID,
+		articleLevelID: articleLevelID,
+		sectionID:      sectionID,
+		createdBy:      createdBy,
+		ownerID:        ownerID,
+		createdAt:      now,
+		updatedAt:      now,
+	}
 }
 
-func RehydrateArticle(id ArticleID, slug Slug, articleTypeID ArticleTypeID, articleLevelID ArticleLevelID, sectionID *SectionID, createdBy, ownerID UserID, publishedVersionID, draftVersionID *VersionID, sortOrder int, createdAt, updatedAt time.Time, archivedAt, deletedAt *time.Time) Article {
-	return Article{id: id, slug: slug, articleTypeID: articleTypeID, articleLevelID: articleLevelID, sectionID: sectionID, createdBy: createdBy, ownerID: ownerID, publishedVersionID: publishedVersionID, draftVersionID: draftVersionID, sortOrder: sortOrder, createdAt: createdAt, updatedAt: updatedAt, archivedAt: archivedAt, deletedAt: deletedAt}
+func RehydrateArticle(
+	id ArticleID,
+	slug Slug,
+	articleTypeID ArticleTypeID,
+	articleLevelID ArticleLevelID,
+	sectionID *SectionID,
+	createdBy, ownerID UserID,
+	publishedVersionID, draftVersionID *VersionID,
+	sortOrder int,
+	createdAt, updatedAt time.Time,
+	archivedAt, deletedAt *time.Time,
+) Article {
+	return Article{
+		id:                 id,
+		slug:               slug,
+		articleTypeID:      articleTypeID,
+		articleLevelID:     articleLevelID,
+		sectionID:          sectionID,
+		createdBy:          createdBy,
+		ownerID:            ownerID,
+		publishedVersionID: publishedVersionID,
+		draftVersionID:     draftVersionID,
+		sortOrder:          sortOrder,
+		createdAt:          createdAt,
+		updatedAt:          updatedAt,
+		archivedAt:         archivedAt,
+		deletedAt:          deletedAt,
+	}
 }
 
 func (article Article) ID() ArticleID                  { return article.id }

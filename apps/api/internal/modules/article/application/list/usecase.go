@@ -115,7 +115,12 @@ func articleQuery(cmd Command) (ports.ArticleListQuery, string, error) {
 			return ports.ArticleListQuery{}, "", err
 		}
 	}
-	query := ports.ArticleListQuery{Search: cmd.Search, InContent: cmd.InContent, Cursor: cmd.Cursor, Limit: scanLimit(cmd.Limit)}
+	query := ports.ArticleListQuery{
+		Search:    cmd.Search,
+		InContent: cmd.InContent,
+		Cursor:    cmd.Cursor,
+		Limit:     scanLimit(cmd.Limit),
+	}
 	if cmd.SectionID != nil {
 		id, err := domain.NewSectionID(*cmd.SectionID)
 		if err != nil {

@@ -76,7 +76,8 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if versionID := article.PublishedVersionID(); versionID != nil {
 			versionIDs = append(versionIDs, *versionID)
 		}
-		if versionID := article.DraftVersionID(); versionID != nil && (len(versionIDs) == 0 || *versionID != versionIDs[0]) {
+		if versionID := article.DraftVersionID(); versionID != nil &&
+			(len(versionIDs) == 0 || *versionID != versionIDs[0]) {
 			versionIDs = append(versionIDs, *versionID)
 		}
 		sort.Slice(versionIDs, func(i, j int) bool { return versionIDs[i].String() < versionIDs[j].String() })

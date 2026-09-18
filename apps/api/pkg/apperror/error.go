@@ -36,7 +36,11 @@ var (
 	ErrInvalidLimit           = New(InvalidArgument, "invalid_limit", "limit must be greater than 0")
 	ErrInvalidCursor          = New(InvalidArgument, "invalid_cursor", "invalid cursor")
 	ErrMapping                = New(Internal, "persistence_mapping_error", "stored data could not be mapped")
-	ErrInvalidPermissionScope = New(InvalidArgument, "invalid_permission_scope", "the permission is not valid for this resource")
+	ErrInvalidPermissionScope = New(
+		InvalidArgument,
+		"invalid_permission_scope",
+		"the permission is not valid for this resource",
+	)
 )
 
 func (e *Error) At(op string) *Error {

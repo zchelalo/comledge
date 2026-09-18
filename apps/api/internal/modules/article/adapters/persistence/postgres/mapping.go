@@ -1,13 +1,14 @@
 package postgres
 
 import (
+	"strings"
+	"time"
+	"uuid"
+
 	"github.com/jackc/pgx/v5/pgtype"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
-	"strings"
-	"time"
-	"uuid"
 )
 
 func ts(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
@@ -17,6 +18,7 @@ func nts(t *time.Time) pgtype.Timestamptz {
 	}
 	return ts(*t)
 }
+
 func text(s string) pgtype.Text { return pgtype.Text{String: s, Valid: true} }
 func searchText(s string) pgtype.Text {
 	s = strings.TrimSpace(s)
@@ -25,18 +27,21 @@ func searchText(s string) pgtype.Text {
 	}
 	return text(s)
 }
+
 func optText(v pgtype.Text) string {
 	if !v.Valid {
 		return ""
 	}
 	return v.String
 }
+
 func timeOf(v pgtype.Timestamptz) (time.Time, error) {
 	if !v.Valid {
 		return time.Time{}, apperror.ErrMapping
 	}
 	return v.Time, nil
 }
+
 func optTime(v pgtype.Timestamptz) *time.Time {
 	if !v.Valid {
 		return nil
@@ -44,6 +49,7 @@ func optTime(v pgtype.Timestamptz) *time.Time {
 	t := v.Time
 	return &t
 }
+
 func sid(v *uuid.UUID) (*domain.SectionID, error) {
 	if v == nil {
 		return nil, nil
@@ -51,6 +57,7 @@ func sid(v *uuid.UUID) (*domain.SectionID, error) {
 	x, e := domain.NewSectionID(*v)
 	return &x, e
 }
+
 func vid(v *uuid.UUID) (*domain.VersionID, error) {
 	if v == nil {
 		return nil, nil
@@ -58,6 +65,7 @@ func vid(v *uuid.UUID) (*domain.VersionID, error) {
 	x, e := domain.NewVersionID(*v)
 	return &x, e
 }
+
 func articleFrom(r articledb.Article) (domain.Article, error) {
 	id, e := domain.NewArticleID(r.ID)
 	if e != nil {
@@ -103,8 +111,24 @@ func articleFrom(r articledb.Article) (domain.Article, error) {
 	if e != nil {
 		return domain.Article{}, e
 	}
-	return domain.RehydrateArticle(id, sl, ty, le, sec, cb, ow, pub, dr, int(r.SortOrder), c, u, optTime(r.ArchivedAt), optTime(r.DeletedAt)), nil
+	return domain.RehydrateArticle(
+		id,
+		sl,
+		ty,
+		le,
+		sec,
+		cb,
+		ow,
+		pub,
+		dr,
+		int(r.SortOrder),
+		c,
+		u,
+		optTime(r.ArchivedAt),
+		optTime(r.DeletedAt),
+	), nil
 }
+
 func versionFrom(r articledb.ArticleVersion) (domain.Version, error) {
 	id, e := domain.NewVersionID(r.ID)
 	if e != nil {
@@ -134,8 +158,23 @@ func versionFrom(r articledb.ArticleVersion) (domain.Version, error) {
 	if e != nil {
 		return domain.Version{}, e
 	}
-	return domain.RehydrateVersion(id, a, int(r.VersionNumber), t, r.ContentJson, r.ContentText, r.Status, cb, ub, c, u, optTime(r.PublishedAt), optTime(r.ArchivedAt))
+	return domain.RehydrateVersion(
+		id,
+		a,
+		int(r.VersionNumber),
+		t,
+		r.ContentJson,
+		r.ContentText,
+		r.Status,
+		cb,
+		ub,
+		c,
+		u,
+		optTime(r.PublishedAt),
+		optTime(r.ArchivedAt),
+	)
 }
+
 func sectionFrom(r articledb.Section) (domain.Section, error) {
 	id, e := domain.NewSectionID(r.ID)
 	if e != nil {
@@ -161,8 +200,20 @@ func sectionFrom(r articledb.Section) (domain.Section, error) {
 	if e != nil {
 		return domain.Section{}, e
 	}
-	return domain.RehydrateSection(id, p, r.Name, sl, optText(r.Description), int(r.SortOrder), cb, c, u, optTime(r.DeletedAt)), nil
+	return domain.RehydrateSection(
+		id,
+		p,
+		r.Name,
+		sl,
+		optText(r.Description),
+		int(r.SortOrder),
+		cb,
+		c,
+		u,
+		optTime(r.DeletedAt),
+	), nil
 }
+
 func typeFrom(r articledb.ArticleType) (domain.ArticleType, error) {
 	id, e := domain.NewArticleTypeID(r.ID)
 	if e != nil {
@@ -176,8 +227,20 @@ func typeFrom(r articledb.ArticleType) (domain.ArticleType, error) {
 	if e != nil {
 		return domain.ArticleType{}, e
 	}
-	return domain.RehydrateArticleType(id, r.Key, r.Name, optText(r.Description), r.OwnerCanEdit, r.OwnerCanManagePermissions, r.RequiresPublication, c, u, optTime(r.DeletedAt)), nil
+	return domain.RehydrateArticleType(
+		id,
+		r.Key,
+		r.Name,
+		optText(r.Description),
+		r.OwnerCanEdit,
+		r.OwnerCanManagePermissions,
+		r.RequiresPublication,
+		c,
+		u,
+		optTime(r.DeletedAt),
+	), nil
 }
+
 func levelFrom(r articledb.ArticleLevel) (domain.ArticleLevel, error) {
 	id, e := domain.NewArticleLevelID(r.ID)
 	if e != nil {
@@ -191,5 +254,14 @@ func levelFrom(r articledb.ArticleLevel) (domain.ArticleLevel, error) {
 	if e != nil {
 		return domain.ArticleLevel{}, e
 	}
-	return domain.RehydrateArticleLevel(id, r.Key, r.Name, optText(r.Description), int(r.SortOrder), c, u, optTime(r.DeletedAt)), nil
+	return domain.RehydrateArticleLevel(
+		id,
+		r.Key,
+		r.Name,
+		optText(r.Description),
+		int(r.SortOrder),
+		c,
+		u,
+		optTime(r.DeletedAt),
+	), nil
 }

@@ -32,7 +32,12 @@ import (
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 )
 
-func wireUser(ctx context.Context, deps dependencies, mdw *middleware.Middleware, cfg Config) (*userhttp.Router, error) {
+func wireUser(
+	ctx context.Context,
+	deps dependencies,
+	mdw *middleware.Middleware,
+	cfg Config,
+) (*userhttp.Router, error) {
 	users := userpg.NewUserRepository(deps.db)
 	roles := userpg.NewRoleRepository(deps.db)
 	permissionStore := userpg.NewPermissionRepository(deps.db)
@@ -54,22 +59,80 @@ func wireUser(ctx context.Context, deps dependencies, mdw *middleware.Middleware
 
 	useCases := userhttp.UseCases{
 		ListUsers: userlist.New(users, authorizer), GetUser: get.New(users, authorizer),
-		UpdateUser:       update.New(users, authorizer, audit, deps.transactions, deps.clock),
-		DeactivateUser:   deactivate.New(users, authorizer, guard, audit, deps.transactions, deps.clock),
-		AssignRole:       assignrole.New(grants, users, roles, authorizer, audit, deps.transactions, deps.clock),
-		RemoveRole:       removerole.New(grants, authorizer, audit, deps.transactions, deps.clock),
-		SetPermission:    setpermission.New(grants, users, permissionStore, authorizer, guard, audit, deps.transactions, deps.clock),
-		SetPermissions:   setpermissions.New(grants, users, permissionStore, authorizer, guard, audit, deps.transactions, deps.clock),
-		RemovePermission: removepermission.New(grants, permissionStore, authorizer, guard, audit, deps.transactions, deps.clock),
-		ListRoles:        listroles.New(roles, authorizer), CreateRole: createrole.New(roles, authorizer, audit, deps.transactions, deps.ids, deps.clock),
-		UpdateRole: updaterole.New(roles, authorizer, audit, deps.transactions, deps.clock), DeleteRole: deleterole.New(roles, authorizer, audit, deps.transactions, deps.clock),
-		SetRolePermission:    setrolepermission.New(rolePermissions, roles, permissionStore, authorizer, audit, deps.transactions, deps.clock),
-		SetRolePermissions:   setrolepermissions.New(rolePermissions, roles, permissionStore, authorizer, audit, deps.transactions, deps.clock),
-		RemoveRolePermission: removerolepermission.New(rolePermissions, permissionStore, authorizer, audit, deps.transactions, deps.clock),
-		ListPermissions:      listpermissions.New(permissionStore, authorizer),
-		ListUserPermissions:  listuserpermissions.New(users, grants, authorizer),
-		ListUserRoles:        listuserroles.New(users, grants, authorizer),
-		ListRolePermissions:  listrolepermissions.New(roles, rolePermissions, authorizer),
+		UpdateUser:     update.New(users, authorizer, audit, deps.transactions, deps.clock),
+		DeactivateUser: deactivate.New(users, authorizer, guard, audit, deps.transactions, deps.clock),
+		AssignRole:     assignrole.New(grants, users, roles, authorizer, audit, deps.transactions, deps.clock),
+		RemoveRole:     removerole.New(grants, authorizer, audit, deps.transactions, deps.clock),
+		SetPermission: setpermission.New(
+			grants,
+			users,
+			permissionStore,
+			authorizer,
+			guard,
+			audit,
+			deps.transactions,
+			deps.clock,
+		),
+		SetPermissions: setpermissions.New(
+			grants,
+			users,
+			permissionStore,
+			authorizer,
+			guard,
+			audit,
+			deps.transactions,
+			deps.clock,
+		),
+		RemovePermission: removepermission.New(
+			grants,
+			permissionStore,
+			authorizer,
+			guard,
+			audit,
+			deps.transactions,
+			deps.clock,
+		),
+		ListRoles: listroles.New(
+			roles,
+			authorizer,
+		), CreateRole: createrole.New(roles, authorizer, audit, deps.transactions, deps.ids, deps.clock),
+		UpdateRole: updaterole.New(
+			roles,
+			authorizer,
+			audit,
+			deps.transactions,
+			deps.clock,
+		), DeleteRole: deleterole.New(roles, authorizer, audit, deps.transactions, deps.clock),
+		SetRolePermission: setrolepermission.New(
+			rolePermissions,
+			roles,
+			permissionStore,
+			authorizer,
+			audit,
+			deps.transactions,
+			deps.clock,
+		),
+		SetRolePermissions: setrolepermissions.New(
+			rolePermissions,
+			roles,
+			permissionStore,
+			authorizer,
+			audit,
+			deps.transactions,
+			deps.clock,
+		),
+		RemoveRolePermission: removerolepermission.New(
+			rolePermissions,
+			permissionStore,
+			authorizer,
+			audit,
+			deps.transactions,
+			deps.clock,
+		),
+		ListPermissions:     listpermissions.New(permissionStore, authorizer),
+		ListUserPermissions: listuserpermissions.New(users, grants, authorizer),
+		ListUserRoles:       listuserroles.New(users, grants, authorizer),
+		ListRolePermissions: listrolepermissions.New(roles, rolePermissions, authorizer),
 	}
 	return userhttp.NewRouter(userhttp.NewHandler(useCases, int32(cfg.PaginatorLimitDefault)), mdw), nil
 }

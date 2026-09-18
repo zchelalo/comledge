@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
@@ -11,7 +12,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
-	"uuid"
 )
 
 type listStore struct {
@@ -44,11 +44,22 @@ func (reader authorizationReader) GlobalRules(context.Context, domain.UserID) (a
 	return authorize.Actor{}, nil
 }
 
-func (reader authorizationReader) TypeLevelRules(context.Context, domain.UserID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+func (reader authorizationReader) TypeLevelRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
 
-func (reader authorizationReader) ArticleRules(_ context.Context, userID domain.UserID, articleID domain.ArticleID, _ domain.ArticleTypeID, _ domain.ArticleLevelID) (authorize.Actor, error) {
+func (reader authorizationReader) ArticleRules(
+	_ context.Context,
+	userID domain.UserID,
+	articleID domain.ArticleID,
+	_ domain.ArticleTypeID,
+	_ domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	actor := authorize.Actor{
 		UserID:      userID,
 		Global:      []authorize.Rule{{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow}},
@@ -59,7 +70,9 @@ func (reader authorizationReader) ArticleRules(_ context.Context, userID domain.
 		RoleGlobal: map[domain.RoleID][]authorize.Rule{},
 	}
 	if articleID == reader.denied {
-		actor.ArticleUser[articleID] = []authorize.Rule{{Permission: permissions.ArticleView, Effect: enums.PermissionEffectDeny}}
+		actor.ArticleUser[articleID] = []authorize.Rule{
+			{Permission: permissions.ArticleView, Effect: enums.PermissionEffectDeny},
+		}
 	}
 	return actor, nil
 }
@@ -70,13 +83,23 @@ func TestExecuteRefillsPageAndFiltersDeniedArticles(t *testing.T) {
 	denied := newArticle(t, articleTypeID, articleLevelID)
 	visible := newArticle(t, articleTypeID, articleLevelID)
 	store := &listStore{batches: []ports.ArticleListResult{
-		{Items: []ports.ArticleListItem{{Article: denied, Title: "secret"}}, NextCursor: pagination.EncodeDirected(pagination.DirectionNext, denied.ID().UUID())},
+		{
+			Items:      []ports.ArticleListItem{{Article: denied, Title: "secret"}},
+			NextCursor: pagination.EncodeDirected(pagination.DirectionNext, denied.ID().UUID()),
+		},
 		{Items: []ports.ArticleListItem{{Article: visible, Title: "visible"}}},
 	}}
 	articleType := domain.NewArticleType(articleTypeID, "guide", "Guide", "", false, false, true, time.Now())
-	useCase := New(store, catalogStore{articleType: articleType}, authorize.NewChecker(authorizationReader{denied: denied.ID()}))
+	useCase := New(
+		store,
+		catalogStore{articleType: articleType},
+		authorize.NewChecker(authorizationReader{denied: denied.ID()}),
+	)
 
-	result, err := useCase.Execute(context.Background(), Command{ActorID: uuid.NewV7(), Search: "term", InContent: true, Limit: 1})
+	result, err := useCase.Execute(
+		context.Background(),
+		Command{ActorID: uuid.NewV7(), Search: "term", InContent: true, Limit: 1},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +117,10 @@ func TestExecuteReturnsImmediatePreviousVisiblePage(t *testing.T) {
 	articleType := domain.NewArticleType(articleTypeID, "guide", "Guide", "", false, false, true, time.Now())
 	items := make([]ports.ArticleListItem, 0, 5)
 	for _, title := range []string{"farthest-5", "farthest-4", "farthest-3", "nearest-2", "nearest-1"} {
-		items = append(items, ports.ArticleListItem{Article: newArticle(t, articleTypeID, articleLevelID), Title: title})
+		items = append(
+			items,
+			ports.ArticleListItem{Article: newArticle(t, articleTypeID, articleLevelID), Title: title},
+		)
 	}
 	store := &listStore{batches: []ports.ArticleListResult{{Items: items}}}
 	useCase := New(store, catalogStore{articleType: articleType}, authorize.NewChecker(authorizationReader{}))

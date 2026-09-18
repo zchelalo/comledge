@@ -28,6 +28,7 @@ func (store editArticleStore) ByIDForUpdate(context.Context, domain.ArticleID) (
 	store.recorder.add("article.lock")
 	return store.article, nil
 }
+
 func (store editArticleStore) Update(context.Context, domain.Article) error {
 	store.recorder.add("article.update")
 	return nil
@@ -43,6 +44,7 @@ func (store editVersionStore) ByIDForUpdate(context.Context, domain.VersionID) (
 	store.recorder.add("version.lock")
 	return store.version, nil
 }
+
 func (store editVersionStore) Update(context.Context, domain.Version) error {
 	store.recorder.add("version.update")
 	return nil
@@ -63,12 +65,27 @@ type editReader struct{ recorder *editRecorder }
 func (editReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
-func (editReader) TypeLevelRules(context.Context, domain.UserID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+
+func (editReader) TypeLevelRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
-func (reader editReader) ArticleRules(context.Context, domain.UserID, domain.ArticleID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+
+func (reader editReader) ArticleRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	reader.recorder.add("authorize.article")
-	return authorize.Actor{Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}}}, nil
+	return authorize.Actor{
+		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	}, nil
 }
 
 type editAudit struct{ recorder *editRecorder }
@@ -108,7 +125,18 @@ func TestExecuteLocksExistingDraftBeforeUpdatingAndAuditing(t *testing.T) {
 	if err := article.SetDraftVersion(versionID, now); err != nil {
 		t.Fatal(err)
 	}
-	version, err := domain.NewVersion(versionID, articleID, 1, title, []byte(`{"type":"doc"}`), "old", enums.ArticleVersionStatusDraft, actorID, actorID, now)
+	version, err := domain.NewVersion(
+		versionID,
+		articleID,
+		1,
+		title,
+		[]byte(`{"type":"doc"}`),
+		"old",
+		enums.ArticleVersionStatusDraft,
+		actorID,
+		actorID,
+		now,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +161,17 @@ func TestExecuteLocksExistingDraftBeforeUpdatingAndAuditing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"tx.begin", "article.lock", "article_type.load", "authorize.article", "version.lock", "version.update", "article.update", "audit.append", "tx.commit"}
+	want := []string{
+		"tx.begin",
+		"article.lock",
+		"article_type.load",
+		"authorize.article",
+		"version.lock",
+		"version.update",
+		"article.update",
+		"audit.append",
+		"tx.commit",
+	}
 	if !reflect.DeepEqual(recorder.calls, want) {
 		t.Fatalf("calls = %v, want %v", recorder.calls, want)
 	}

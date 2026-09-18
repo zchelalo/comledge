@@ -150,10 +150,20 @@ func snapshotSection(value domain.Section) snapshot {
 		id := value.ParentID().UUID()
 		parentID = &id
 	}
-	return snapshot{Name: value.Name(), Slug: value.Slug().String(), Description: value.Description(), SortOrder: value.SortOrder(), ParentID: parentID}
+	return snapshot{
+		Name:        value.Name(),
+		Slug:        value.Slug().String(),
+		Description: value.Description(),
+		SortOrder:   value.SortOrder(),
+		ParentID:    parentID,
+	}
 }
 
-func (uc *UseCase) lockSectionAndParent(ctx context.Context, sectionID domain.SectionID, parentID *domain.SectionID) (domain.Section, error) {
+func (uc *UseCase) lockSectionAndParent(
+	ctx context.Context,
+	sectionID domain.SectionID,
+	parentID *domain.SectionID,
+) (domain.Section, error) {
 	if parentID == nil {
 		return uc.sections.ByIDForUpdate(ctx, sectionID)
 	}

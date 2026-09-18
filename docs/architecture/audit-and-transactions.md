@@ -12,6 +12,7 @@ At minimum, audit:
 - publication and archiving;
 - workflow/status changes;
 - article, type, level, user, and role administration;
+- confirmed article uploads and article file deletion;
 - granting or removing `system.admin`.
 
 Events should include the actor when known, entity type and ID, action, creation

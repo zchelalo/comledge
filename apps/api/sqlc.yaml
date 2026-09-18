@@ -63,6 +63,10 @@ overrides:
         go_type:
           import: github.com/zchelalo/comledge/apps/api/pkg/enums
           type: ArticleVersionStatus
+      - db_type: article_file_status
+        go_type:
+          import: github.com/zchelalo/comledge/apps/api/pkg/enums
+          type: ArticleFileStatus
       - db_type: jsonb
         go_type:
           import: encoding/json

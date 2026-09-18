@@ -2,21 +2,26 @@ package v1
 
 import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/archive"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/confirmupload"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/create"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createlevel"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createsection"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createtype"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/delete"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletefile"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletelevel"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletesection"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletetype"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/edit"
+	exportarticle "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/export"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/get"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getfile"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsection"
 	articlelist "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/list"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticleacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticlelevelacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticletypeacl"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listfiles"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listsections"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/publish"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/reassignowner"
@@ -26,6 +31,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeuserlevelpermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeuserpermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeusertypepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/requestupload"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setarticlerolepermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setarticleuserpermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setrolelevelpermission"
@@ -50,6 +56,12 @@ type UseCases struct {
 	Publish                   *publish.UseCase
 	Archive                   *archive.UseCase
 	Delete                    *delete.UseCase
+	Export                    *exportarticle.UseCase
+	RequestUpload             *requestupload.UseCase
+	ConfirmUpload             *confirmupload.UseCase
+	ListFiles                 *listfiles.UseCase
+	GetFile                   *getfile.UseCase
+	DeleteFile                *deletefile.UseCase
 	ReassignOwner             *reassignowner.UseCase
 	CreateType                *createtype.UseCase
 	UpdateType                *updatetype.UseCase

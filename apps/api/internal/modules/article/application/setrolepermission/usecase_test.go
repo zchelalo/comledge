@@ -61,12 +61,27 @@ type authReader struct{ recorder *recorder }
 func (authReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
-func (authReader) TypeLevelRules(context.Context, domain.UserID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+
+func (authReader) TypeLevelRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	return authorize.Actor{}, nil
 }
-func (reader authReader) ArticleRules(context.Context, domain.UserID, domain.ArticleID, domain.ArticleTypeID, domain.ArticleLevelID) (authorize.Actor, error) {
+
+func (reader authReader) ArticleRules(
+	context.Context,
+	domain.UserID,
+	domain.ArticleID,
+	domain.ArticleTypeID,
+	domain.ArticleLevelID,
+) (authorize.Actor, error) {
 	reader.recorder.add("authorize.article")
-	return authorize.Actor{Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}}}, nil
+	return authorize.Actor{
+		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	}, nil
 }
 
 type roleReferences struct{ recorder *recorder }
@@ -148,7 +163,18 @@ func TestExecuteLocksAuthorizesRoleAndAudits(t *testing.T) {
 	if err := useCase.Execute(context.Background(), cmd); err != nil {
 		t.Fatal(err)
 	}
-	recorder.assert(t, "permission.load", "tx.begin", "article.lock", "article_type.load", "authorize.article", "role.lock", "permission.set", "audit.append", "tx.commit")
+	recorder.assert(
+		t,
+		"permission.load",
+		"tx.begin",
+		"article.lock",
+		"article_type.load",
+		"authorize.article",
+		"role.lock",
+		"permission.set",
+		"audit.append",
+		"tx.commit",
+	)
 	if audit.calls != 1 {
 		t.Fatalf("audit calls = %d, want 1", audit.calls)
 	}
@@ -159,7 +185,17 @@ func TestExecuteNoOpDoesNotAudit(t *testing.T) {
 	if err := useCase.Execute(context.Background(), cmd); err != nil {
 		t.Fatal(err)
 	}
-	recorder.assert(t, "permission.load", "tx.begin", "article.lock", "article_type.load", "authorize.article", "role.lock", "permission.set", "tx.commit")
+	recorder.assert(
+		t,
+		"permission.load",
+		"tx.begin",
+		"article.lock",
+		"article_type.load",
+		"authorize.article",
+		"role.lock",
+		"permission.set",
+		"tx.commit",
+	)
 	if audit.calls != 0 {
 		t.Fatalf("audit calls = %d, want 0", audit.calls)
 	}

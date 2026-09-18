@@ -1,0 +1,24 @@
+meta {
+  name: Request article file upload
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/articles/{{articleId}}/files
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {"original_name":"example.png","mime_type":"image/png","size_bytes":68}
+}
+
+script:post-response {
+  bru.setVar("fileId", res.body.data.id);
+  bru.setVar("uploadUrl", res.body.data.upload_url);
+}
