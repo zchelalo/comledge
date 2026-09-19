@@ -2,6 +2,7 @@ package pdf
 
 type Document struct {
 	Title    string
+	Language string
 	Metadata []Field
 	Blocks   []Block
 }

@@ -45,6 +45,37 @@ func (q *Queries) ListArticleContributors(ctx context.Context, articleID uuid.UU
 	return items, nil
 }
 
+const listContributorEmails = `-- name: ListContributorEmails :many
+SELECT id, email
+FROM users
+WHERE id = ANY($1::uuid[])
+`
+
+type ListContributorEmailsRow struct {
+	ID    uuid.UUID `json:"id"`
+	Email string    `json:"email"`
+}
+
+func (q *Queries) ListContributorEmails(ctx context.Context, userIds []uuid.UUID) ([]ListContributorEmailsRow, error) {
+	rows, err := q.db.Query(ctx, listContributorEmails, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListContributorEmailsRow{}
+	for rows.Next() {
+		var i ListContributorEmailsRow
+		if err := rows.Scan(&i.ID, &i.Email); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertArticleContributor = `-- name: UpsertArticleContributor :exec
 INSERT INTO article_contributors (article_id, user_id, first_contributed_at, last_contributed_at)
 VALUES ($1, $2, $3, $3)

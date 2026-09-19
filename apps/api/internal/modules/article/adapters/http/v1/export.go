@@ -29,7 +29,13 @@ func (handler *Handler) ExportArticle(w http.ResponseWriter, r *http.Request) {
 	}
 	file, err := handler.Export.Execute(
 		r.Context(),
-		exportarticle.Command{ActorID: actorID, ArticleID: articleID, Format: domain.ExportFormat(body.Format)},
+		exportarticle.Command{
+			ActorID:   actorID,
+			ArticleID: articleID,
+			Format:    domain.ExportFormat(body.Format),
+			Language:  r.Header.Get("Accept-Language"),
+			Timezone:  r.Header.Get("X-Timezone"),
+		},
 	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))

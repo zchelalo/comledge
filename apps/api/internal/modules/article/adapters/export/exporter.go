@@ -8,6 +8,7 @@ import (
 	"image/gif"
 	"image/png"
 	"strconv"
+	"strings"
 	"time"
 	"uuid"
 
@@ -51,6 +52,7 @@ func (exporter *Exporter) Export(
 	article domain.Article,
 	version domain.Version,
 	format domain.ExportFormat,
+	options ports.ExportOptions,
 ) (ports.ExportedFile, error) {
 	filename := article.Slug().String()
 	switch format {
@@ -65,13 +67,31 @@ func (exporter *Exporter) Export(
 		if err != nil {
 			return ports.ExportedFile{}, ErrInvalidContentJSON.Because(err)
 		}
+		if !hasVisibleContent(blocks) && strings.TrimSpace(version.ContentText()) != "" {
+			blocks = append(blocks, sharedpdf.Block{
+				Kind:  sharedpdf.BlockParagraph,
+				Spans: []sharedpdf.Span{{Text: version.ContentText()}},
+			})
+		}
+		labels := exportLabels(options.Language)
+		location := options.Location
+		if location == nil {
+			location = time.UTC
+		}
 		document := sharedpdf.Document{
-			Title: version.Title().String(),
+			Title:    version.Title().String(),
+			Language: labels.language,
 			Metadata: []sharedpdf.Field{
-				{Label: "Version", Value: strconv.Itoa(version.Number())},
-				{Label: "Updated", Value: version.UpdatedAt().UTC().Format(time.RFC3339)},
+				{Label: labels.version, Value: strconv.Itoa(version.Number())},
+				{Label: labels.updated, Value: version.UpdatedAt().In(location).Format(labels.dateLayout)},
 			},
 			Blocks: blocks,
+		}
+		if len(options.Contributors) > 0 {
+			document.Metadata = append(document.Metadata, sharedpdf.Field{
+				Label: labels.contributors,
+				Value: strings.Join(options.Contributors, ", "),
+			})
 		}
 		if format == domain.ExportFormatMarkdown {
 			return ports.ExportedFile{
@@ -89,6 +109,62 @@ func (exporter *Exporter) Export(
 	default:
 		return ports.ExportedFile{}, domain.ValidateExportFormat(format)
 	}
+}
+
+type localizedExportLabels struct {
+	language     string
+	version      string
+	updated      string
+	contributors string
+	dateLayout   string
+}
+
+func exportLabels(language string) localizedExportLabels {
+	if language == "es" {
+		return localizedExportLabels{
+			language:     "es",
+			version:      "Versión",
+			updated:      "Actualizado",
+			contributors: "Contribuidores",
+			dateLayout:   "02/01/2006 15:04 MST",
+		}
+	}
+	return localizedExportLabels{
+		language:     "en",
+		version:      "Version",
+		updated:      "Updated",
+		contributors: "Contributors",
+		dateLayout:   "2006-01-02 15:04 MST",
+	}
+}
+
+func hasVisibleContent(blocks []sharedpdf.Block) bool {
+	for _, block := range blocks {
+		switch block.Kind {
+		case sharedpdf.BlockImage, sharedpdf.BlockTable:
+			return true
+		case sharedpdf.BlockBulletList, sharedpdf.BlockOrderedList, sharedpdf.BlockTaskList:
+			for _, item := range block.Items {
+				if spansHaveText(item.Spans) {
+					return true
+				}
+			}
+		default:
+			if spansHaveText(block.Spans) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func spansHaveText(spans []sharedpdf.Span) bool {
+	for _, span := range spans {
+		if strings.TrimSpace(span.Text) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func (exporter *Exporter) loadImages(ctx context.Context, articleID domain.ArticleID, blocks []sharedpdf.Block) {

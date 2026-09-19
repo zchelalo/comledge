@@ -128,6 +128,7 @@ func wireArticle(
 			articles,
 			versions,
 			catalog,
+			contributors,
 			authorizer,
 			exporter,
 			audit,

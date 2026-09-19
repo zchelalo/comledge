@@ -18,7 +18,8 @@ func (m *Middleware) AccessControl(next http.Handler) http.Handler {
 			Set(
 				"Access-Control-Allow-Headers",
 				"Accept, Authorization, Cache-Control, Content-Type, DNT, If-Modified-Since, Keep-Alive, "+
-					"Origin, User-Agent, X-Requested-With, X-Request-Id, X-Auth-Mode, X-Access-Token",
+					"Origin, User-Agent, X-Requested-With, X-Request-Id, X-Auth-Mode, X-Access-Token, "+
+					"Accept-Language, X-Timezone",
 			)
 
 		if r.Method == http.MethodOptions {

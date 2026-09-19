@@ -69,6 +69,11 @@ PNG for PDF output. Missing, corrupt, PDF, or unsupported image references
 become labeled placeholders. Markdown represents internal attachments as
 `file:<id>` links.
 
+PDF and Markdown metadata use `Accept-Language` (`en` or `es`, default `en`) and
+the IANA timezone from `X-Timezone` (default `UTC`). Contributor credits are
+rendered as emails. If a valid TipTap document has no visible blocks, export
+falls back to `content_text`; invalid TipTap JSON remains an error.
+
 ## Article files
 
 Article files are private objects stored behind the shared storage port. Uploads

@@ -10,4 +10,6 @@ type Command struct {
 	ActorID   uuid.UUID
 	ArticleID uuid.UUID
 	Format    domain.ExportFormat
+	Language  string
+	Timezone  string
 }

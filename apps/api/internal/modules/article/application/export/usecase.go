@@ -20,32 +20,35 @@ var ErrInvalidExportFormat = apperror.New(
 )
 
 type UseCase struct {
-	articles   ports.ArticleStore
-	versions   ports.VersionStore
-	catalog    ports.CatalogStore
-	authorizer *authorize.Checker
-	exporter   ports.Exporter
-	audit      ports.AuditAppender
-	clock      clock.Clock
+	articles     ports.ArticleStore
+	versions     ports.VersionStore
+	catalog      ports.CatalogStore
+	contributors ports.ContributorStore
+	authorizer   *authorize.Checker
+	exporter     ports.Exporter
+	audit        ports.AuditAppender
+	clock        clock.Clock
 }
 
 func New(
 	articles ports.ArticleStore,
 	versions ports.VersionStore,
 	catalog ports.CatalogStore,
+	contributors ports.ContributorStore,
 	authorizer *authorize.Checker,
 	exporter ports.Exporter,
 	audit ports.AuditAppender,
 	clock clock.Clock,
 ) *UseCase {
 	return &UseCase{
-		articles:   articles,
-		versions:   versions,
-		catalog:    catalog,
-		authorizer: authorizer,
-		exporter:   exporter,
-		audit:      audit,
-		clock:      clock,
+		articles:     articles,
+		versions:     versions,
+		catalog:      catalog,
+		contributors: contributors,
+		authorizer:   authorizer,
+		exporter:     exporter,
+		audit:        audit,
+		clock:        clock,
 	}
 }
 
@@ -100,7 +103,31 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (ports.ExportedFile
 		return ports.ExportedFile{}, ports.ErrVersionNotFound
 	}
 
-	file, err := uc.exporter.Export(ctx, article, version, cmd.Format)
+	options := exportOptions(cmd.Language, cmd.Timezone)
+	if cmd.Format != domain.ExportFormatPlainText {
+		contributors, contributorErr := uc.contributors.ListByArticle(ctx, article.ID())
+		if contributorErr != nil {
+			return ports.ExportedFile{}, contributorErr
+		}
+		userIDs := make([]domain.UserID, 0, len(contributors))
+		for _, contributor := range contributors {
+			userIDs = append(userIDs, contributor.UserID())
+		}
+		emails, contributorErr := uc.contributors.EmailsByUserIDs(ctx, userIDs)
+		if contributorErr != nil {
+			return ports.ExportedFile{}, contributorErr
+		}
+		options.Contributors = make([]string, 0, len(contributors))
+		for _, contributor := range contributors {
+			label := emails[contributor.UserID()]
+			if label == "" {
+				label = contributor.UserID().String()
+			}
+			options.Contributors = append(options.Contributors, label)
+		}
+	}
+
+	file, err := uc.exporter.Export(ctx, article, version, cmd.Format, options)
 	if err != nil {
 		return ports.ExportedFile{}, err
 	}

@@ -44,7 +44,7 @@ func (renderer *NativeRenderer) Render(ctx context.Context, document Document) (
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	state := newRenderState(renderer.styles)
+	state := newRenderState(renderer.styles, document.Language)
 	state.pdf.AddPage()
 	state.heading([]Span{{Text: document.Title, Bold: true}}, 1)
 	state.metadata(document.Metadata)
@@ -67,13 +67,14 @@ func (renderer *NativeRenderer) Render(ctx context.Context, document Document) (
 }
 
 type renderState struct {
-	pdf    *fpdf.Fpdf
-	styles Styles
-	width  float64
-	height float64
+	pdf      *fpdf.Fpdf
+	styles   Styles
+	width    float64
+	height   float64
+	language string
 }
 
-func newRenderState(styles Styles) *renderState {
+func newRenderState(styles Styles, language string) *renderState {
 	document := fpdf.New("P", "mm", "A4", "")
 	document.AddUTF8FontFromBytes("Go", "", bytes.Clone(goregular.TTF))
 	document.AddUTF8FontFromBytes("Go", "B", bytes.Clone(gobold.TTF))
@@ -83,7 +84,7 @@ func newRenderState(styles Styles) *renderState {
 	document.SetMargins(styles.Margin, styles.Margin, styles.Margin)
 	document.SetAutoPageBreak(true, styles.Margin)
 	width, height := document.GetPageSize()
-	return &renderState{pdf: document, styles: styles, width: width, height: height}
+	return &renderState{pdf: document, styles: styles, width: width, height: height, language: language}
 }
 
 func (state *renderState) block(block Block) error {
@@ -115,13 +116,19 @@ func (state *renderState) metadata(fields []Field) {
 		return
 	}
 	state.ensureSpace(float64(len(fields))*6 + 3)
+	const labelWidth = 32.0
+	const lineHeight = 5.5
+	valueWidth := state.width - 2*state.styles.Margin - labelWidth
 	for _, field := range fields {
+		x, y := state.styles.Margin, state.pdf.GetY()
+		state.pdf.SetX(x)
 		state.pdf.SetFont("Go", "B", 8.5)
 		state.setColor(state.styles.MutedColor)
-		state.pdf.CellFormat(32, 5.5, field.Label, "", 0, "L", false, 0, "")
+		state.pdf.CellFormat(labelWidth, lineHeight, field.Label, "", 0, "L", false, 0, "")
+		state.pdf.SetXY(x+labelWidth, y)
 		state.pdf.SetFont("Go", "", 8.5)
 		state.setColor(state.styles.TextColor)
-		state.pdf.CellFormat(0, 5.5, field.Value, "", 1, "L", false, 0, "")
+		state.pdf.MultiCell(valueWidth, lineHeight, field.Value, "", "L", false)
 	}
 	state.pdf.Ln(3)
 }
@@ -282,6 +289,9 @@ func (state *renderState) image(block Block) {
 
 func (state *renderState) imagePlaceholder(alt, imageType string) {
 	label := "Image"
+	if state.language == "es" {
+		label = "Imagen"
+	}
 	if imageType == "pdf" {
 		label = "PDF"
 	}

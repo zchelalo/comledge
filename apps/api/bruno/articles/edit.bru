@@ -17,7 +17,15 @@ auth:bearer {
 body:json {
   {
     "title": "Updated",
-    "content_json": {"type": "doc", "content": []},
+    "content_json": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [{"type": "text", "text": "Updated content"}]
+        }
+      ]
+    },
     "content_text": "Updated content"
   }
 }

@@ -85,16 +85,38 @@ func (reader permissionReader) ArticleRules(
 	}, nil
 }
 
-type exporter struct{ called bool }
+type exporter struct {
+	called  bool
+	options ports.ExportOptions
+}
 
 func (value *exporter) Export(
-	context.Context,
-	domain.Article,
-	domain.Version,
-	domain.ExportFormat,
+	_ context.Context,
+	_ domain.Article,
+	_ domain.Version,
+	_ domain.ExportFormat,
+	options ports.ExportOptions,
 ) (ports.ExportedFile, error) {
 	value.called = true
+	value.options = options
 	return ports.ExportedFile{Data: []byte("export"), Filename: "article.md", ContentType: "text/markdown"}, nil
+}
+
+type contributorStore struct {
+	ports.ContributorStore
+	contributors []domain.Contributor
+	emails       map[domain.UserID]string
+}
+
+func (store contributorStore) ListByArticle(context.Context, domain.ArticleID) ([]domain.Contributor, error) {
+	return store.contributors, nil
+}
+
+func (store contributorStore) EmailsByUserIDs(
+	context.Context,
+	[]domain.UserID,
+) (map[domain.UserID]string, error) {
+	return store.emails, nil
 }
 
 type auditAppender struct{ events []ports.AuditEvent }
@@ -115,10 +137,15 @@ func TestExecuteExportsEffectiveDraftAndAudits(t *testing.T) {
 	versions := &versionStore{versions: map[domain.VersionID]domain.Version{version.ID(): version}}
 	exporter := &exporter{}
 	audit := &auditAppender{}
+	contributorID, _ := domain.NewUserID(uuid.NewV7())
 	useCase := New(
 		articleStore{article: article},
 		versions,
 		catalogStore{articleType: articleType},
+		contributorStore{
+			contributors: []domain.Contributor{domain.NewContributor(contributorID, time.Now(), time.Now())},
+			emails:       map[domain.UserID]string{contributorID: "writer@example.com"},
+		},
 		authorize.NewChecker(
 			permissionReader{
 				permissions: map[string]bool{permissions.ArticleView: true, permissions.ArticleExport: true},
@@ -131,7 +158,13 @@ func TestExecuteExportsEffectiveDraftAndAudits(t *testing.T) {
 
 	file, err := useCase.Execute(
 		context.Background(),
-		Command{ActorID: uuid.NewV7(), ArticleID: article.ID().UUID(), Format: domain.ExportFormatMarkdown},
+		Command{
+			ActorID:   uuid.NewV7(),
+			ArticleID: article.ID().UUID(),
+			Format:    domain.ExportFormatMarkdown,
+			Language:  "es-MX,es;q=0.9",
+			Timezone:  "America/Mexico_City",
+		},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -139,6 +172,10 @@ func TestExecuteExportsEffectiveDraftAndAudits(t *testing.T) {
 	if string(file.Data) != "export" || !exporter.called || versions.loaded != version.ID() || len(audit.events) != 1 ||
 		audit.events[0].Action != "article.exported" {
 		t.Fatalf("file=%#v loaded=%s events=%#v", file, versions.loaded.String(), audit.events)
+	}
+	if exporter.options.Language != "es" || exporter.options.Location.String() != "America/Mexico_City" ||
+		len(exporter.options.Contributors) != 1 || exporter.options.Contributors[0] != "writer@example.com" {
+		t.Fatalf("options=%#v", exporter.options)
 	}
 }
 
@@ -149,6 +186,7 @@ func TestExecuteHidesArticleWithoutView(t *testing.T) {
 		articleStore{article: article},
 		&versionStore{versions: map[domain.VersionID]domain.Version{version.ID(): version}},
 		catalogStore{articleType: articleType},
+		contributorStore{},
 		authorize.NewChecker(permissionReader{permissions: map[string]bool{permissions.ArticleExport: true}}),
 		exporter,
 		&auditAppender{},
@@ -171,6 +209,7 @@ func TestExecuteRequiresExportPermission(t *testing.T) {
 		articleStore{article: article},
 		&versionStore{versions: map[domain.VersionID]domain.Version{version.ID(): version}},
 		catalogStore{articleType: articleType},
+		contributorStore{},
 		authorize.NewChecker(permissionReader{permissions: map[string]bool{permissions.ArticleView: true}}),
 		exporter,
 		&auditAppender{},
@@ -217,6 +256,7 @@ func TestExecuteUsesPublishedVersionUnlessActorCanEdit(t *testing.T) {
 				articleStore{article: article},
 				versions,
 				catalogStore{articleType: articleType},
+				contributorStore{},
 				authorize.NewChecker(permissionReader{permissions: test.permissions}),
 				&exporter{},
 				&auditAppender{},
