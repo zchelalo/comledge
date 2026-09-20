@@ -1,0 +1,18 @@
+{
+  "appName": "Comledge",
+  "loading": "Cargando...",
+  "theme": "Tema",
+  "language": "Idioma",
+  "signOut": "Cerrar sesión",
+  "home": "Inicio",
+  "expandSidebar": "Expandir barra lateral",
+  "collapseSidebar": "Colapsar barra lateral",
+  "openMenu": "Abrir menú",
+  "closeMenu": "Cerrar menú",
+  "close": "Cerrar",
+  "showPassword": "Mostrar contraseña",
+  "hidePassword": "Ocultar contraseña",
+  "welcomeTitle": "Bienvenido, {{name}}",
+  "welcomeDescription": "Tu espacio de conocimiento está listo para crecer.",
+  "notFound": "La página solicitada no existe."
+}

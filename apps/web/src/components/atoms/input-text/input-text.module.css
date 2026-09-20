@@ -1,0 +1,62 @@
+.root {
+  position: relative;
+}
+.input {
+  background: var(--color-control);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--border-radius-sm);
+  color: var(--color-foreground);
+  font-size: 1rem;
+  min-height: 46px;
+  outline: none;
+  padding: var(--spacing-3) var(--spacing-4);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background-color var(--transition-fast);
+  width: 100%;
+}
+.input::placeholder {
+  color: var(--color-muted);
+}
+.inputPassword {
+  padding-right: calc(var(--icon-size-md) + var(--spacing-4));
+}
+.root:not(.isDisabled):hover .input {
+  border-color: var(--color-border-strong);
+}
+.root:not(.isDisabled):focus-within .input {
+  border-color: var(--color-border-focus);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+.inputError,
+.root:not(.isDisabled):focus-within .inputError {
+  border-color: var(--color-danger);
+}
+.isDisabled {
+  opacity: 0.65;
+}
+.iconButton {
+  align-items: center;
+  color: var(--color-muted);
+  cursor: pointer;
+  display: flex;
+  padding: var(--spacing-1);
+  position: absolute;
+  right: var(--spacing-3);
+  top: 50%;
+  transform: translateY(-50%);
+}
+.iconButton:hover {
+  color: var(--color-foreground);
+}
+.iconButton svg {
+  height: var(--icon-size-sm);
+  width: var(--icon-size-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input {
+    transition: none;
+  }
+}

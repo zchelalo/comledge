@@ -1,0 +1,29 @@
+.shell {
+  background: var(--color-canvas);
+  display: flex;
+  min-height: 100vh;
+}
+.content {
+  flex: 1;
+  min-width: 0;
+}
+.routeContent {
+  animation: enter var(--transition-base);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (max-width: 768px) {
+  .shell {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .routeContent {
+    animation: none;
+  }
+}

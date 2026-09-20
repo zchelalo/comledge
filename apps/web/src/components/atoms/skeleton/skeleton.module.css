@@ -1,0 +1,16 @@
+.root {
+  animation: pulse 1.5s ease-in-out infinite;
+  background: var(--color-surface-strong);
+  border-radius: var(--border-radius-sm);
+  min-height: 1rem;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .root {
+    animation: none;
+  }
+}

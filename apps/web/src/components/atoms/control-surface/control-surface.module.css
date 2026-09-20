@@ -1,0 +1,9 @@
+.onBackground {
+  --color-control: var(--color-control-on-background);
+}
+.onSurface {
+  --color-control: var(--color-control-on-surface);
+}
+.onTinted {
+  --color-control: var(--color-control-on-tinted);
+}

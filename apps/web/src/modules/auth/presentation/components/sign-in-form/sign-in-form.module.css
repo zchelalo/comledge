@@ -1,0 +1,37 @@
+.root {
+  gap: var(--spacing-6);
+}
+
+.header {
+  display: grid;
+  gap: var(--spacing-3);
+  margin-bottom: var(--spacing-4);
+}
+
+.header h2 {
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.description {
+  color: var(--color-muted);
+  line-height: 1.65;
+  max-width: 32ch;
+  text-wrap: pretty;
+}
+
+.securityNote {
+  align-items: center;
+  color: var(--color-muted);
+  display: flex;
+  gap: var(--spacing-2);
+  justify-content: center;
+  margin-top: var(--spacing-2);
+}
+
+.securityDot {
+  background: var(--color-primary);
+  border-radius: var(--border-radius-full);
+  height: 0.35rem;
+  width: 0.35rem;
+}

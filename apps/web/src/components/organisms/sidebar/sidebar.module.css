@@ -1,0 +1,284 @@
+.desktop {
+  background: color-mix(
+    in srgb,
+    var(--color-background) 94%,
+    var(--color-canvas)
+  );
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: var(--spacing-4) var(--spacing-3);
+  position: relative;
+  transition: width var(--transition-base);
+  width: 15.5rem;
+}
+
+.isCollapsed {
+  width: 4.75rem;
+}
+
+.header {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-3);
+  min-height: 3.25rem;
+  overflow: hidden;
+  padding: 0 var(--spacing-3);
+  white-space: nowrap;
+}
+
+.isCollapsed .header {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.brandDot {
+  background: var(--color-primary);
+  border-radius: var(--border-radius-full);
+  box-shadow: 0 0 0 5px var(--color-primary-soft);
+  flex: 0 0 0.55rem;
+  height: 0.55rem;
+  width: 0.55rem;
+}
+
+.brandName {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.035em;
+}
+
+.navigation {
+  display: grid;
+  gap: var(--spacing-1);
+  margin-top: var(--spacing-8);
+}
+
+.navLink {
+  align-items: center;
+  border-radius: var(--border-radius-sm);
+  color: var(--color-muted);
+  display: flex;
+  gap: var(--spacing-3);
+  min-height: 2.75rem;
+  padding: var(--spacing-2) var(--spacing-3);
+  position: relative;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast);
+  white-space: nowrap;
+}
+
+.navLink::before {
+  background: var(--color-primary);
+  border-radius: var(--border-radius-full);
+  content: "";
+  height: 1.25rem;
+  left: -0.75rem;
+  opacity: 0;
+  position: absolute;
+  transform: scaleY(0.35);
+  transition:
+    opacity var(--transition-fast),
+    transform var(--transition-fast);
+  width: 2px;
+}
+
+.navLink:hover {
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  transform: translateX(2px);
+}
+
+.navLink.isActive {
+  background: transparent;
+  color: var(--color-foreground);
+  font-weight: var(--font-weight-medium);
+}
+
+.navLink.isActive::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+.navLink svg,
+.utilities svg {
+  flex: 0 0 var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  stroke-width: 1.75;
+  width: var(--icon-size-sm);
+}
+
+.utilities {
+  border-top: 1px solid var(--color-border);
+  display: grid;
+  gap: var(--spacing-1);
+  margin-top: auto;
+  padding-top: var(--spacing-3);
+}
+
+.utilities button {
+  color: var(--color-muted);
+  justify-content: flex-start;
+  min-height: 2.65rem;
+  overflow: hidden;
+  padding: var(--spacing-2) var(--spacing-3);
+  white-space: nowrap;
+}
+
+.utilities button:hover:not(:disabled) {
+  color: var(--color-foreground);
+}
+
+.isCollapsed .utilities button,
+.isCollapsed .navLink {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.collapseButton {
+  align-items: center;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-full);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-muted);
+  cursor: pointer;
+  display: flex;
+  height: 1.9rem;
+  justify-content: center;
+  position: absolute;
+  right: -0.95rem;
+  top: 4.85rem;
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
+  width: 1.9rem;
+}
+
+.collapseButton:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-foreground);
+  transform: scale(1.05);
+}
+
+.collapseButton:active {
+  transform: scale(0.96);
+}
+
+.collapseButton svg {
+  height: 0.9rem;
+  stroke-width: 1.75;
+  width: 0.9rem;
+}
+
+.mobileHeader,
+.overlay {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .desktop {
+    display: none;
+  }
+
+  .mobileHeader {
+    align-items: center;
+    background: color-mix(in srgb, var(--color-background) 92%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--color-border);
+    display: flex;
+    height: 4rem;
+    justify-content: space-between;
+    padding: 0 var(--spacing-4);
+    position: sticky;
+    top: 0;
+    z-index: var(--z-index-third);
+  }
+
+  .mobileBrand {
+    align-items: center;
+    display: flex;
+    gap: var(--spacing-3);
+  }
+
+  .mobileHeader button,
+  .mobileClose {
+    color: var(--color-foreground);
+    cursor: pointer;
+    padding: var(--spacing-2);
+  }
+
+  .overlay {
+    display: block;
+    inset: 0;
+    position: fixed;
+    z-index: var(--z-index-fourth);
+  }
+
+  .backdrop {
+    animation: backdropEnter var(--transition-base) both;
+    background: var(--color-overlay);
+    inset: 0;
+    position: absolute;
+    width: 100%;
+  }
+
+  .mobile {
+    animation: drawerEnter var(--transition-base) both;
+    background: var(--color-background);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-width: 20rem;
+    padding: var(--spacing-4);
+    position: relative;
+    width: 88%;
+  }
+
+  .mobileClose {
+    align-self: flex-end;
+  }
+
+  .mobileUtilities {
+    margin-top: auto;
+  }
+
+  .mobileUtilities .utilities button {
+    justify-content: flex-start;
+  }
+
+  @keyframes drawerEnter {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+
+  @keyframes backdropEnter {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop,
+  .navLink,
+  .navLink::before,
+  .collapseButton {
+    transition: none;
+  }
+
+  .navLink:hover,
+  .collapseButton:hover,
+  .collapseButton:active {
+    transform: none;
+  }
+
+  .backdrop,
+  .mobile {
+    animation: none;
+  }
+}

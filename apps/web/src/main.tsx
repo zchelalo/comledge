@@ -1,9 +1,11 @@
 import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './i18n'
-import { router } from './app/router'
-import './styles/global.css'
+import '@/app/globals.css'
+import { AppProvider } from '@/app/providers/app-provider'
+import { router } from '@/app/router'
+import '@/app/tokens.css'
+import '@/app/typography.css'
 
 const rootElement = document.getElementById('root')
 
@@ -13,6 +15,8 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <AppProvider>
+      <RouterProvider router={router} />
+    </AppProvider>
   </StrictMode>,
 )

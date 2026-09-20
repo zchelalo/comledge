@@ -1,0 +1,9 @@
+.root {
+  display: grid;
+  gap: var(--spacing-4);
+  width: 100%;
+}
+.field {
+  display: grid;
+  gap: var(--spacing-2);
+}

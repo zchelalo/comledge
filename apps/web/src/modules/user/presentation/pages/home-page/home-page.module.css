@@ -1,0 +1,19 @@
+.root {
+  margin: 0 auto;
+  max-width: 80rem;
+  padding: clamp(2rem, 6vw, 5rem);
+}
+
+.root h1 {
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+.description {
+  color: var(--color-muted);
+  margin-top: var(--spacing-3);
+}
+@media (max-width: 768px) {
+  .root {
+    padding: var(--spacing-6) var(--spacing-4);
+  }
+}

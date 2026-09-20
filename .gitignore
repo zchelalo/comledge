@@ -3,6 +3,9 @@ dist/
 .nx/
 .vite/
 coverage/
+tmp/
+apps/web-e2e/test-results/
+apps/web-e2e/playwright-report/
 .env
 apps/api/.env
 apps/api/tmp/

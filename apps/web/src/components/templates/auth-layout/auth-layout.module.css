@@ -1,0 +1,194 @@
+.root {
+  background:
+    linear-gradient(var(--color-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-border) 1px, transparent 1px),
+    var(--color-canvas);
+  background-size: 4.5rem 4.5rem;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+.root::before {
+  background: var(--color-primary-soft);
+  border-radius: var(--border-radius-full);
+  content: "";
+  filter: blur(1px);
+  height: 22rem;
+  left: -14rem;
+  opacity: 0.6;
+  pointer-events: none;
+  position: absolute;
+  top: 28%;
+  width: 22rem;
+}
+
+.content {
+  display: grid;
+  grid-template-areas: "hero form";
+  grid-template-columns: minmax(0, 1.12fr) minmax(25rem, 0.88fr);
+  min-height: 100dvh;
+  width: 100%;
+}
+
+.hero {
+  animation: heroEnter var(--transition-slow) both;
+  display: flex;
+  flex-direction: column;
+  grid-area: hero;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: clamp(2rem, 5vw, 5.5rem);
+  position: relative;
+}
+
+.hero::after {
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-full);
+  bottom: -19rem;
+  content: "";
+  height: 34rem;
+  position: absolute;
+  right: -12rem;
+  width: 34rem;
+}
+
+.heroBrand,
+.mobileBrand {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-3);
+  letter-spacing: -0.02em;
+}
+
+.brandDot {
+  background: var(--color-primary);
+  border-radius: var(--border-radius-full);
+  box-shadow: 0 0 0 5px var(--color-primary-soft);
+  display: inline-block;
+  height: 0.55rem;
+  width: 0.55rem;
+}
+
+.heroCopy {
+  display: grid;
+  gap: var(--spacing-6);
+  max-width: 42rem;
+  padding-bottom: 8vh;
+  position: relative;
+  z-index: 1;
+}
+
+.heroCopy h1 {
+  font-size: clamp(3.4rem, 7vw, 7rem);
+  letter-spacing: -0.065em;
+  line-height: 0.9;
+  max-width: 9ch;
+}
+
+.heroCopy p {
+  color: var(--color-muted);
+  line-height: 1.7;
+  max-width: 34rem;
+  text-wrap: pretty;
+}
+
+.heroRule {
+  background: var(--color-primary);
+  bottom: clamp(2rem, 5vw, 5.5rem);
+  height: 1px;
+  left: clamp(2rem, 5vw, 5.5rem);
+  position: absolute;
+  transform-origin: left;
+  width: min(13rem, 28vw);
+}
+
+.formPanel {
+  animation: formEnter var(--transition-slow) 100ms both;
+  background: var(--color-background);
+  border-left: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  grid-area: form;
+  justify-content: center;
+  padding: clamp(2rem, 6vw, 6rem);
+}
+
+.formContent {
+  margin-inline: auto;
+  max-width: 23rem;
+  width: 100%;
+}
+
+.mobileBrand {
+  display: none;
+}
+
+@keyframes heroEnter {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+
+@keyframes formEnter {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+}
+
+@media (max-width: 768px) {
+  .root {
+    background-size: 3.5rem 3.5rem;
+  }
+
+  .content {
+    grid-template-areas:
+      "form"
+      "hero";
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(36rem, auto) auto;
+  }
+
+  .formPanel {
+    border-bottom: 1px solid var(--color-border);
+    border-left: 0;
+    justify-content: flex-start;
+    min-height: 100dvh;
+    padding: var(--spacing-8) var(--spacing-6) var(--spacing-12);
+  }
+
+  .mobileBrand {
+    display: flex;
+    margin-bottom: clamp(4rem, 16vh, 8rem);
+  }
+
+  .hero {
+    min-height: 22rem;
+    padding: var(--spacing-8) var(--spacing-6) var(--spacing-12);
+  }
+
+  .heroBrand {
+    display: none;
+  }
+
+  .heroCopy {
+    padding-bottom: var(--spacing-12);
+  }
+
+  .heroCopy h1 {
+    font-size: clamp(2.8rem, 14vw, 4.5rem);
+  }
+
+  .heroRule {
+    bottom: var(--spacing-8);
+    left: var(--spacing-6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .formPanel {
+    animation: none;
+  }
+}

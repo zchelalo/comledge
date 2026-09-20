@@ -1,34 +1,52 @@
 import {
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
+  Navigate,
   Outlet,
 } from '@tanstack/react-router'
-import { useTranslation } from 'react-i18next'
+import { requireGuest, requireSession } from '@/app/router-guards'
+import { DashboardLayout } from '@/components/templates/dashboard-layout'
+import { SignInPage } from '@/modules/auth/presentation/pages/sign-in-page'
+import { HomePage } from '@/modules/user/presentation/pages/home-page'
+import { queryClient } from '@/shared/query/client'
 
-function Root() {
-  return <Outlet />
-}
+type RouterContext = { queryClient: typeof queryClient }
 
-function Home() {
-  const { t } = useTranslation()
-  return (
-    <main>
-      <h1>{t('appName')}</h1>
-      <p>{t('scaffold')}</p>
-    </main>
-  )
-}
-
-const rootRoute = createRootRoute({ component: Root })
-const homeRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/',
-  component: Home,
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: Outlet,
+  notFoundComponent: () => <Navigate to='/' />,
 })
-const routeTree = rootRoute.addChildren([homeRoute])
 
-export const router = createRouter({ routeTree })
+const signInRoute = createRoute({
+  beforeLoad: ({ search }) =>
+    requireGuest((search as { redirect?: string }).redirect),
+  component: SignInPage,
+  getParentRoute: () => rootRoute,
+  path: '/sign-in',
+  validateSearch: (search) => ({
+    redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+  }),
+})
+
+const authenticatedRoute = createRoute({
+  beforeLoad: ({ location }) => requireSession(location.pathname),
+  component: DashboardLayout,
+  getParentRoute: () => rootRoute,
+  id: 'authenticated',
+})
+
+const homeRoute = createRoute({
+  component: HomePage,
+  getParentRoute: () => authenticatedRoute,
+  path: '/',
+})
+const routeTree = rootRoute.addChildren([
+  signInRoute,
+  authenticatedRoute.addChildren([homeRoute]),
+])
+
+export const router = createRouter({ context: { queryClient }, routeTree })
 
 declare module '@tanstack/react-router' {
   interface Register {
