@@ -16,7 +16,7 @@ import (
 type contributorQueries interface {
 	UpsertArticleContributor(context.Context, articledb.UpsertArticleContributorParams) error
 	ListArticleContributors(context.Context, uuid.UUID) ([]articledb.ListArticleContributorsRow, error)
-	ListContributorEmails(context.Context, []uuid.UUID) ([]articledb.ListContributorEmailsRow, error)
+	ListContributorLabels(context.Context, []uuid.UUID) ([]articledb.ListContributorLabelsRow, error)
 }
 
 type ContributorRepository struct{ queries contributorQueries }
@@ -74,7 +74,7 @@ func (repository *ContributorRepository) ListByArticle(
 	return contributors, nil
 }
 
-func (repository *ContributorRepository) EmailsByUserIDs(
+func (repository *ContributorRepository) LabelsByUserIDs(
 	ctx context.Context,
 	userIDs []domain.UserID,
 ) (map[domain.UserID]string, error) {
@@ -82,17 +82,17 @@ func (repository *ContributorRepository) EmailsByUserIDs(
 	for _, userID := range userIDs {
 		values = append(values, userID.UUID())
 	}
-	rows, err := repository.queries.ListContributorEmails(ctx, values)
+	rows, err := repository.queries.ListContributorLabels(ctx, values)
 	if err != nil {
-		return nil, pgerrors.Map("article.ContributorRepository.EmailsByUserIDs", err)
+		return nil, pgerrors.Map("article.ContributorRepository.LabelsByUserIDs", err)
 	}
 	emails := make(map[domain.UserID]string, len(rows))
 	for _, row := range rows {
 		userID, mappingErr := domain.NewUserID(row.ID)
 		if mappingErr != nil {
-			return nil, apperror.ErrMapping.At("article.ContributorRepository.EmailsByUserIDs").Because(mappingErr)
+			return nil, apperror.ErrMapping.At("article.ContributorRepository.LabelsByUserIDs").Because(mappingErr)
 		}
-		emails[userID] = row.Email
+		emails[userID] = row.Label
 	}
 	return emails, nil
 }

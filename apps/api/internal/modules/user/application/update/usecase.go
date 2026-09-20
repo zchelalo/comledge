@@ -3,6 +3,7 @@ package update
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
@@ -10,8 +11,22 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
+)
+
+var (
+	ErrInvalidProfileName = apperror.New(
+		apperror.InvalidArgument,
+		"invalid_profile_name",
+		"first_name and first_last_name are required and name parts must be valid",
+	)
+	ErrEmailRequired = apperror.New(
+		apperror.InvalidArgument,
+		"email_required",
+		"email is required when updating another user",
+	)
 )
 
 type UseCase struct {
@@ -48,12 +63,48 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	if err != nil {
 		return err
 	}
-	email, err := domain.NewEmail(cmd.Email)
-	if err != nil {
-		return err
+	name, err := domain.NewPersonName(
+		cmd.FirstName,
+		cmd.SecondName,
+		cmd.FirstLastName,
+		cmd.SecondLastName,
+	)
+	if err != nil || !name.HasName() {
+		return ErrInvalidProfileName.Because(err)
 	}
-	if err := uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
-		return err
+	var email *domain.Email
+	if cmd.Email != nil {
+		parsed, parseErr := domain.NewEmail(*cmd.Email)
+		if parseErr != nil {
+			return apperror.New(
+				apperror.InvalidArgument,
+				"invalid_user_email",
+				"email is invalid",
+			).Because(parseErr)
+		}
+		email = &parsed
+	}
+	self := actor == target
+	if !self {
+		if email == nil {
+			return ErrEmailRequired
+		}
+		if err = uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
+			return err
+		}
+	} else if email != nil {
+		current, loadErr := uc.users.ByID(ctx, target)
+		if loadErr != nil {
+			return loadErr
+		}
+		if current.Email() != *email {
+			if err = uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
+				if errors.Is(err, authorize.ErrForbidden) {
+					return authorize.ErrForbidden
+				}
+				return err
+			}
+		}
 	}
 	now := uc.clock.Now()
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
@@ -61,15 +112,25 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if err != nil {
 			return err
 		}
-		before, err := json.Marshal(map[string]string{"email": user.Email().String()})
+		before, err := json.Marshal(profileSnapshot(user))
 		if err != nil {
 			return err
 		}
-		user.ChangeEmail(email, now)
+		changed := !user.Name().Equal(name)
+		if email != nil && user.Email() != *email {
+			user.ChangeEmail(*email, now)
+			changed = true
+		}
+		if !user.Name().Equal(name) {
+			user.ChangeName(name, now)
+		}
+		if !changed {
+			return nil
+		}
 		if err := uc.users.Update(ctx, user); err != nil {
 			return err
 		}
-		after, err := json.Marshal(map[string]string{"email": user.Email().String()})
+		after, err := json.Marshal(profileSnapshot(user))
 		if err != nil {
 			return err
 		}
@@ -96,4 +157,14 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		)
 	}
 	return err
+}
+
+func profileSnapshot(user domain.User) map[string]string {
+	return map[string]string{
+		"email":            user.Email().String(),
+		"first_name":       user.Name().FirstName(),
+		"second_name":      user.Name().SecondName(),
+		"first_last_name":  user.Name().FirstLastName(),
+		"second_last_name": user.Name().SecondLastName(),
+	}
 }

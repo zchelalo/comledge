@@ -13,18 +13,23 @@ import (
 )
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, created_at, updated_at, deleted_at
+SELECT id, email, first_name, second_name, first_last_name, second_last_name,
+       created_at, updated_at, deleted_at
 FROM users
 WHERE email = $1
   AND deleted_at IS NULL
 `
 
 type GetUserByEmailRow struct {
-	ID        uuid.UUID          `json:"id"`
-	Email     string             `json:"email"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+	ID             uuid.UUID          `json:"id"`
+	Email          string             `json:"email"`
+	FirstName      pgtype.Text        `json:"first_name"`
+	SecondName     pgtype.Text        `json:"second_name"`
+	FirstLastName  pgtype.Text        `json:"first_last_name"`
+	SecondLastName pgtype.Text        `json:"second_last_name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
 }
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error) {
@@ -33,6 +38,10 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEm
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.FirstName,
+		&i.SecondName,
+		&i.FirstLastName,
+		&i.SecondLastName,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
@@ -41,18 +50,23 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEm
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, created_at, updated_at, deleted_at
+SELECT id, email, first_name, second_name, first_last_name, second_last_name,
+       created_at, updated_at, deleted_at
 FROM users
 WHERE id = $1
   AND deleted_at IS NULL
 `
 
 type GetUserByIDRow struct {
-	ID        uuid.UUID          `json:"id"`
-	Email     string             `json:"email"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+	ID             uuid.UUID          `json:"id"`
+	Email          string             `json:"email"`
+	FirstName      pgtype.Text        `json:"first_name"`
+	SecondName     pgtype.Text        `json:"second_name"`
+	FirstLastName  pgtype.Text        `json:"first_last_name"`
+	SecondLastName pgtype.Text        `json:"second_last_name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
 }
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error) {
@@ -61,6 +75,10 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.FirstName,
+		&i.SecondName,
+		&i.FirstLastName,
+		&i.SecondLastName,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
@@ -69,18 +87,23 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 }
 
 const getUserByIDForUpdate = `-- name: GetUserByIDForUpdate :one
-SELECT id, email, created_at, updated_at, deleted_at
+SELECT id, email, first_name, second_name, first_last_name, second_last_name,
+       created_at, updated_at, deleted_at
 FROM users
 WHERE id = $1 AND deleted_at IS NULL
 FOR UPDATE
 `
 
 type GetUserByIDForUpdateRow struct {
-	ID        uuid.UUID          `json:"id"`
-	Email     string             `json:"email"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+	ID             uuid.UUID          `json:"id"`
+	Email          string             `json:"email"`
+	FirstName      pgtype.Text        `json:"first_name"`
+	SecondName     pgtype.Text        `json:"second_name"`
+	FirstLastName  pgtype.Text        `json:"first_last_name"`
+	SecondLastName pgtype.Text        `json:"second_last_name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
 }
 
 func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (GetUserByIDForUpdateRow, error) {
@@ -89,6 +112,10 @@ func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (GetUs
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.FirstName,
+		&i.SecondName,
+		&i.FirstLastName,
+		&i.SecondLastName,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
@@ -97,10 +124,18 @@ func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (GetUs
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, email, created_at, updated_at, deleted_at
+SELECT id, email, first_name, second_name, first_last_name, second_last_name,
+       created_at, updated_at, deleted_at
 FROM users
 WHERE deleted_at IS NULL
-  AND ($1::text IS NULL OR email ILIKE '%' || $1::text || '%')
+  AND ($1::text IS NULL
+    OR email ILIKE '%' || $1::text || '%'
+    OR lower(BTRIM(
+      COALESCE(NULLIF(BTRIM(first_name), '') || ' ', '') ||
+      COALESCE(NULLIF(BTRIM(second_name), '') || ' ', '') ||
+      COALESCE(NULLIF(BTRIM(first_last_name), '') || ' ', '') ||
+      COALESCE(NULLIF(BTRIM(second_last_name), ''), '')
+    )) LIKE '%' || lower($1::text) || '%')
   AND ($2::uuid IS NULL OR id < $2::uuid)
 ORDER BY id DESC
 LIMIT $3::int
@@ -113,11 +148,15 @@ type ListUsersParams struct {
 }
 
 type ListUsersRow struct {
-	ID        uuid.UUID          `json:"id"`
-	Email     string             `json:"email"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+	ID             uuid.UUID          `json:"id"`
+	Email          string             `json:"email"`
+	FirstName      pgtype.Text        `json:"first_name"`
+	SecondName     pgtype.Text        `json:"second_name"`
+	FirstLastName  pgtype.Text        `json:"first_last_name"`
+	SecondLastName pgtype.Text        `json:"second_last_name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
 }
 
 func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
@@ -132,6 +171,10 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
+			&i.FirstName,
+			&i.SecondName,
+			&i.FirstLastName,
+			&i.SecondLastName,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
@@ -147,11 +190,19 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 }
 
 const listUsersPrevious = `-- name: ListUsersPrevious :many
-SELECT id, email, created_at, updated_at, deleted_at
+SELECT id, email, first_name, second_name, first_last_name, second_last_name,
+       created_at, updated_at, deleted_at
 FROM users
 WHERE deleted_at IS NULL
   AND id > $1::uuid
-  AND ($2::text IS NULL OR email ILIKE '%' || $2::text || '%')
+  AND ($2::text IS NULL
+    OR email ILIKE '%' || $2::text || '%'
+    OR lower(BTRIM(
+      COALESCE(NULLIF(BTRIM(first_name), '') || ' ', '') ||
+      COALESCE(NULLIF(BTRIM(second_name), '') || ' ', '') ||
+      COALESCE(NULLIF(BTRIM(first_last_name), '') || ' ', '') ||
+      COALESCE(NULLIF(BTRIM(second_last_name), ''), '')
+    )) LIKE '%' || lower($2::text) || '%')
 ORDER BY id ASC
 LIMIT $3::int
 `
@@ -163,11 +214,15 @@ type ListUsersPreviousParams struct {
 }
 
 type ListUsersPreviousRow struct {
-	ID        uuid.UUID          `json:"id"`
-	Email     string             `json:"email"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+	ID             uuid.UUID          `json:"id"`
+	Email          string             `json:"email"`
+	FirstName      pgtype.Text        `json:"first_name"`
+	SecondName     pgtype.Text        `json:"second_name"`
+	FirstLastName  pgtype.Text        `json:"first_last_name"`
+	SecondLastName pgtype.Text        `json:"second_last_name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
 }
 
 func (q *Queries) ListUsersPrevious(ctx context.Context, arg ListUsersPreviousParams) ([]ListUsersPreviousRow, error) {
@@ -182,6 +237,10 @@ func (q *Queries) ListUsersPrevious(ctx context.Context, arg ListUsersPreviousPa
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
+			&i.FirstName,
+			&i.SecondName,
+			&i.FirstLastName,
+			&i.SecondLastName,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
@@ -199,22 +258,34 @@ func (q *Queries) ListUsersPrevious(ctx context.Context, arg ListUsersPreviousPa
 const updateUser = `-- name: UpdateUser :execrows
 UPDATE users
 SET email = $2,
-    updated_at = $3,
-    deleted_at = $4
+    first_name = $3,
+    second_name = $4,
+    first_last_name = $5,
+    second_last_name = $6,
+    updated_at = $7,
+    deleted_at = $8
 WHERE id = $1
 `
 
 type UpdateUserParams struct {
-	ID        uuid.UUID          `json:"id"`
-	Email     string             `json:"email"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+	ID             uuid.UUID          `json:"id"`
+	Email          string             `json:"email"`
+	FirstName      pgtype.Text        `json:"first_name"`
+	SecondName     pgtype.Text        `json:"second_name"`
+	FirstLastName  pgtype.Text        `json:"first_last_name"`
+	SecondLastName pgtype.Text        `json:"second_last_name"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
 }
 
 func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateUser,
 		arg.ID,
 		arg.Email,
+		arg.FirstName,
+		arg.SecondName,
+		arg.FirstLastName,
+		arg.SecondLastName,
 		arg.UpdatedAt,
 		arg.DeletedAt,
 	)

@@ -1,0 +1,147 @@
+package update
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
+	"github.com/zchelalo/comledge/apps/api/pkg/enums"
+	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
+)
+
+type userStore struct {
+	ports.UserStore
+	user    domain.User
+	updated bool
+}
+
+func (store *userStore) ByID(context.Context, domain.UserID) (domain.User, error) {
+	return store.user, nil
+}
+
+func (store *userStore) ByIDForUpdate(context.Context, domain.UserID) (domain.User, error) {
+	return store.user, nil
+}
+
+func (store *userStore) Update(_ context.Context, user domain.User) error {
+	store.user = user
+	store.updated = true
+	return nil
+}
+
+type authorizationReader struct{ manage bool }
+
+func (reader authorizationReader) GlobalRules(context.Context, domain.UserID) (authorize.Grants, error) {
+	rules := []authorize.Rule{}
+	if reader.manage {
+		rules = append(rules, authorize.Rule{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow})
+	}
+	return authorize.Grants{Direct: rules, Roles: map[domain.RoleID][]authorize.Rule{}}, nil
+}
+
+type auditAppender struct{ events []ports.AuditEvent }
+
+func (appender *auditAppender) Append(_ context.Context, event ports.AuditEvent) error {
+	appender.events = append(appender.events, event)
+	return nil
+}
+
+type transactionManager struct{}
+
+func (transactionManager) Within(ctx context.Context, operation func(context.Context) error) error {
+	return operation(ctx)
+}
+
+type fixedClock struct{ now time.Time }
+
+func (clock fixedClock) Now() time.Time { return clock.now }
+
+func TestExecuteAllowsSelfProfileUpdateWithoutManagePermission(t *testing.T) {
+	user := userFixture(t)
+	store := &userStore{user: user}
+	audit := &auditAppender{}
+	useCase := New(
+		store,
+		authorize.NewChecker(authorizationReader{}),
+		audit,
+		transactionManager{},
+		fixedClock{now: time.Now()},
+	)
+
+	err := useCase.Execute(context.Background(), Command{
+		ActorID:       user.ID().UUID(),
+		UserID:        user.ID().UUID(),
+		FirstName:     "María",
+		FirstLastName: "García",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !store.updated || store.user.DisplayName() != "María García" || store.user.Email() != user.Email() || len(audit.events) != 1 {
+		t.Fatalf("user=%#v updated=%v audit=%d", store.user, store.updated, len(audit.events))
+	}
+}
+
+func TestExecutePreventsSelfEmailChangeWithoutManagePermission(t *testing.T) {
+	user := userFixture(t)
+	email := "other@example.com"
+	useCase := New(
+		&userStore{user: user},
+		authorize.NewChecker(authorizationReader{}),
+		&auditAppender{},
+		transactionManager{},
+		fixedClock{},
+	)
+
+	err := useCase.Execute(context.Background(), Command{
+		ActorID:       user.ID().UUID(),
+		UserID:        user.ID().UUID(),
+		Email:         &email,
+		FirstName:     "María",
+		FirstLastName: "García",
+	})
+	if !errors.Is(err, authorize.ErrForbidden) {
+		t.Fatalf("error=%v", err)
+	}
+}
+
+func TestExecuteRequiresNamesAndEmailForManagedUser(t *testing.T) {
+	user := userFixture(t)
+	actorID := uuid.NewV7()
+	useCase := New(
+		&userStore{user: user},
+		authorize.NewChecker(authorizationReader{manage: true}),
+		&auditAppender{},
+		transactionManager{},
+		fixedClock{},
+	)
+
+	if err := useCase.Execute(context.Background(), Command{
+		ActorID: actorID,
+		UserID:  user.ID().UUID(),
+	}); !errors.Is(err, ErrInvalidProfileName) {
+		t.Fatalf("missing names error=%v", err)
+	}
+	if err := useCase.Execute(context.Background(), Command{
+		ActorID:       actorID,
+		UserID:        user.ID().UUID(),
+		FirstName:     "María",
+		FirstLastName: "García",
+	}); !errors.Is(err, ErrEmailRequired) {
+		t.Fatalf("missing email error=%v", err)
+	}
+}
+
+func userFixture(t *testing.T) domain.User {
+	t.Helper()
+	id, _ := domain.NewUserID(uuid.NewV7())
+	email, _ := domain.NewEmail("user@example.com")
+	name, _ := domain.NewPersonName("", "", "", "")
+	now := time.Now()
+	return domain.RehydrateUserProfile(id, email, name, now, now, nil)
+}

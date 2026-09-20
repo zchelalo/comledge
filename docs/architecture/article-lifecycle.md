@@ -70,8 +70,9 @@ become labeled placeholders. Markdown represents internal attachments as
 `file:<id>` links.
 
 PDF and Markdown metadata use `Accept-Language` (`en` or `es`, default `en`) and
-the IANA timezone from `X-Timezone` (default `UTC`). Contributor credits are
-rendered as emails. If a valid TipTap document has no visible blocks, export
+the IANA timezone from `X-Timezone` (default `UTC`). Contributor credits use the
+structured display name, falling back to email for incomplete profiles. If a
+valid TipTap document has no visible blocks, export
 falls back to `content_text`; invalid TipTap JSON remains an error.
 
 ## Article files

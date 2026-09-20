@@ -113,13 +113,13 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (ports.ExportedFile
 		for _, contributor := range contributors {
 			userIDs = append(userIDs, contributor.UserID())
 		}
-		emails, contributorErr := uc.contributors.EmailsByUserIDs(ctx, userIDs)
+		labels, contributorErr := uc.contributors.LabelsByUserIDs(ctx, userIDs)
 		if contributorErr != nil {
 			return ports.ExportedFile{}, contributorErr
 		}
 		options.Contributors = make([]string, 0, len(contributors))
 		for _, contributor := range contributors {
-			label := emails[contributor.UserID()]
+			label := labels[contributor.UserID()]
 			if label == "" {
 				label = contributor.UserID().String()
 			}

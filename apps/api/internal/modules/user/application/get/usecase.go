@@ -36,8 +36,10 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.User, error
 	if err != nil {
 		return domain.User{}, err
 	}
-	if err := uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
-		return domain.User{}, err
+	if actor != target {
+		if err := uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
+			return domain.User{}, err
+		}
 	}
 	user, err := uc.users.ByID(ctx, target)
 	if err != nil {

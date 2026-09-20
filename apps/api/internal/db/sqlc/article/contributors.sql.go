@@ -45,27 +45,33 @@ func (q *Queries) ListArticleContributors(ctx context.Context, articleID uuid.UU
 	return items, nil
 }
 
-const listContributorEmails = `-- name: ListContributorEmails :many
-SELECT id, email
+const listContributorLabels = `-- name: ListContributorLabels :many
+SELECT id,
+       CASE
+         WHEN NULLIF(BTRIM(first_name), '') IS NOT NULL
+          AND NULLIF(BTRIM(first_last_name), '') IS NOT NULL
+         THEN CONCAT_WS(' ', first_name, NULLIF(second_name, ''), first_last_name, NULLIF(second_last_name, ''))
+         ELSE email
+       END::text AS label
 FROM users
 WHERE id = ANY($1::uuid[])
 `
 
-type ListContributorEmailsRow struct {
+type ListContributorLabelsRow struct {
 	ID    uuid.UUID `json:"id"`
-	Email string    `json:"email"`
+	Label string    `json:"label"`
 }
 
-func (q *Queries) ListContributorEmails(ctx context.Context, userIds []uuid.UUID) ([]ListContributorEmailsRow, error) {
-	rows, err := q.db.Query(ctx, listContributorEmails, userIds)
+func (q *Queries) ListContributorLabels(ctx context.Context, userIds []uuid.UUID) ([]ListContributorLabelsRow, error) {
+	rows, err := q.db.Query(ctx, listContributorLabels, userIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListContributorEmailsRow{}
+	items := []ListContributorLabelsRow{}
 	for rows.Next() {
-		var i ListContributorEmailsRow
-		if err := rows.Scan(&i.ID, &i.Email); err != nil {
+		var i ListContributorLabelsRow
+		if err := rows.Scan(&i.ID, &i.Label); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

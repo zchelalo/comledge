@@ -19,6 +19,13 @@ func nts(t *time.Time) pgtype.Timestamptz {
 }
 
 func text(s string) pgtype.Text { return pgtype.Text{String: s, Valid: true} }
+
+func optionalText(s string) pgtype.Text {
+	if s == "" {
+		return pgtype.Text{}
+	}
+	return text(s)
+}
 func searchText(s string) pgtype.Text {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -58,6 +65,15 @@ func userFrom(r userdb.GetUserByIDRow) (domain.User, error) {
 	if e != nil {
 		return domain.User{}, e
 	}
+	name, e := domain.NewPersonName(
+		optText(r.FirstName),
+		optText(r.SecondName),
+		optText(r.FirstLastName),
+		optText(r.SecondLastName),
+	)
+	if e != nil {
+		return domain.User{}, e
+	}
 	c, e := timeOf(r.CreatedAt)
 	if e != nil {
 		return domain.User{}, e
@@ -66,7 +82,7 @@ func userFrom(r userdb.GetUserByIDRow) (domain.User, error) {
 	if e != nil {
 		return domain.User{}, e
 	}
-	return domain.RehydrateUser(id, mail, c, u, optTime(r.DeletedAt)), nil
+	return domain.RehydrateUserProfile(id, mail, name, c, u, optTime(r.DeletedAt)), nil
 }
 
 func roleFrom(r userdb.Role) (domain.Role, error) {

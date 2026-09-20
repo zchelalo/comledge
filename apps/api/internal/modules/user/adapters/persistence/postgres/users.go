@@ -57,11 +57,15 @@ func (r *UserRepository) ByIDForUpdate(c context.Context, id domain.UserID) (dom
 	}
 	user, err := userFrom(
 		userdb.GetUserByIDRow{
-			ID:        row.ID,
-			Email:     row.Email,
-			CreatedAt: row.CreatedAt,
-			UpdatedAt: row.UpdatedAt,
-			DeletedAt: row.DeletedAt,
+			ID:             row.ID,
+			Email:          row.Email,
+			FirstName:      row.FirstName,
+			SecondName:     row.SecondName,
+			FirstLastName:  row.FirstLastName,
+			SecondLastName: row.SecondLastName,
+			CreatedAt:      row.CreatedAt,
+			UpdatedAt:      row.UpdatedAt,
+			DeletedAt:      row.DeletedAt,
 		},
 	)
 	if err != nil {
@@ -80,11 +84,15 @@ func (r *UserRepository) ByEmail(c context.Context, m domain.Email) (domain.User
 	}
 	x, e := userFrom(
 		userdb.GetUserByIDRow{
-			ID:        v.ID,
-			Email:     v.Email,
-			CreatedAt: v.CreatedAt,
-			UpdatedAt: v.UpdatedAt,
-			DeletedAt: v.DeletedAt,
+			ID:             v.ID,
+			Email:          v.Email,
+			FirstName:      v.FirstName,
+			SecondName:     v.SecondName,
+			FirstLastName:  v.FirstLastName,
+			SecondLastName: v.SecondLastName,
+			CreatedAt:      v.CreatedAt,
+			UpdatedAt:      v.UpdatedAt,
+			DeletedAt:      v.DeletedAt,
 		},
 	)
 	if e != nil {
@@ -97,10 +105,14 @@ func (r *UserRepository) Update(c context.Context, u domain.User) error {
 	affected, e := r.q.UpdateUser(
 		c,
 		userdb.UpdateUserParams{
-			ID:        u.ID().UUID(),
-			Email:     u.Email().String(),
-			UpdatedAt: ts(u.UpdatedAt()),
-			DeletedAt: nts(u.DeletedAt()),
+			ID:             u.ID().UUID(),
+			Email:          u.Email().String(),
+			FirstName:      optionalText(u.Name().FirstName()),
+			SecondName:     optionalText(u.Name().SecondName()),
+			FirstLastName:  optionalText(u.Name().FirstLastName()),
+			SecondLastName: optionalText(u.Name().SecondLastName()),
+			UpdatedAt:      ts(u.UpdatedAt()),
+			DeletedAt:      nts(u.DeletedAt()),
 		},
 	)
 	if e != nil {
@@ -135,7 +147,11 @@ func (r *UserRepository) List(
 	if direction == pagination.DirectionPrevious {
 		previous, err := r.q.ListUsersPrevious(
 			c,
-			userdb.ListUsersPreviousParams{Search: searchText(search), CursorID: cursorID, LimitCount: limit + 1},
+			userdb.ListUsersPreviousParams{
+				Search:     searchText(search),
+				CursorID:   cursorID,
+				LimitCount: limit + 1,
+			},
 		)
 		if err != nil {
 			return nil, "", "", pgerrors.Map("user.UserRepository.List", err)
@@ -150,7 +166,14 @@ func (r *UserRepository) List(
 			id = &cursorID
 		}
 		var err error
-		rows, err = r.q.ListUsers(c, userdb.ListUsersParams{Search: searchText(search), CursorID: id, LimitCount: limit + 1})
+		rows, err = r.q.ListUsers(
+			c,
+			userdb.ListUsersParams{
+				Search:     searchText(search),
+				CursorID:   id,
+				LimitCount: limit + 1,
+			},
+		)
 		if err != nil {
 			return nil, "", "", pgerrors.Map("user.UserRepository.List", err)
 		}
@@ -168,11 +191,15 @@ func (r *UserRepository) List(
 	for _, row := range rows {
 		user, err := userFrom(
 			userdb.GetUserByIDRow{
-				ID:        row.ID,
-				Email:     row.Email,
-				CreatedAt: row.CreatedAt,
-				UpdatedAt: row.UpdatedAt,
-				DeletedAt: row.DeletedAt,
+				ID:             row.ID,
+				Email:          row.Email,
+				FirstName:      row.FirstName,
+				SecondName:     row.SecondName,
+				FirstLastName:  row.FirstLastName,
+				SecondLastName: row.SecondLastName,
+				CreatedAt:      row.CreatedAt,
+				UpdatedAt:      row.UpdatedAt,
+				DeletedAt:      row.DeletedAt,
 			},
 		)
 		if err != nil {

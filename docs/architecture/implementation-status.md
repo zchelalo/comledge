@@ -6,7 +6,7 @@ implemented.
 | Capability | Schema | SQLC/repository | Policy/use case | HTTP/UI |
 |---|---:|---:|---:|---:|
 | Authentication and refresh tokens | Yes | Partial | Partial (login) | Yes |
-| Users and roles | Yes | Partial | Partial (list users, roles, grants) | Yes |
+| Users, profiles, and roles | Yes | Partial | Partial (profiles, list users, roles, grants) | Yes |
 | Permission catalog | Yes | Partial | No | Partial (list) |
 | Global role/user permissions | Yes | Partial | Partial (authorize, assign, remove) | Yes |
 | Article type/level ACL | Yes | Partial | Partial | Yes |

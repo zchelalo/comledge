@@ -326,12 +326,16 @@ type Section struct {
 }
 
 type User struct {
-	ID           uuid.UUID          `json:"id"`
-	Email        string             `json:"email"`
-	PasswordHash string             `json:"password_hash"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
-	DeletedAt    pgtype.Timestamptz `json:"deleted_at"`
+	ID             uuid.UUID          `json:"id"`
+	Email          string             `json:"email"`
+	PasswordHash   string             `json:"password_hash"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+	FirstName      pgtype.Text        `json:"first_name"`
+	SecondName     pgtype.Text        `json:"second_name"`
+	FirstLastName  pgtype.Text        `json:"first_last_name"`
+	SecondLastName pgtype.Text        `json:"second_last_name"`
 }
 
 type UserArticleLevelPermission struct {

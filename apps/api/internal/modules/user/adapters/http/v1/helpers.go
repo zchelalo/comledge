@@ -16,11 +16,16 @@ import (
 )
 
 type userResponse struct {
-	ID        string  `json:"id"`
-	Email     string  `json:"email"`
-	CreatedAt string  `json:"created_at"`
-	UpdatedAt string  `json:"updated_at"`
-	DeletedAt *string `json:"deleted_at,omitempty"`
+	ID             string  `json:"id"`
+	Email          string  `json:"email"`
+	FirstName      string  `json:"first_name"`
+	SecondName     string  `json:"second_name"`
+	FirstLastName  string  `json:"first_last_name"`
+	SecondLastName string  `json:"second_last_name"`
+	DisplayName    string  `json:"display_name"`
+	CreatedAt      string  `json:"created_at"`
+	UpdatedAt      string  `json:"updated_at"`
+	DeletedAt      *string `json:"deleted_at,omitempty"`
 }
 
 type roleResponse struct {
@@ -121,10 +126,15 @@ func effect(w http.ResponseWriter, r *http.Request) (enums.PermissionEffect, boo
 
 func toUser(value domain.User) userResponse {
 	result := userResponse{
-		ID:        value.ID().String(),
-		Email:     value.Email().String(),
-		CreatedAt: value.CreatedAt().UTC().Format(time.RFC3339),
-		UpdatedAt: value.UpdatedAt().UTC().Format(time.RFC3339),
+		ID:             value.ID().String(),
+		Email:          value.Email().String(),
+		FirstName:      value.Name().FirstName(),
+		SecondName:     value.Name().SecondName(),
+		FirstLastName:  value.Name().FirstLastName(),
+		SecondLastName: value.Name().SecondLastName(),
+		DisplayName:    value.DisplayName(),
+		CreatedAt:      value.CreatedAt().UTC().Format(time.RFC3339),
+		UpdatedAt:      value.UpdatedAt().UTC().Format(time.RFC3339),
 	}
 	if value.DeletedAt() != nil {
 		formatted := value.DeletedAt().UTC().Format(time.RFC3339)

@@ -55,6 +55,11 @@ existence, title, content, or metadata of an inaccessible article.
 
 Soft-deleted users and roles do not contribute permissions.
 
+Users may read and update their own profile without `user.manage`. Self-service
+updates cannot change email unless the actor also has `user.manage`. Reading or
+updating another user's profile and listing/searching users require
+`user.manage`.
+
 ## Initial permission catalog
 
 The application owns the catalog. The initial intended keys are:

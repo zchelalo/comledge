@@ -105,18 +105,18 @@ func (value *exporter) Export(
 type contributorStore struct {
 	ports.ContributorStore
 	contributors []domain.Contributor
-	emails       map[domain.UserID]string
+	labels       map[domain.UserID]string
 }
 
 func (store contributorStore) ListByArticle(context.Context, domain.ArticleID) ([]domain.Contributor, error) {
 	return store.contributors, nil
 }
 
-func (store contributorStore) EmailsByUserIDs(
+func (store contributorStore) LabelsByUserIDs(
 	context.Context,
 	[]domain.UserID,
 ) (map[domain.UserID]string, error) {
-	return store.emails, nil
+	return store.labels, nil
 }
 
 type auditAppender struct{ events []ports.AuditEvent }
@@ -144,7 +144,7 @@ func TestExecuteExportsEffectiveDraftAndAudits(t *testing.T) {
 		catalogStore{articleType: articleType},
 		contributorStore{
 			contributors: []domain.Contributor{domain.NewContributor(contributorID, time.Now(), time.Now())},
-			emails:       map[domain.UserID]string{contributorID: "writer@example.com"},
+			labels:       map[domain.UserID]string{contributorID: "Writer Name"},
 		},
 		authorize.NewChecker(
 			permissionReader{
@@ -174,7 +174,7 @@ func TestExecuteExportsEffectiveDraftAndAudits(t *testing.T) {
 		t.Fatalf("file=%#v loaded=%s events=%#v", file, versions.loaded.String(), audit.events)
 	}
 	if exporter.options.Language != "es" || exporter.options.Location.String() != "America/Mexico_City" ||
-		len(exporter.options.Contributors) != 1 || exporter.options.Contributors[0] != "writer@example.com" {
+		len(exporter.options.Contributors) != 1 || exporter.options.Contributors[0] != "Writer Name" {
 		t.Fatalf("options=%#v", exporter.options)
 	}
 }

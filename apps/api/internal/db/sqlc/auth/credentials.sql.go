@@ -39,7 +39,8 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) er
 }
 
 const getAccountByEmail = `-- name: GetAccountByEmail :one
-SELECT id, email, password_hash, created_at, updated_at, deleted_at
+SELECT id, email, password_hash, created_at, updated_at, deleted_at,
+       first_name, second_name, first_last_name, second_last_name
 FROM users
 WHERE email = $1
   AND deleted_at IS NULL
@@ -55,12 +56,17 @@ func (q *Queries) GetAccountByEmail(ctx context.Context, email string) (User, er
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.FirstName,
+		&i.SecondName,
+		&i.FirstLastName,
+		&i.SecondLastName,
 	)
 	return i, err
 }
 
 const getAccountByID = `-- name: GetAccountByID :one
-SELECT id, email, password_hash, created_at, updated_at, deleted_at
+SELECT id, email, password_hash, created_at, updated_at, deleted_at,
+       first_name, second_name, first_last_name, second_last_name
 FROM users
 WHERE id = $1
   AND deleted_at IS NULL
@@ -76,6 +82,10 @@ func (q *Queries) GetAccountByID(ctx context.Context, id uuid.UUID) (User, error
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.FirstName,
+		&i.SecondName,
+		&i.FirstLastName,
+		&i.SecondLastName,
 	)
 	return i, err
 }

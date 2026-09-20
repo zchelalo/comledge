@@ -18,6 +18,8 @@ architectural option and is not part of the current data model.
 - An **article file** is a private attachment whose access follows its article.
 - An **article contributor** is a user who created, edited, or published article
   content; contribution credit remains even if permissions later change.
+- A **user profile** has a structured personal name. Users may update their own
+  name; administrators with `user.manage` may update names and email addresses.
 - A **role** is a configurable collection of permissions assigned to users.
 - Permissions can be global, scoped by type, scoped by level, or scoped to an
   individual article.

@@ -18,6 +18,8 @@ func NewRouter(handler *Handler, middleware *middleware.Middleware) *Router {
 func (router *Router) Register(mux *http.ServeMux) {
 	auth := router.middleware.Auth
 	mux.Handle("GET /users", auth(http.HandlerFunc(router.handler.ListUsers)))
+	mux.Handle("GET /users/me", auth(http.HandlerFunc(router.handler.GetCurrentUser)))
+	mux.Handle("PATCH /users/me", auth(http.HandlerFunc(router.handler.UpdateCurrentUser)))
 	mux.Handle("GET /users/{id}", auth(http.HandlerFunc(router.handler.GetUser)))
 	mux.Handle("GET /users/{id}/permissions", auth(http.HandlerFunc(router.handler.ListUserPermissions)))
 	mux.Handle("GET /users/{id}/roles", auth(http.HandlerFunc(router.handler.ListUserRoles)))

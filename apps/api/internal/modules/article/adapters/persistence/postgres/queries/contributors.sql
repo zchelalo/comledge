@@ -11,7 +11,13 @@ FROM article_contributors
 WHERE article_id = $1
 ORDER BY first_contributed_at, user_id;
 
--- name: ListContributorEmails :many
-SELECT id, email
+-- name: ListContributorLabels :many
+SELECT id,
+       CASE
+         WHEN NULLIF(BTRIM(first_name), '') IS NOT NULL
+          AND NULLIF(BTRIM(first_last_name), '') IS NOT NULL
+         THEN CONCAT_WS(' ', first_name, NULLIF(second_name, ''), first_last_name, NULLIF(second_last_name, ''))
+         ELSE email
+       END::text AS label
 FROM users
 WHERE id = ANY(sqlc.arg(user_ids)::uuid[]);
