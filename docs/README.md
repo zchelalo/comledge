@@ -15,6 +15,7 @@ the rules documented here.
 - [Tasks and custom fields](architecture/tasks-and-custom-fields.md)
 - [Audit and transactions](architecture/audit-and-transactions.md)
 - [Implementation status](architecture/implementation-status.md)
+- [Frontend design skills](guidelines/design-skills.md)
 
 ## Rules for changes
 
