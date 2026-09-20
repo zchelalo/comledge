@@ -17,6 +17,7 @@ The API is a single Go process. `internal/modules` separates domain ownership; t
 ## Formatting and errors
 
 - Leave a blank line between every top-level function, method, type, interface, and compile-time interface assertion. `gofmt` does not add these blank lines automatically.
+- Format function calls and composite literals with three or more arguments or fields on multiple lines, with one argument or field per line. `gofmt` does not wrap long calls automatically; do not recompress them. Generated sqlc code is exempt.
 - Persistence adapters must not expose raw `pgx`, `pgconn`, driver, or other infrastructure errors through a port.
 - Do not use `fmt.Errorf` as the public error returned by a persistence adapter. It may be used internally only when the resulting error is immediately translated into the application's typed error contract.
 - Translate database errors with `internal/db/pgerrors.Map`, preserving the original cause for logging and `errors.Is`/`errors.As`.
