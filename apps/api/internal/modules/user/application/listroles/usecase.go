@@ -39,7 +39,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		log.Warn("invalid role actor", zap.String("stage", "validate_input"))
 		return Result{}, err
 	}
-	if err = uc.authorizer.Check(ctx, actor, permissions.RoleManage); err != nil {
+	if err = uc.authorizer.CheckAny(
+		ctx,
+		actor,
+		permissions.UserManage,
+		permissions.RoleManage,
+	); err != nil {
 		log.Warn(
 			"role listing denied",
 			zap.String("stage", "authorize"),

@@ -32,7 +32,7 @@ func (store permissionStore) ByID(_ context.Context, id domain.PermissionID) (do
 
 type userStore struct{ ports.UserStore }
 
-func (userStore) ByIDForUpdate(_ context.Context, id domain.UserID) (domain.User, error) {
+func (userStore) ByIDForUpdateIncludingDeleted(_ context.Context, id domain.UserID) (domain.User, error) {
 	email, _ := domain.NewEmail("target@example.com")
 	return domain.NewUser(id, email, time.Now()), nil
 }

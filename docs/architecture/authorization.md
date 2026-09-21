@@ -75,6 +75,18 @@ updates cannot change email unless the actor also has `user.manage`. Reading or
 updating another user's profile and listing/searching users require
 `user.manage`.
 
+User administrators with `user.manage` may also read the role and permission
+catalogs needed to assign access to users. Mutating role definitions still
+requires `role.manage`. Creating, restoring, deactivating, rotating credentials,
+and changing another user's roles or direct global permissions require
+`user.manage`. Users cannot deactivate themselves or rotate their own password
+through administration. Credential rotation and deactivation revoke the
+target's active refresh tokens.
+
+The web client hides administration navigation and guards administration routes
+with the corresponding effective global capability. These guards are usability
+controls only; API authorization remains mandatory for every operation.
+
 ## Initial permission catalog
 
 The application owns the catalog. The initial intended keys are:

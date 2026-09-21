@@ -72,6 +72,15 @@ SELECT EXISTS (
       AND u.deleted_at IS NULL
 );
 
+-- name: IsDirectSuperadmin :one
+SELECT EXISTS (
+    SELECT 1
+    FROM user_permissions
+    WHERE user_id = $1
+      AND permission_id = $2
+      AND effect = 'allow'
+);
+
 -- name: CountActiveDirectSuperadmins :one
 SELECT COUNT(*)
 FROM user_permissions up

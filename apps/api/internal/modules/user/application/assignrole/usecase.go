@@ -74,7 +74,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	mutated := false
 
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
-		if _, err := uc.users.ByIDForUpdate(ctx, userID); err != nil {
+		if _, err := uc.users.ByIDForUpdateIncludingDeleted(ctx, userID); err != nil {
 			return err
 		}
 		if _, err := uc.roles.ByIDForUpdate(ctx, roleID); err != nil {

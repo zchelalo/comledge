@@ -62,7 +62,7 @@ type assignUsers struct {
 	err      error
 }
 
-func (users *assignUsers) ByIDForUpdate(context.Context, domain.UserID) (domain.User, error) {
+func (users *assignUsers) ByIDForUpdateIncludingDeleted(context.Context, domain.UserID) (domain.User, error) {
 	users.recorder.add("user.lock")
 	return domain.User{}, users.err
 }

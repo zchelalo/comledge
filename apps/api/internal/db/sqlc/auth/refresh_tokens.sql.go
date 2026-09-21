@@ -79,6 +79,23 @@ func (q *Queries) GetRefreshTokenByHashForUpdate(ctx context.Context, tokenHash 
 	return i, err
 }
 
+const revokeRefreshTokensForUser = `-- name: RevokeRefreshTokensForUser :exec
+UPDATE refresh_tokens
+SET revoked_at = $2
+WHERE user_id = $1
+  AND revoked_at IS NULL
+`
+
+type RevokeRefreshTokensForUserParams struct {
+	UserID    uuid.UUID          `json:"user_id"`
+	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
+}
+
+func (q *Queries) RevokeRefreshTokensForUser(ctx context.Context, arg RevokeRefreshTokensForUserParams) error {
+	_, err := q.db.Exec(ctx, revokeRefreshTokensForUser, arg.UserID, arg.RevokedAt)
+	return err
+}
+
 const updateRefreshToken = `-- name: UpdateRefreshToken :execrows
 UPDATE refresh_tokens
 SET expires_at = $2,

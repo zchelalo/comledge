@@ -108,7 +108,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	}
 	now := uc.clock.Now()
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
-		user, err := uc.users.ByIDForUpdate(ctx, target)
+		user, err := uc.users.ByIDForUpdateIncludingDeleted(ctx, target)
 		if err != nil {
 			return err
 		}
@@ -118,6 +118,16 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		}
 		changed := !user.Name().Equal(name)
 		if email != nil && user.Email() != *email {
+			existing, loadErr := uc.users.ByEmailIncludingDeleted(ctx, *email)
+			if loadErr == nil && existing.ID() != target {
+				if existing.IsDeleted() {
+					return ports.ErrEmailBelongsToDeactivatedUser
+				}
+				return ports.ErrEmailTaken
+			}
+			if loadErr != nil && !errors.Is(loadErr, ports.ErrUserNotFound) {
+				return loadErr
+			}
 			user.ChangeEmail(*email, now)
 			changed = true
 		}

@@ -2,6 +2,7 @@ package v1
 
 import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/assignrole"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/create"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/createrole"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/deactivate"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/deleterole"
@@ -16,6 +17,8 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removepermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removerole"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removerolepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/restore"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/rotatepassword"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setpermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setpermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setrolepermission"
@@ -26,9 +29,12 @@ import (
 
 type Handler struct {
 	listUsersUC            *userlist.UseCase
+	createUserUC           *create.UseCase
 	getUserUC              *get.UseCase
 	updateUserUC           *update.UseCase
 	deactivateUserUC       *deactivate.UseCase
+	restoreUserUC          *restore.UseCase
+	rotatePasswordUC       *rotatepassword.UseCase
 	assignRoleUC           *assignrole.UseCase
 	removeRoleUC           *removerole.UseCase
 	setPermissionUC        *setpermission.UseCase
@@ -51,9 +57,12 @@ type Handler struct {
 
 type UseCases struct {
 	ListUsers            *userlist.UseCase
+	CreateUser           *create.UseCase
 	GetUser              *get.UseCase
 	UpdateUser           *update.UseCase
 	DeactivateUser       *deactivate.UseCase
+	RestoreUser          *restore.UseCase
+	RotatePassword       *rotatepassword.UseCase
 	AssignRole           *assignrole.UseCase
 	RemoveRole           *removerole.UseCase
 	SetPermission        *setpermission.UseCase
@@ -76,9 +85,12 @@ type UseCases struct {
 func NewHandler(useCases UseCases, defaultLimit int32) *Handler {
 	return &Handler{
 		listUsersUC:            useCases.ListUsers,
+		createUserUC:           useCases.CreateUser,
 		getUserUC:              useCases.GetUser,
 		updateUserUC:           useCases.UpdateUser,
 		deactivateUserUC:       useCases.DeactivateUser,
+		restoreUserUC:          useCases.RestoreUser,
+		rotatePasswordUC:       useCases.RotatePassword,
 		assignRoleUC:           useCases.AssignRole,
 		removeRoleUC:           useCases.RemoveRole,
 		setPermissionUC:        useCases.SetPermission,

@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
@@ -17,6 +19,7 @@ type refreshTokenQueries interface {
 	CreateRefreshToken(context.Context, authdb.CreateRefreshTokenParams) error
 	GetRefreshTokenByHash(context.Context, string) (authdb.RefreshToken, error)
 	GetRefreshTokenByHashForUpdate(context.Context, string) (authdb.RefreshToken, error)
+	RevokeRefreshTokensForUser(context.Context, authdb.RevokeRefreshTokensForUserParams) error
 	UpdateRefreshToken(context.Context, authdb.UpdateRefreshTokenParams) (int64, error)
 }
 
@@ -90,6 +93,24 @@ func (r *RefreshTokenRepository) Update(ctx context.Context, t domain.RefreshTok
 	}
 	if affected == 0 {
 		return ports.ErrRefreshTokenNotFound
+	}
+	return nil
+}
+
+func (r *RefreshTokenRepository) RevokeAllForUser(
+	ctx context.Context,
+	userID uuid.UUID,
+	now time.Time,
+) error {
+	err := r.q.RevokeRefreshTokensForUser(
+		ctx,
+		authdb.RevokeRefreshTokensForUserParams{
+			UserID:    userID,
+			RevokedAt: ts(now),
+		},
+	)
+	if err != nil {
+		return pgerrors.Map("auth.RefreshTokenRepository.RevokeAllForUser", err)
 	}
 	return nil
 }

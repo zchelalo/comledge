@@ -73,6 +73,15 @@ func pathID(w http.ResponseWriter, r *http.Request, name string) (uuid.UUID, boo
 	return id, true
 }
 
+func writeInvalidID(w http.ResponseWriter, r *http.Request, message string) {
+	response.WriteError(
+		w,
+		http.StatusBadRequest,
+		response.APIError{Code: "invalid_id", Message: message},
+		middleware.RequestIDFrom(r.Context()),
+	)
+}
+
 func decode(w http.ResponseWriter, r *http.Request, target any) bool {
 	if err := json.NewDecoder(r.Body).Decode(target); err != nil {
 		response.WriteError(

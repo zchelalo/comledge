@@ -64,7 +64,7 @@ type userStore struct {
 	recorder *recorder
 }
 
-func (store userStore) ByIDForUpdate(context.Context, domain.UserID) (domain.User, error) {
+func (store userStore) ByIDForUpdateIncludingDeleted(context.Context, domain.UserID) (domain.User, error) {
 	store.recorder.add("user.lock")
 	return domain.User{}, nil
 }

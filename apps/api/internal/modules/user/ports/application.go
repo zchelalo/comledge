@@ -11,6 +11,10 @@ type AuditAppender interface {
 	Append(ctx context.Context, event AuditEvent) error
 }
 
+type SessionRevoker interface {
+	RevokeAllForUser(ctx context.Context, userID uuid.UUID, now time.Time) error
+}
+
 type AuditEvent struct {
 	ActorID    uuid.UUID
 	Action     string

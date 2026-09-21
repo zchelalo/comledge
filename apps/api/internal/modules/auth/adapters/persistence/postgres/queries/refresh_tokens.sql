@@ -18,3 +18,9 @@ UPDATE refresh_tokens
 SET expires_at = $2,
     revoked_at = $3
 WHERE id = $1;
+
+-- name: RevokeRefreshTokensForUser :exec
+UPDATE refresh_tokens
+SET revoked_at = $2
+WHERE user_id = $1
+  AND revoked_at IS NULL;

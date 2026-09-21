@@ -132,7 +132,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 				return ports.ErrSystemAdminRequiresSuperadmin
 			}
 		}
-		if _, err := uc.users.ByIDForUpdate(ctx, userID); err != nil {
+		if _, err := uc.users.ByIDForUpdateIncludingDeleted(ctx, userID); err != nil {
 			return err
 		}
 		for _, item := range prepared {

@@ -55,3 +55,7 @@ func (guard *Guard) ensureCanRemoveLocked(ctx context.Context, targetID domain.U
 func (guard *Guard) IsActive(ctx context.Context, targetID domain.UserID) (bool, error) {
 	return guard.store.IsActiveDirectSuperadmin(ctx, targetID, guard.permissionID)
 }
+
+func (guard *Guard) IsDirect(ctx context.Context, targetID domain.UserID) (bool, error) {
+	return guard.store.IsDirectSuperadmin(ctx, targetID, guard.permissionID)
+}

@@ -34,7 +34,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) ([]ports.Permission
 	if err = uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
 		return nil, err
 	}
-	if _, err = uc.users.ByID(ctx, target); err != nil {
+	if _, err = uc.users.ByIDIncludingDeleted(ctx, target); err != nil {
 		return nil, err
 	}
 	return uc.grants.UserPermissions(ctx, target)

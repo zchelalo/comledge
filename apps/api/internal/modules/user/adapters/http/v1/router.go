@@ -18,6 +18,7 @@ func NewRouter(handler *Handler, middleware *middleware.Middleware) *Router {
 func (router *Router) Register(mux *http.ServeMux) {
 	auth := router.middleware.Auth
 	mux.Handle("GET /users", auth(http.HandlerFunc(router.handler.ListUsers)))
+	mux.Handle("POST /users", auth(http.HandlerFunc(router.handler.CreateUser)))
 	mux.Handle("GET /users/me", auth(http.HandlerFunc(router.handler.GetCurrentUser)))
 	mux.Handle("GET /users/me/capabilities", auth(http.HandlerFunc(router.handler.ListCurrentUserCapabilities)))
 	mux.Handle("PATCH /users/me", auth(http.HandlerFunc(router.handler.UpdateCurrentUser)))
@@ -26,6 +27,8 @@ func (router *Router) Register(mux *http.ServeMux) {
 	mux.Handle("GET /users/{id}/roles", auth(http.HandlerFunc(router.handler.ListUserRoles)))
 	mux.Handle("PATCH /users/{id}", auth(http.HandlerFunc(router.handler.UpdateUser)))
 	mux.Handle("DELETE /users/{id}", auth(http.HandlerFunc(router.handler.DeactivateUser)))
+	mux.Handle("POST /users/{id}/restore", auth(http.HandlerFunc(router.handler.RestoreUser)))
+	mux.Handle("POST /users/{id}/password", auth(http.HandlerFunc(router.handler.RotateUserPassword)))
 	mux.Handle("PUT /users/{id}/roles/{roleId}", auth(http.HandlerFunc(router.handler.AssignRole)))
 	mux.Handle("DELETE /users/{id}/roles/{roleId}", auth(http.HandlerFunc(router.handler.RemoveRole)))
 	mux.Handle("PUT /users/{id}/permissions/{permissionId}", auth(http.HandlerFunc(router.handler.SetPermission)))

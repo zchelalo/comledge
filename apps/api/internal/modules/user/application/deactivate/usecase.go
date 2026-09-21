@@ -16,6 +16,7 @@ type UseCase struct {
 	users        ports.UserStore
 	authorizer   *authorize.Checker
 	superadmin   *superadmin.Guard
+	sessions     ports.SessionRevoker
 	audit        ports.AuditAppender
 	transactions tx.Manager
 	clock        clock.Clock
@@ -25,6 +26,7 @@ func New(
 	users ports.UserStore,
 	authorizer *authorize.Checker,
 	superadminGuard *superadmin.Guard,
+	sessions ports.SessionRevoker,
 	audit ports.AuditAppender,
 	transactions tx.Manager,
 	clock clock.Clock,
@@ -33,6 +35,7 @@ func New(
 		users:        users,
 		authorizer:   authorizer,
 		superadmin:   superadminGuard,
+		sessions:     sessions,
 		audit:        audit,
 		transactions: transactions,
 		clock:        clock,
@@ -47,6 +50,9 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	target, err := domain.NewUserID(cmd.UserID)
 	if err != nil {
 		return err
+	}
+	if actor == target {
+		return ports.ErrCannotDeactivateSelf
 	}
 	if err = uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
 		return err
@@ -74,6 +80,9 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		}
 		user.SoftDelete(now)
 		if err = uc.users.Update(ctx, user); err != nil {
+			return err
+		}
+		if err = uc.sessions.RevokeAllForUser(ctx, target.UUID(), now); err != nil {
 			return err
 		}
 		id := target.UUID()

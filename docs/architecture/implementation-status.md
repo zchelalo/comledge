@@ -24,3 +24,8 @@ implemented.
 
 “Partial” means structural work exists but the complete application behavior is
 not yet available. New features must update this table.
+
+The current user administration slice includes active/inactive cursor lists,
+profile editing, role and direct global permission assignment, audited account
+creation and restoration, and protected generated-password rotation. Role and
+permission-definition screens remain partial.

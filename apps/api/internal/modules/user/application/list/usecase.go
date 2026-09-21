@@ -7,8 +7,15 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
+)
+
+var ErrInvalidStatus = apperror.New(
+	apperror.InvalidArgument,
+	"invalid_user_status",
+	"status must be active or inactive",
 )
 
 type UseCase struct {
@@ -47,7 +54,20 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		)
 		return Result{}, err
 	}
-	users, next, prev, err := uc.users.List(ctx, cmd.Search, cmd.Cursor, cmd.Limit)
+	status := cmd.Status
+	if status == "" {
+		status = "active"
+	}
+	if status != "active" && status != "inactive" {
+		return Result{}, ErrInvalidStatus
+	}
+	users, next, prev, err := uc.users.List(
+		ctx,
+		cmd.Search,
+		cmd.Cursor,
+		status,
+		cmd.Limit,
+	)
 	if err != nil {
 		log.Error(
 			"failed to list users",

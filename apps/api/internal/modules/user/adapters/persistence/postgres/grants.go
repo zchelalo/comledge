@@ -25,6 +25,7 @@ type grantQueries interface {
 	RemoveRolePermission(context.Context, userdb.RemoveRolePermissionParams) (int64, error)
 	LockPermission(context.Context, uuid.UUID) (uuid.UUID, error)
 	IsActiveDirectSuperadmin(context.Context, userdb.IsActiveDirectSuperadminParams) (bool, error)
+	IsDirectSuperadmin(context.Context, userdb.IsDirectSuperadminParams) (bool, error)
 	CountActiveDirectSuperadmins(context.Context, uuid.UUID) (int64, error)
 	LoadGlobalAuthorization(context.Context, uuid.UUID) ([]userdb.LoadGlobalAuthorizationRow, error)
 }
@@ -88,6 +89,21 @@ func (r *GrantRepository) IsActiveDirectSuperadmin(
 	)
 	if err != nil {
 		return false, pgerrors.Map("user.GrantRepository.IsActiveDirectSuperadmin", err)
+	}
+	return active, nil
+}
+
+func (r *GrantRepository) IsDirectSuperadmin(
+	c context.Context,
+	userID domain.UserID,
+	permissionID domain.PermissionID,
+) (bool, error) {
+	active, err := r.q.IsDirectSuperadmin(
+		c,
+		userdb.IsDirectSuperadminParams{UserID: userID.UUID(), PermissionID: permissionID.UUID()},
+	)
+	if err != nil {
+		return false, pgerrors.Map("user.GrantRepository.IsDirectSuperadmin", err)
 	}
 	return active, nil
 }

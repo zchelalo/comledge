@@ -4,10 +4,12 @@ import (
 	"context"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
+	authpg "github.com/zchelalo/comledge/apps/api/internal/modules/auth/adapters/persistence/postgres"
 	userhttp "github.com/zchelalo/comledge/apps/api/internal/modules/user/adapters/http/v1"
 	userpg "github.com/zchelalo/comledge/apps/api/internal/modules/user/adapters/persistence/postgres"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/assignrole"
 	userauthorize "github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/create"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/createrole"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/deactivate"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/deleterole"
@@ -22,6 +24,8 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removepermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removerole"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removerolepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/restore"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/rotatepassword"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setpermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setpermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setrolepermission"
@@ -30,6 +34,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/update"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/updaterole"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
+	"github.com/zchelalo/comledge/apps/api/internal/shared/crypto/password"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 )
 
@@ -44,6 +49,8 @@ func wireUser(
 	permissionStore := userpg.NewPermissionRepository(deps.db)
 	grants := userpg.NewGrantRepository(deps.db)
 	rolePermissions := userpg.NewRolePermissionRepository(deps.db)
+	refreshes := authpg.NewRefreshTokenRepository(deps.db)
+	hasher := password.NewBcryptHasher(12)
 	authorizer := userauthorize.NewChecker(grants)
 	auditStore := newAuditStore(deps)
 	audit := NewUserAuditAppender(auditStore, deps.ids)
@@ -59,11 +66,51 @@ func wireUser(
 	guard := superadmin.NewGuard(grants, systemAdminPermission.ID())
 
 	useCases := userhttp.UseCases{
-		ListUsers: userlist.New(users, authorizer), GetUser: get.New(users, authorizer),
-		UpdateUser:     update.New(users, authorizer, audit, deps.transactions, deps.clock),
-		DeactivateUser: deactivate.New(users, authorizer, guard, audit, deps.transactions, deps.clock),
-		AssignRole:     assignrole.New(grants, users, roles, authorizer, audit, deps.transactions, deps.clock),
-		RemoveRole:     removerole.New(grants, authorizer, audit, deps.transactions, deps.clock),
+		ListUsers: userlist.New(users, authorizer),
+		CreateUser: create.New(
+			users,
+			roles,
+			permissionStore,
+			grants,
+			authorizer,
+			guard,
+			audit,
+			deps.transactions,
+			hasher,
+			deps.ids,
+			deps.clock,
+		),
+		GetUser:    get.New(users, authorizer),
+		UpdateUser: update.New(users, authorizer, audit, deps.transactions, deps.clock),
+		DeactivateUser: deactivate.New(
+			users,
+			authorizer,
+			guard,
+			refreshes,
+			audit,
+			deps.transactions,
+			deps.clock,
+		),
+		RestoreUser: restore.New(
+			users,
+			authorizer,
+			guard,
+			audit,
+			deps.transactions,
+			deps.clock,
+		),
+		RotatePassword: rotatepassword.New(
+			users,
+			authorizer,
+			guard,
+			refreshes,
+			audit,
+			deps.transactions,
+			hasher,
+			deps.clock,
+		),
+		AssignRole: assignrole.New(grants, users, roles, authorizer, audit, deps.transactions, deps.clock),
+		RemoveRole: removerole.New(grants, authorizer, audit, deps.transactions, deps.clock),
 		SetPermission: setpermission.New(
 			grants,
 			users,

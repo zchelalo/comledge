@@ -51,6 +51,22 @@ func (c *Checker) Check(ctx context.Context, userID domain.UserID, key string) e
 	return ErrForbidden
 }
 
+func (c *Checker) CheckAny(ctx context.Context, userID domain.UserID, keys ...string) error {
+	grants, err := c.reader.GlobalRules(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, key := range keys {
+		if allows(grants, key) {
+			return nil
+		}
+	}
+	if len(keys) > 0 {
+		logDenied(ctx, userID, keys[0])
+	}
+	return ErrForbidden
+}
+
 func (c *Checker) Capabilities(
 	ctx context.Context,
 	userID domain.UserID,

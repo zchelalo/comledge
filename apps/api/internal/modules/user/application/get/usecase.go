@@ -40,6 +40,16 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.User, error
 		if err := uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
 			return domain.User{}, err
 		}
+		user, err := uc.users.ByIDIncludingDeleted(ctx, target)
+		if err != nil {
+			log.Error(
+				"failed to load user",
+				zap.String("stage", "load_user"),
+				zap.String("user_id", target.String()),
+				zap.Error(err),
+			)
+		}
+		return user, err
 	}
 	user, err := uc.users.ByID(ctx, target)
 	if err != nil {

@@ -39,7 +39,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	if err := uc.authorizer.Check(ctx, actor, permissions.RoleManage); err != nil {
+	if err := uc.authorizer.CheckAny(
+		ctx,
+		actor,
+		permissions.UserManage,
+		permissions.RoleManage,
+	); err != nil {
 		return Result{}, err
 	}
 	items, next, prev, err := uc.permissions.List(ctx, cmd.Search, cmd.Cursor, cmd.Limit)

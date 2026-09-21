@@ -79,6 +79,28 @@ func (q *Queries) IsActiveDirectSuperadmin(ctx context.Context, arg IsActiveDire
 	return exists, err
 }
 
+const isDirectSuperadmin = `-- name: IsDirectSuperadmin :one
+SELECT EXISTS (
+    SELECT 1
+    FROM user_permissions
+    WHERE user_id = $1
+      AND permission_id = $2
+      AND effect = 'allow'
+)
+`
+
+type IsDirectSuperadminParams struct {
+	UserID       uuid.UUID `json:"user_id"`
+	PermissionID uuid.UUID `json:"permission_id"`
+}
+
+func (q *Queries) IsDirectSuperadmin(ctx context.Context, arg IsDirectSuperadminParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isDirectSuperadmin, arg.UserID, arg.PermissionID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listRolePermissions = `-- name: ListRolePermissions :many
 SELECT rp.role_id, rp.permission_id, p.key AS permission_key, rp.effect, rp.created_at, rp.updated_at
 FROM role_permissions rp

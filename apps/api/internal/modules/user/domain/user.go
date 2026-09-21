@@ -62,3 +62,8 @@ func (user *User) SoftDelete(now time.Time) {
 	user.deletedAt = &now
 	user.updatedAt = now
 }
+
+func (user *User) Restore(now time.Time) {
+	user.deletedAt = nil
+	user.updatedAt = now
+}

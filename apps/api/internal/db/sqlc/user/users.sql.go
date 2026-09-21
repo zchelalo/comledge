@@ -12,6 +12,41 @@ import (
 	"uuid"
 )
 
+const createUser = `-- name: CreateUser :exec
+INSERT INTO users (
+  id, email, password_hash, first_name, second_name, first_last_name,
+  second_last_name, created_at, updated_at, deleted_at
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL)
+`
+
+type CreateUserParams struct {
+	ID             uuid.UUID          `json:"id"`
+	Email          string             `json:"email"`
+	PasswordHash   string             `json:"password_hash"`
+	FirstName      pgtype.Text        `json:"first_name"`
+	SecondName     pgtype.Text        `json:"second_name"`
+	FirstLastName  pgtype.Text        `json:"first_last_name"`
+	SecondLastName pgtype.Text        `json:"second_last_name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
+	_, err := q.db.Exec(ctx, createUser,
+		arg.ID,
+		arg.Email,
+		arg.PasswordHash,
+		arg.FirstName,
+		arg.SecondName,
+		arg.FirstLastName,
+		arg.SecondLastName,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT id, email, first_name, second_name, first_last_name, second_last_name,
        created_at, updated_at, deleted_at
@@ -35,6 +70,44 @@ type GetUserByEmailRow struct {
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error) {
 	row := q.db.QueryRow(ctx, getUserByEmail, email)
 	var i GetUserByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.FirstName,
+		&i.SecondName,
+		&i.FirstLastName,
+		&i.SecondLastName,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getUserByEmailIncludingDeleted = `-- name: GetUserByEmailIncludingDeleted :one
+SELECT id, email, first_name, second_name, first_last_name, second_last_name,
+       created_at, updated_at, deleted_at
+FROM users
+WHERE email = $1
+ORDER BY (deleted_at IS NULL) DESC, created_at DESC
+LIMIT 1
+`
+
+type GetUserByEmailIncludingDeletedRow struct {
+	ID             uuid.UUID          `json:"id"`
+	Email          string             `json:"email"`
+	FirstName      pgtype.Text        `json:"first_name"`
+	SecondName     pgtype.Text        `json:"second_name"`
+	FirstLastName  pgtype.Text        `json:"first_last_name"`
+	SecondLastName pgtype.Text        `json:"second_last_name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) GetUserByEmailIncludingDeleted(ctx context.Context, email string) (GetUserByEmailIncludingDeletedRow, error) {
+	row := q.db.QueryRow(ctx, getUserByEmailIncludingDeleted, email)
+	var i GetUserByEmailIncludingDeletedRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
@@ -123,25 +196,100 @@ func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (GetUs
 	return i, err
 }
 
+const getUserByIDForUpdateIncludingDeleted = `-- name: GetUserByIDForUpdateIncludingDeleted :one
+SELECT id, email, first_name, second_name, first_last_name, second_last_name,
+       created_at, updated_at, deleted_at
+FROM users
+WHERE id = $1
+FOR UPDATE
+`
+
+type GetUserByIDForUpdateIncludingDeletedRow struct {
+	ID             uuid.UUID          `json:"id"`
+	Email          string             `json:"email"`
+	FirstName      pgtype.Text        `json:"first_name"`
+	SecondName     pgtype.Text        `json:"second_name"`
+	FirstLastName  pgtype.Text        `json:"first_last_name"`
+	SecondLastName pgtype.Text        `json:"second_last_name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) GetUserByIDForUpdateIncludingDeleted(ctx context.Context, id uuid.UUID) (GetUserByIDForUpdateIncludingDeletedRow, error) {
+	row := q.db.QueryRow(ctx, getUserByIDForUpdateIncludingDeleted, id)
+	var i GetUserByIDForUpdateIncludingDeletedRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.FirstName,
+		&i.SecondName,
+		&i.FirstLastName,
+		&i.SecondLastName,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getUserByIDIncludingDeleted = `-- name: GetUserByIDIncludingDeleted :one
+SELECT id, email, first_name, second_name, first_last_name, second_last_name,
+       created_at, updated_at, deleted_at
+FROM users
+WHERE id = $1
+`
+
+type GetUserByIDIncludingDeletedRow struct {
+	ID             uuid.UUID          `json:"id"`
+	Email          string             `json:"email"`
+	FirstName      pgtype.Text        `json:"first_name"`
+	SecondName     pgtype.Text        `json:"second_name"`
+	FirstLastName  pgtype.Text        `json:"first_last_name"`
+	SecondLastName pgtype.Text        `json:"second_last_name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) GetUserByIDIncludingDeleted(ctx context.Context, id uuid.UUID) (GetUserByIDIncludingDeletedRow, error) {
+	row := q.db.QueryRow(ctx, getUserByIDIncludingDeleted, id)
+	var i GetUserByIDIncludingDeletedRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.FirstName,
+		&i.SecondName,
+		&i.FirstLastName,
+		&i.SecondLastName,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const listUsers = `-- name: ListUsers :many
 SELECT id, email, first_name, second_name, first_last_name, second_last_name,
        created_at, updated_at, deleted_at
 FROM users
-WHERE deleted_at IS NULL
-  AND ($1::text IS NULL
-    OR email ILIKE '%' || $1::text || '%'
+WHERE (($1::text = 'active' AND deleted_at IS NULL)
+    OR ($1::text = 'inactive' AND deleted_at IS NOT NULL))
+  AND ($2::text IS NULL
+    OR email ILIKE '%' || $2::text || '%'
     OR lower(BTRIM(
       COALESCE(NULLIF(BTRIM(first_name), '') || ' ', '') ||
       COALESCE(NULLIF(BTRIM(second_name), '') || ' ', '') ||
       COALESCE(NULLIF(BTRIM(first_last_name), '') || ' ', '') ||
       COALESCE(NULLIF(BTRIM(second_last_name), ''), '')
-    )) LIKE '%' || lower($1::text) || '%')
-  AND ($2::uuid IS NULL OR id < $2::uuid)
+    )) LIKE '%' || lower($2::text) || '%')
+  AND ($3::uuid IS NULL OR id < $3::uuid)
 ORDER BY id DESC
-LIMIT $3::int
+LIMIT $4::int
 `
 
 type ListUsersParams struct {
+	Status     string      `json:"status"`
 	Search     pgtype.Text `json:"search"`
 	CursorID   *uuid.UUID  `json:"cursor_id"`
 	LimitCount int32       `json:"limit_count"`
@@ -160,7 +308,12 @@ type ListUsersRow struct {
 }
 
 func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
-	rows, err := q.db.Query(ctx, listUsers, arg.Search, arg.CursorID, arg.LimitCount)
+	rows, err := q.db.Query(ctx, listUsers,
+		arg.Status,
+		arg.Search,
+		arg.CursorID,
+		arg.LimitCount,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -193,21 +346,23 @@ const listUsersPrevious = `-- name: ListUsersPrevious :many
 SELECT id, email, first_name, second_name, first_last_name, second_last_name,
        created_at, updated_at, deleted_at
 FROM users
-WHERE deleted_at IS NULL
-  AND id > $1::uuid
-  AND ($2::text IS NULL
-    OR email ILIKE '%' || $2::text || '%'
+WHERE (($1::text = 'active' AND deleted_at IS NULL)
+    OR ($1::text = 'inactive' AND deleted_at IS NOT NULL))
+  AND id > $2::uuid
+  AND ($3::text IS NULL
+    OR email ILIKE '%' || $3::text || '%'
     OR lower(BTRIM(
       COALESCE(NULLIF(BTRIM(first_name), '') || ' ', '') ||
       COALESCE(NULLIF(BTRIM(second_name), '') || ' ', '') ||
       COALESCE(NULLIF(BTRIM(first_last_name), '') || ' ', '') ||
       COALESCE(NULLIF(BTRIM(second_last_name), ''), '')
-    )) LIKE '%' || lower($2::text) || '%')
+    )) LIKE '%' || lower($3::text) || '%')
 ORDER BY id ASC
-LIMIT $3::int
+LIMIT $4::int
 `
 
 type ListUsersPreviousParams struct {
+	Status     string      `json:"status"`
 	CursorID   uuid.UUID   `json:"cursor_id"`
 	Search     pgtype.Text `json:"search"`
 	LimitCount int32       `json:"limit_count"`
@@ -226,7 +381,12 @@ type ListUsersPreviousRow struct {
 }
 
 func (q *Queries) ListUsersPrevious(ctx context.Context, arg ListUsersPreviousParams) ([]ListUsersPreviousRow, error) {
-	rows, err := q.db.Query(ctx, listUsersPrevious, arg.CursorID, arg.Search, arg.LimitCount)
+	rows, err := q.db.Query(ctx, listUsersPrevious,
+		arg.Status,
+		arg.CursorID,
+		arg.Search,
+		arg.LimitCount,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -289,6 +449,27 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (int64, 
 		arg.UpdatedAt,
 		arg.DeletedAt,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateUserPassword = `-- name: UpdateUserPassword :execrows
+UPDATE users
+SET password_hash = $2,
+    updated_at = $3
+WHERE id = $1
+`
+
+type UpdateUserPasswordParams struct {
+	ID           uuid.UUID          `json:"id"`
+	PasswordHash string             `json:"password_hash"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateUserPassword, arg.ID, arg.PasswordHash, arg.UpdatedAt)
 	if err != nil {
 		return 0, err
 	}

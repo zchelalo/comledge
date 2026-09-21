@@ -3,9 +3,11 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
@@ -16,12 +18,20 @@ import (
 )
 
 type userQueries interface {
+	CreateUser(context.Context, userdb.CreateUserParams) error
 	GetUserByID(context.Context, uuid.UUID) (userdb.GetUserByIDRow, error)
+	GetUserByIDIncludingDeleted(context.Context, uuid.UUID) (userdb.GetUserByIDIncludingDeletedRow, error)
 	GetUserByIDForUpdate(context.Context, uuid.UUID) (userdb.GetUserByIDForUpdateRow, error)
+	GetUserByIDForUpdateIncludingDeleted(
+		context.Context,
+		uuid.UUID,
+	) (userdb.GetUserByIDForUpdateIncludingDeletedRow, error)
 	GetUserByEmail(context.Context, string) (userdb.GetUserByEmailRow, error)
+	GetUserByEmailIncludingDeleted(context.Context, string) (userdb.GetUserByEmailIncludingDeletedRow, error)
 	ListUsers(context.Context, userdb.ListUsersParams) ([]userdb.ListUsersRow, error)
 	ListUsersPrevious(context.Context, userdb.ListUsersPreviousParams) ([]userdb.ListUsersPreviousRow, error)
 	UpdateUser(context.Context, userdb.UpdateUserParams) (int64, error)
+	UpdateUserPassword(context.Context, userdb.UpdateUserPasswordParams) (int64, error)
 }
 
 type UserRepository struct{ q userQueries }
@@ -43,6 +53,21 @@ func (r *UserRepository) ByID(c context.Context, id domain.UserID) (domain.User,
 	x, e := userFrom(v)
 	if e != nil {
 		return domain.User{}, apperror.ErrMapping.At("user.UserRepository.ByID").Because(e)
+	}
+	return x, nil
+}
+
+func (r *UserRepository) ByIDIncludingDeleted(c context.Context, id domain.UserID) (domain.User, error) {
+	v, e := r.q.GetUserByIDIncludingDeleted(c, id.UUID())
+	if errors.Is(e, pgx.ErrNoRows) {
+		return domain.User{}, ports.ErrUserNotFound
+	}
+	if e != nil {
+		return domain.User{}, pgerrors.Map("user.UserRepository.ByIDIncludingDeleted", e)
+	}
+	x, e := userFrom(userdb.GetUserByIDRow(v))
+	if e != nil {
+		return domain.User{}, apperror.ErrMapping.At("user.UserRepository.ByIDIncludingDeleted").Because(e)
 	}
 	return x, nil
 }
@@ -74,6 +99,24 @@ func (r *UserRepository) ByIDForUpdate(c context.Context, id domain.UserID) (dom
 	return user, nil
 }
 
+func (r *UserRepository) ByIDForUpdateIncludingDeleted(
+	c context.Context,
+	id domain.UserID,
+) (domain.User, error) {
+	row, err := r.q.GetUserByIDForUpdateIncludingDeleted(c, id.UUID())
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.User{}, ports.ErrUserNotFound
+	}
+	if err != nil {
+		return domain.User{}, pgerrors.Map("user.UserRepository.ByIDForUpdateIncludingDeleted", err)
+	}
+	user, err := userFrom(userdb.GetUserByIDRow(row))
+	if err != nil {
+		return domain.User{}, apperror.ErrMapping.At("user.UserRepository.ByIDForUpdateIncludingDeleted").Because(err)
+	}
+	return user, nil
+}
+
 func (r *UserRepository) ByEmail(c context.Context, m domain.Email) (domain.User, error) {
 	v, e := r.q.GetUserByEmail(c, m.String())
 	if errors.Is(e, pgx.ErrNoRows) {
@@ -101,6 +144,42 @@ func (r *UserRepository) ByEmail(c context.Context, m domain.Email) (domain.User
 	return x, nil
 }
 
+func (r *UserRepository) ByEmailIncludingDeleted(c context.Context, m domain.Email) (domain.User, error) {
+	v, e := r.q.GetUserByEmailIncludingDeleted(c, m.String())
+	if errors.Is(e, pgx.ErrNoRows) {
+		return domain.User{}, ports.ErrUserNotFound
+	}
+	if e != nil {
+		return domain.User{}, pgerrors.Map("user.UserRepository.ByEmailIncludingDeleted", e)
+	}
+	x, e := userFrom(userdb.GetUserByIDRow(v))
+	if e != nil {
+		return domain.User{}, apperror.ErrMapping.At("user.UserRepository.ByEmailIncludingDeleted").Because(e)
+	}
+	return x, nil
+}
+
+func (r *UserRepository) Create(c context.Context, u domain.User, passwordHash string) error {
+	err := r.q.CreateUser(
+		c,
+		userdb.CreateUserParams{
+			ID:             u.ID().UUID(),
+			Email:          u.Email().String(),
+			PasswordHash:   passwordHash,
+			FirstName:      optionalText(u.Name().FirstName()),
+			SecondName:     optionalText(u.Name().SecondName()),
+			FirstLastName:  optionalText(u.Name().FirstLastName()),
+			SecondLastName: optionalText(u.Name().SecondLastName()),
+			CreatedAt:      ts(u.CreatedAt()),
+			UpdatedAt:      ts(u.UpdatedAt()),
+		},
+	)
+	if err != nil {
+		return mapUserWriteError("user.UserRepository.Create", err)
+	}
+	return nil
+}
+
 func (r *UserRepository) Update(c context.Context, u domain.User) error {
 	affected, e := r.q.UpdateUser(
 		c,
@@ -116,7 +195,30 @@ func (r *UserRepository) Update(c context.Context, u domain.User) error {
 		},
 	)
 	if e != nil {
-		return pgerrors.Map("user.UserRepository.Update", e)
+		return mapUserWriteError("user.UserRepository.Update", e)
+	}
+	if affected == 0 {
+		return ports.ErrUserNotFound
+	}
+	return nil
+}
+
+func (r *UserRepository) UpdatePassword(
+	c context.Context,
+	id domain.UserID,
+	passwordHash string,
+	now time.Time,
+) error {
+	affected, err := r.q.UpdateUserPassword(
+		c,
+		userdb.UpdateUserPasswordParams{
+			ID:           id.UUID(),
+			PasswordHash: passwordHash,
+			UpdatedAt:    ts(now),
+		},
+	)
+	if err != nil {
+		return pgerrors.Map("user.UserRepository.UpdatePassword", err)
 	}
 	if affected == 0 {
 		return ports.ErrUserNotFound
@@ -126,7 +228,7 @@ func (r *UserRepository) Update(c context.Context, u domain.User) error {
 
 func (r *UserRepository) List(
 	c context.Context,
-	search, cursor string,
+	search, cursor, status string,
 	limit int32,
 ) ([]domain.User, string, string, error) {
 	if limit <= 0 {
@@ -148,6 +250,7 @@ func (r *UserRepository) List(
 		previous, err := r.q.ListUsersPrevious(
 			c,
 			userdb.ListUsersPreviousParams{
+				Status:     status,
 				Search:     searchText(search),
 				CursorID:   cursorID,
 				LimitCount: limit + 1,
@@ -169,6 +272,7 @@ func (r *UserRepository) List(
 		rows, err = r.q.ListUsers(
 			c,
 			userdb.ListUsersParams{
+				Status:     status,
 				Search:     searchText(search),
 				CursorID:   id,
 				LimitCount: limit + 1,
@@ -233,4 +337,12 @@ func reverseUsers(rows []userdb.ListUsersRow) {
 	for left, right := 0, len(rows)-1; left < right; left, right = left+1, right-1 {
 		rows[left], rows[right] = rows[right], rows[left]
 	}
+}
+
+func mapUserWriteError(operation string, err error) error {
+	var postgresError *pgconn.PgError
+	if errors.As(err, &postgresError) && postgresError.ConstraintName == "users_email_active_idx" {
+		return ports.ErrEmailTaken.Because(err)
+	}
+	return pgerrors.Map(operation, err)
 }

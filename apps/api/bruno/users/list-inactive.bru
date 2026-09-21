@@ -1,0 +1,15 @@
+meta {
+  name: List inactive users
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/users?status=inactive&limit=10&cursor={{cursor}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

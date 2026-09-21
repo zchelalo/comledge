@@ -16,16 +16,24 @@ import (
 
 type userStore struct {
 	ports.UserStore
-	user    domain.User
-	updated bool
+	user       domain.User
+	emailOwner *domain.User
+	updated    bool
 }
 
 func (store *userStore) ByID(context.Context, domain.UserID) (domain.User, error) {
 	return store.user, nil
 }
 
-func (store *userStore) ByIDForUpdate(context.Context, domain.UserID) (domain.User, error) {
+func (store *userStore) ByIDForUpdateIncludingDeleted(context.Context, domain.UserID) (domain.User, error) {
 	return store.user, nil
+}
+
+func (store *userStore) ByEmailIncludingDeleted(context.Context, domain.Email) (domain.User, error) {
+	if store.emailOwner == nil {
+		return domain.User{}, ports.ErrUserNotFound
+	}
+	return *store.emailOwner, nil
 }
 
 func (store *userStore) Update(_ context.Context, user domain.User) error {
@@ -134,6 +142,40 @@ func TestExecuteRequiresNamesAndEmailForManagedUser(t *testing.T) {
 		FirstLastName: "García",
 	}); !errors.Is(err, ErrEmailRequired) {
 		t.Fatalf("missing email error=%v", err)
+	}
+}
+
+func TestExecuteRejectsEmailOwnedByDeactivatedUser(t *testing.T) {
+	user := userFixture(t)
+	ownerID, _ := domain.NewUserID(uuid.NewV7())
+	email, _ := domain.NewEmail("inactive@example.com")
+	owner := domain.NewUser(ownerID, email, time.Now())
+	owner.SoftDelete(time.Now())
+	store := &userStore{user: user, emailOwner: &owner}
+	newEmail := email.String()
+	useCase := New(
+		store,
+		authorize.NewChecker(authorizationReader{manage: true}),
+		&auditAppender{},
+		transactionManager{},
+		fixedClock{now: time.Now()},
+	)
+
+	err := useCase.Execute(
+		context.Background(),
+		Command{
+			ActorID:       uuid.NewV7(),
+			UserID:        user.ID().UUID(),
+			Email:         &newEmail,
+			FirstName:     "María",
+			FirstLastName: "García",
+		},
+	)
+	if err != ports.ErrEmailBelongsToDeactivatedUser {
+		t.Fatalf("Execute() error = %v, want %v", err, ports.ErrEmailBelongsToDeactivatedUser)
+	}
+	if store.updated {
+		t.Fatal("Update() was called")
 	}
 }
 

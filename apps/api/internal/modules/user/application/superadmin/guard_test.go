@@ -20,6 +20,10 @@ func (s *guardStore) IsActiveDirectSuperadmin(context.Context, domain.UserID, do
 	return s.active, nil
 }
 
+func (s *guardStore) IsDirectSuperadmin(context.Context, domain.UserID, domain.PermissionID) (bool, error) {
+	return s.active, nil
+}
+
 func (s *guardStore) CountActiveDirectSuperadmins(context.Context, domain.PermissionID) (int64, error) {
 	return s.count, nil
 }

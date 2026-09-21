@@ -74,6 +74,10 @@ func (store superStore) IsActiveDirectSuperadmin(context.Context, domain.UserID,
 	return store.active, nil
 }
 
+func (store superStore) IsDirectSuperadmin(context.Context, domain.UserID, domain.PermissionID) (bool, error) {
+	return store.active, nil
+}
+
 func (store superStore) CountActiveDirectSuperadmins(context.Context, domain.PermissionID) (int64, error) {
 	store.recorder.add("superadmin.count")
 	return store.count, nil

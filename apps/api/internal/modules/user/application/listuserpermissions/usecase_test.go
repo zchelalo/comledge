@@ -23,7 +23,7 @@ func (allowUserManage) GlobalRules(context.Context, domain.UserID) (authorize.Gr
 
 type existingUserStore struct{ ports.UserStore }
 
-func (existingUserStore) ByID(_ context.Context, id domain.UserID) (domain.User, error) {
+func (existingUserStore) ByIDIncludingDeleted(_ context.Context, id domain.UserID) (domain.User, error) {
 	email, _ := domain.NewEmail("target@example.com")
 	return domain.NewUser(id, email, time.Now()), nil
 }
