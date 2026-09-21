@@ -127,6 +127,23 @@ test('04 sign-in mobile light', async ({ page }) => {
 test('05 home desktop light', async ({ page }) => {
   await signIn(page, 'light', 1280, 800)
   await capture(page, '05-home-desktop-light.png')
+
+  const signOut = page.getByRole('button', { name: 'Cerrar sesión' })
+  const beforeScroll = await signOut.boundingBox()
+  const scrollTop = await page.evaluate(() => {
+    const scrollable = [...document.querySelectorAll<HTMLElement>('div')].find(
+      (element) =>
+        getComputedStyle(element).overflowY === 'auto' &&
+        element.scrollHeight > element.clientHeight,
+    )
+    if (!scrollable) return 0
+    scrollable.scrollTop = scrollable.scrollHeight
+    return scrollable.scrollTop
+  })
+  const afterScroll = await signOut.boundingBox()
+
+  expect(scrollTop).toBeGreaterThan(0)
+  expect(afterScroll?.y).toBeCloseTo(beforeScroll?.y ?? 0, 0)
 })
 
 test('06 home desktop light with collapsed sidebar', async ({ page }) => {

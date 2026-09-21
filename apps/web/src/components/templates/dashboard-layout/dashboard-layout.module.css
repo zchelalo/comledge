@@ -1,11 +1,15 @@
 .shell {
   background: var(--color-canvas);
   display: flex;
-  min-height: 100vh;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
 }
 .content {
   flex: 1;
+  min-height: 0;
   min-width: 0;
+  overflow: auto;
 }
 .routeContent {
   animation: enter var(--transition-base);
@@ -19,6 +23,12 @@
 @media (max-width: 768px) {
   .shell {
     display: block;
+    height: auto;
+    overflow: visible;
+  }
+
+  .content {
+    overflow: visible;
   }
 }
 
