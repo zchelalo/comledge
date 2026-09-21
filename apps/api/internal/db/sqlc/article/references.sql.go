@@ -159,6 +159,147 @@ func (q *Queries) LoadArticleRules(ctx context.Context, arg LoadArticleRulesPara
 	return items, nil
 }
 
+const loadArticleRulesBatch = `-- name: LoadArticleRulesBatch :many
+SELECT up.article_id, p.key AS permission_key, up.effect, NULL::uuid AS role_id
+FROM users u
+JOIN article_user_permissions up ON up.user_id = u.id
+JOIN permissions p ON p.id = up.permission_id
+WHERE u.id = $1
+  AND u.deleted_at IS NULL
+  AND up.article_id = ANY($2::uuid[])
+UNION ALL
+SELECT rp.article_id, p.key AS permission_key, rp.effect, r.id AS role_id
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.id
+JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+JOIN article_role_permissions rp ON rp.role_id = r.id
+JOIN permissions p ON p.id = rp.permission_id
+WHERE u.id = $1
+  AND u.deleted_at IS NULL
+  AND rp.article_id = ANY($2::uuid[])
+`
+
+type LoadArticleRulesBatchParams struct {
+	UserID     uuid.UUID   `json:"user_id"`
+	ArticleIds []uuid.UUID `json:"article_ids"`
+}
+
+type LoadArticleRulesBatchRow struct {
+	ArticleID     uuid.UUID              `json:"article_id"`
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	RoleID        *uuid.UUID             `json:"role_id"`
+}
+
+func (q *Queries) LoadArticleRulesBatch(ctx context.Context, arg LoadArticleRulesBatchParams) ([]LoadArticleRulesBatchRow, error) {
+	rows, err := q.db.Query(ctx, loadArticleRulesBatch, arg.UserID, arg.ArticleIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LoadArticleRulesBatchRow{}
+	for rows.Next() {
+		var i LoadArticleRulesBatchRow
+		if err := rows.Scan(
+			&i.ArticleID,
+			&i.PermissionKey,
+			&i.Effect,
+			&i.RoleID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const loadArticleScopeRules = `-- name: LoadArticleScopeRules :many
+SELECT 'global'::text AS scope, NULL::uuid AS scope_id,
+       p.key AS permission_key, up.effect, NULL::uuid AS role_id
+FROM users u
+JOIN user_permissions up ON up.user_id = u.id
+JOIN permissions p ON p.id = up.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL
+UNION ALL
+SELECT 'global'::text AS scope, NULL::uuid AS scope_id,
+       p.key AS permission_key, rp.effect, r.id AS role_id
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.id
+JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+JOIN role_permissions rp ON rp.role_id = r.id
+JOIN permissions p ON p.id = rp.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL
+UNION ALL
+SELECT 'type'::text AS scope, up.article_type_id AS scope_id,
+       p.key AS permission_key, up.effect, NULL::uuid AS role_id
+FROM users u
+JOIN user_article_type_permissions up ON up.user_id = u.id
+JOIN permissions p ON p.id = up.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL
+UNION ALL
+SELECT 'type'::text AS scope, rp.article_type_id AS scope_id,
+       p.key AS permission_key, rp.effect, r.id AS role_id
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.id
+JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+JOIN role_article_type_permissions rp ON rp.role_id = r.id
+JOIN permissions p ON p.id = rp.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL
+UNION ALL
+SELECT 'level'::text AS scope, up.article_level_id AS scope_id,
+       p.key AS permission_key, up.effect, NULL::uuid AS role_id
+FROM users u
+JOIN user_article_level_permissions up ON up.user_id = u.id
+JOIN permissions p ON p.id = up.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL
+UNION ALL
+SELECT 'level'::text AS scope, rp.article_level_id AS scope_id,
+       p.key AS permission_key, rp.effect, r.id AS role_id
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.id
+JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+JOIN role_article_level_permissions rp ON rp.role_id = r.id
+JOIN permissions p ON p.id = rp.permission_id
+WHERE u.id = $1 AND u.deleted_at IS NULL
+`
+
+type LoadArticleScopeRulesRow struct {
+	Scope         string                 `json:"scope"`
+	ScopeID       *uuid.UUID             `json:"scope_id"`
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+	RoleID        *uuid.UUID             `json:"role_id"`
+}
+
+func (q *Queries) LoadArticleScopeRules(ctx context.Context, id uuid.UUID) ([]LoadArticleScopeRulesRow, error) {
+	rows, err := q.db.Query(ctx, loadArticleScopeRules, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LoadArticleScopeRulesRow{}
+	for rows.Next() {
+		var i LoadArticleScopeRulesRow
+		if err := rows.Scan(
+			&i.Scope,
+			&i.ScopeID,
+			&i.PermissionKey,
+			&i.Effect,
+			&i.RoleID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const loadArticleTypeRules = `-- name: LoadArticleTypeRules :many
 SELECT p.key AS permission_key, up.effect, NULL::uuid AS role_id
 FROM users u

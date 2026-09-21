@@ -23,6 +23,12 @@ type ArticleListQuery struct {
 	Collection     domain.ArticleCollection
 	Search         string
 	InContent      bool
+	AllowAllView   bool
+	AllowAllEdit   bool
+	ViewTypeIDs    []domain.ArticleTypeID
+	ViewLevelIDs   []domain.ArticleLevelID
+	EditTypeIDs    []domain.ArticleTypeID
+	EditLevelIDs   []domain.ArticleLevelID
 	Cursor         string
 	Limit          int32
 }
@@ -34,6 +40,7 @@ type ArticleListResult struct {
 }
 
 type ArticleListItem struct {
-	Article domain.Article
-	Title   string
+	Article     domain.Article
+	ArticleType domain.ArticleType
+	Title       string
 }

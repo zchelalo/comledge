@@ -377,7 +377,7 @@ func wireArticle(
 		ListArticleACL:      listarticleacl.New(articles, catalog, permissionStore, authorizer),
 		ListArticleTypeACL:  listarticletypeacl.New(catalog, permissionStore, authorizer),
 		ListArticleLevelACL: listarticlelevelacl.New(catalog, permissionStore, authorizer),
-		List:                articlelist.New(articles, catalog, authorizer),
+		List:                articlelist.New(articles, authorizer),
 		SetArticleUserPermissions: setarticleuserpermissions.New(
 			articles,
 			catalog,

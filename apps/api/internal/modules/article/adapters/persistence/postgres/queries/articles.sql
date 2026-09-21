@@ -18,7 +18,12 @@ FOR UPDATE;
 
 -- name: ListArticles :many
 SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at,
-       COALESCE(v.title, '') AS title
+       COALESCE(v.title, '') AS title,
+       t.key AS type_key, t.name AS type_name, t.description AS type_description,
+       t.owner_can_edit AS type_owner_can_edit,
+       t.owner_can_manage_permissions AS type_owner_can_manage_permissions,
+       t.requires_publication AS type_requires_publication,
+       t.created_at AS type_created_at, t.updated_at AS type_updated_at
 FROM articles a
 JOIN article_types t ON t.id = a.article_type_id AND t.deleted_at IS NULL
 LEFT JOIN article_versions v ON v.id = CASE
@@ -38,6 +43,56 @@ WHERE a.deleted_at IS NULL
     SELECT 1 FROM article_contributors ac
     WHERE ac.article_id = a.id AND ac.user_id = sqlc.arg(actor_id)::uuid
   ))
+  AND (sqlc.arg(allow_all_view)::bool
+    OR a.article_type_id = ANY(sqlc.arg(view_type_ids)::uuid[])
+    OR a.article_level_id = ANY(sqlc.arg(view_level_ids)::uuid[])
+    OR EXISTS (
+      SELECT 1
+      FROM article_user_permissions aup
+      JOIN users u ON u.id = aup.user_id AND u.deleted_at IS NULL
+      JOIN permissions p ON p.id = aup.permission_id
+      WHERE aup.article_id = a.id
+        AND aup.user_id = sqlc.arg(actor_id)::uuid
+        AND aup.effect = 'allow'
+        AND p.key = 'article.view'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM article_role_permissions arp
+      JOIN permissions p ON p.id = arp.permission_id
+      JOIN roles r ON r.id = arp.role_id AND r.deleted_at IS NULL
+      JOIN user_roles ur ON ur.role_id = r.id AND ur.user_id = sqlc.arg(actor_id)::uuid
+      JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
+      WHERE arp.article_id = a.id
+        AND arp.effect = 'allow'
+        AND p.key = 'article.view'
+    ))
+  AND (sqlc.arg(collection)::text <> 'continue'
+    OR sqlc.arg(allow_all_edit)::bool
+    OR (a.owner_id = sqlc.arg(actor_id)::uuid AND t.owner_can_edit)
+    OR a.article_type_id = ANY(sqlc.arg(edit_type_ids)::uuid[])
+    OR a.article_level_id = ANY(sqlc.arg(edit_level_ids)::uuid[])
+    OR EXISTS (
+      SELECT 1
+      FROM article_user_permissions aup
+      JOIN users u ON u.id = aup.user_id AND u.deleted_at IS NULL
+      JOIN permissions p ON p.id = aup.permission_id
+      WHERE aup.article_id = a.id
+        AND aup.user_id = sqlc.arg(actor_id)::uuid
+        AND aup.effect = 'allow'
+        AND p.key = 'article.edit'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM article_role_permissions arp
+      JOIN permissions p ON p.id = arp.permission_id
+      JOIN roles r ON r.id = arp.role_id AND r.deleted_at IS NULL
+      JOIN user_roles ur ON ur.role_id = r.id AND ur.user_id = sqlc.arg(actor_id)::uuid
+      JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
+      WHERE arp.article_id = a.id
+        AND arp.effect = 'allow'
+        AND p.key = 'article.edit'
+    ))
   AND (sqlc.narg(cursor_id)::uuid IS NULL
     OR (sqlc.arg(collection)::text = 'continue'
       AND (a.updated_at, a.id) < (sqlc.narg(cursor_updated_at)::timestamptz, sqlc.narg(cursor_id)::uuid))
@@ -51,7 +106,12 @@ LIMIT sqlc.arg(limit_count)::int;
 
 -- name: ListArticlesPrevious :many
 SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at,
-       COALESCE(v.title, '') AS title
+       COALESCE(v.title, '') AS title,
+       t.key AS type_key, t.name AS type_name, t.description AS type_description,
+       t.owner_can_edit AS type_owner_can_edit,
+       t.owner_can_manage_permissions AS type_owner_can_manage_permissions,
+       t.requires_publication AS type_requires_publication,
+       t.created_at AS type_created_at, t.updated_at AS type_updated_at
 FROM articles a
 JOIN article_types t ON t.id = a.article_type_id AND t.deleted_at IS NULL
 LEFT JOIN article_versions v ON v.id = CASE
@@ -71,6 +131,56 @@ WHERE a.deleted_at IS NULL
     SELECT 1 FROM article_contributors ac
     WHERE ac.article_id = a.id AND ac.user_id = sqlc.arg(actor_id)::uuid
   ))
+  AND (sqlc.arg(allow_all_view)::bool
+    OR a.article_type_id = ANY(sqlc.arg(view_type_ids)::uuid[])
+    OR a.article_level_id = ANY(sqlc.arg(view_level_ids)::uuid[])
+    OR EXISTS (
+      SELECT 1
+      FROM article_user_permissions aup
+      JOIN users u ON u.id = aup.user_id AND u.deleted_at IS NULL
+      JOIN permissions p ON p.id = aup.permission_id
+      WHERE aup.article_id = a.id
+        AND aup.user_id = sqlc.arg(actor_id)::uuid
+        AND aup.effect = 'allow'
+        AND p.key = 'article.view'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM article_role_permissions arp
+      JOIN permissions p ON p.id = arp.permission_id
+      JOIN roles r ON r.id = arp.role_id AND r.deleted_at IS NULL
+      JOIN user_roles ur ON ur.role_id = r.id AND ur.user_id = sqlc.arg(actor_id)::uuid
+      JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
+      WHERE arp.article_id = a.id
+        AND arp.effect = 'allow'
+        AND p.key = 'article.view'
+    ))
+  AND (sqlc.arg(collection)::text <> 'continue'
+    OR sqlc.arg(allow_all_edit)::bool
+    OR (a.owner_id = sqlc.arg(actor_id)::uuid AND t.owner_can_edit)
+    OR a.article_type_id = ANY(sqlc.arg(edit_type_ids)::uuid[])
+    OR a.article_level_id = ANY(sqlc.arg(edit_level_ids)::uuid[])
+    OR EXISTS (
+      SELECT 1
+      FROM article_user_permissions aup
+      JOIN users u ON u.id = aup.user_id AND u.deleted_at IS NULL
+      JOIN permissions p ON p.id = aup.permission_id
+      WHERE aup.article_id = a.id
+        AND aup.user_id = sqlc.arg(actor_id)::uuid
+        AND aup.effect = 'allow'
+        AND p.key = 'article.edit'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM article_role_permissions arp
+      JOIN permissions p ON p.id = arp.permission_id
+      JOIN roles r ON r.id = arp.role_id AND r.deleted_at IS NULL
+      JOIN user_roles ur ON ur.role_id = r.id AND ur.user_id = sqlc.arg(actor_id)::uuid
+      JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
+      WHERE arp.article_id = a.id
+        AND arp.effect = 'allow'
+        AND p.key = 'article.edit'
+    ))
   AND ((sqlc.arg(collection)::text = 'continue'
       AND (a.updated_at, a.id) > (sqlc.narg(cursor_updated_at)::timestamptz, sqlc.arg(cursor_id)::uuid))
     OR (sqlc.arg(collection)::text <> 'continue' AND a.id > sqlc.arg(cursor_id)::uuid))

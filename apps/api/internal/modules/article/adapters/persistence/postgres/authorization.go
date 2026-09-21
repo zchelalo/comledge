@@ -17,8 +17,10 @@ type AuthorizationReader struct {
 	q interface {
 		LoadArticleGlobalRules(context.Context, uuid.UUID) ([]articledb.LoadArticleGlobalRulesRow, error)
 		LoadArticleTypeRules(context.Context, articledb.LoadArticleTypeRulesParams) ([]articledb.LoadArticleTypeRulesRow, error)
+		LoadArticleScopeRules(context.Context, uuid.UUID) ([]articledb.LoadArticleScopeRulesRow, error)
 		LoadArticleLevelRules(context.Context, articledb.LoadArticleLevelRulesParams) ([]articledb.LoadArticleLevelRulesRow, error)
 		LoadArticleRules(context.Context, articledb.LoadArticleRulesParams) ([]articledb.LoadArticleRulesRow, error)
+		LoadArticleRulesBatch(context.Context, articledb.LoadArticleRulesBatchParams) ([]articledb.LoadArticleRulesBatchRow, error)
 	}
 }
 
@@ -27,6 +29,7 @@ func NewAuthorizationReader(db articledb.DBTX) *AuthorizationReader {
 }
 
 var _ authorize.Reader = (*AuthorizationReader)(nil)
+var _ authorize.BatchReader = (*AuthorizationReader)(nil)
 
 type actorRules struct {
 	actor authorize.Actor
@@ -190,6 +193,99 @@ func (reader *AuthorizationReader) ArticleRules(
 	}
 	for _, row := range rows {
 		if err := acc.add("article", row.PermissionKey, row.Effect, row.RoleID, articleID, typeID, levelID); err != nil {
+			return authorize.Actor{}, err
+		}
+	}
+	return acc.actor, nil
+}
+
+func (reader *AuthorizationReader) ScopeRules(
+	ctx context.Context,
+	userID domain.UserID,
+) (authorize.Actor, error) {
+	rows, err := reader.q.LoadArticleScopeRules(ctx, userID.UUID())
+	if err != nil {
+		return authorize.Actor{}, pgerrors.Map("article.AuthorizationReader.ScopeRules", err)
+	}
+	acc := newActor(userID)
+	for _, row := range rows {
+		articleTypeID := domain.ArticleTypeID{}
+		articleLevelID := domain.ArticleLevelID{}
+		switch row.Scope {
+		case "global":
+		case "type":
+			if row.ScopeID == nil {
+				return authorize.Actor{}, apperror.ErrMapping.At("article.AuthorizationReader.ScopeRules.scope_id")
+			}
+			articleTypeID, err = domain.NewArticleTypeID(*row.ScopeID)
+		case "level":
+			if row.ScopeID == nil {
+				return authorize.Actor{}, apperror.ErrMapping.At("article.AuthorizationReader.ScopeRules.scope_id")
+			}
+			articleLevelID, err = domain.NewArticleLevelID(*row.ScopeID)
+		default:
+			return authorize.Actor{}, apperror.ErrMapping.At("article.AuthorizationReader.ScopeRules.scope")
+		}
+		if err != nil {
+			return authorize.Actor{}, apperror.ErrMapping.At("article.AuthorizationReader.ScopeRules.scope_id").Because(err)
+		}
+		if err = acc.add(
+			row.Scope,
+			row.PermissionKey,
+			row.Effect,
+			row.RoleID,
+			domain.ArticleID{},
+			articleTypeID,
+			articleLevelID,
+		); err != nil {
+			return authorize.Actor{}, err
+		}
+	}
+
+	return acc.actor, nil
+}
+
+func (reader *AuthorizationReader) ArticleRulesForArticles(
+	ctx context.Context,
+	userID domain.UserID,
+	articleIDs []domain.ArticleID,
+	base authorize.Actor,
+) (authorize.Actor, error) {
+	if len(articleIDs) == 0 {
+		return base, nil
+	}
+	ids := make([]uuid.UUID, 0, len(articleIDs))
+	for _, articleID := range articleIDs {
+		ids = append(ids, articleID.UUID())
+	}
+	base.RoleIDs = append([]domain.RoleID(nil), base.RoleIDs...)
+	base.ArticleUser = make(map[domain.ArticleID][]authorize.Rule)
+	base.ArticleRole = make(map[domain.ArticleID]map[domain.RoleID][]authorize.Rule)
+	acc := &actorRules{actor: base}
+	articleRows, err := reader.q.LoadArticleRulesBatch(
+		ctx,
+		articledb.LoadArticleRulesBatchParams{
+			UserID:     userID.UUID(),
+			ArticleIds: ids,
+		},
+	)
+	if err != nil {
+		return authorize.Actor{}, pgerrors.Map("article.AuthorizationReader.ArticleRulesBatch", err)
+	}
+	for _, row := range articleRows {
+		articleID, mappingErr := domain.NewArticleID(row.ArticleID)
+		if mappingErr != nil {
+			return authorize.Actor{}, apperror.ErrMapping.At("article.AuthorizationReader.ArticleRulesBatch.article_id").Because(mappingErr)
+		}
+		if err = acc.add(
+			"article",
+			row.PermissionKey,
+			row.Effect,
+			row.RoleID,
+			articleID,
+			domain.ArticleTypeID{},
+			domain.ArticleLevelID{},
+		); err != nil {
 			return authorize.Actor{}, err
 		}
 	}

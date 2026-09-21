@@ -15,6 +15,12 @@ import (
 
 var ErrForbidden = apperror.New(apperror.Forbidden, "forbidden", "the requested operation is not allowed")
 
+var errListRulesUnavailable = apperror.New(
+	apperror.Internal,
+	"list_article_rules_unavailable",
+	"list article authorization is not configured",
+)
+
 type Rule struct {
 	Permission string
 	Effect     enums.PermissionEffect
@@ -50,8 +56,22 @@ type Reader interface {
 	) (Actor, error)
 }
 
+type BatchReader interface {
+	ScopeRules(
+		ctx context.Context,
+		userID domain.UserID,
+	) (Actor, error)
+	ArticleRulesForArticles(
+		ctx context.Context,
+		userID domain.UserID,
+		articleIDs []domain.ArticleID,
+		base Actor,
+	) (Actor, error)
+}
+
 type Checker struct {
-	reader Reader
+	reader      Reader
+	batchReader BatchReader
 }
 
 func (c *Checker) CheckGlobal(ctx context.Context, userID domain.UserID, permission string) error {
@@ -69,9 +89,65 @@ func (c *Checker) CheckGlobal(ctx context.Context, userID domain.UserID, permiss
 func NewChecker(
 	reader Reader,
 ) *Checker {
+	batchReader, _ := reader.(BatchReader)
 	return &Checker{
-		reader: reader,
+		reader:      reader,
+		batchReader: batchReader,
 	}
+}
+
+func (c *Checker) ScopeRules(
+	ctx context.Context,
+	userID domain.UserID,
+) (Actor, error) {
+	if c.batchReader == nil {
+		return Actor{}, errListRulesUnavailable
+	}
+	return c.batchReader.ScopeRules(ctx, userID)
+}
+
+func (c *Checker) ArticleRulesForArticles(
+	ctx context.Context,
+	userID domain.UserID,
+	articleIDs []domain.ArticleID,
+	base Actor,
+) (Actor, error) {
+	if c.batchReader == nil {
+		return Actor{}, errListRulesUnavailable
+	}
+	return c.batchReader.ArticleRulesForArticles(ctx, userID, articleIDs, base)
+}
+
+func (c *Checker) CandidateScopes(
+	actor Actor,
+	permission string,
+) (bool, []domain.ArticleTypeID, []domain.ArticleLevelID) {
+	if isSystemAdmin(actor, permission) || decideGlobal(actor, permission) == enums.PermissionEffectAllow {
+		return true, nil, nil
+	}
+	typeIDs := make([]domain.ArticleTypeID, 0)
+	for typeID, rules := range actor.TypeUser {
+		if hasAllow(rules, permission) || hasRoleAllow(actor.TypeRole[typeID], permission) {
+			typeIDs = append(typeIDs, typeID)
+		}
+	}
+	for typeID, roleRules := range actor.TypeRole {
+		if _, exists := actor.TypeUser[typeID]; !exists && hasRoleAllow(roleRules, permission) {
+			typeIDs = append(typeIDs, typeID)
+		}
+	}
+	levelIDs := make([]domain.ArticleLevelID, 0)
+	for levelID, rules := range actor.LevelUser {
+		if hasAllow(rules, permission) || hasRoleAllow(actor.LevelRole[levelID], permission) {
+			levelIDs = append(levelIDs, levelID)
+		}
+	}
+	for levelID, roleRules := range actor.LevelRole {
+		if _, exists := actor.LevelUser[levelID]; !exists && hasRoleAllow(roleRules, permission) {
+			levelIDs = append(levelIDs, levelID)
+		}
+	}
+	return false, typeIDs, levelIDs
 }
 
 func (c *Checker) CheckTypeLevel(
@@ -126,6 +202,17 @@ func (c *Checker) CheckVisibleArticle(
 	if err != nil {
 		return err
 	}
+	return c.CheckVisibleArticleWithActor(ctx, actor, actorID, article, articleType, permission)
+}
+
+func (c *Checker) CheckVisibleArticleWithActor(
+	ctx context.Context,
+	actor Actor,
+	actorID domain.UserID,
+	article domain.Article,
+	articleType domain.ArticleType,
+	permission string,
+) error {
 	if err := checkArticle(ctx, actor, actorID, article, articleType, permissions.ArticleView); err != nil {
 		if errors.Is(err, ErrForbidden) {
 			return ports.ErrArticleNotFound
@@ -259,6 +346,24 @@ func decisionForRules(rules []Rule, permission string) enums.PermissionEffect {
 		}
 	}
 	return ""
+}
+
+func hasAllow(rules []Rule, permission string) bool {
+	for _, rule := range rules {
+		if rule.Permission == permission && rule.Effect == enums.PermissionEffectAllow {
+			return true
+		}
+	}
+	return false
+}
+
+func hasRoleAllow(rules map[domain.RoleID][]Rule, permission string) bool {
+	for _, roleRules := range rules {
+		if hasAllow(roleRules, permission) {
+			return true
+		}
+	}
+	return false
 }
 
 func ownerAllows(articleType domain.ArticleType, permission string) bool {

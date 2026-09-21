@@ -84,4 +84,67 @@ func TestCheckVisibleArticleRequiresOperationPermission(t *testing.T) {
 	}
 }
 
+func TestCandidateScopesUseGlobalBypassWhenEffectiveGlobalRuleAllows(t *testing.T) {
+	checker := NewChecker(&staticReader{})
+	actor := Actor{
+		Global: []Rule{
+			{
+				Permission: permissions.ArticleView,
+				Effect:     enums.PermissionEffectAllow,
+			},
+		},
+	}
+
+	allowAll, typeIDs, levelIDs := checker.CandidateScopes(
+		actor,
+		permissions.ArticleView,
+	)
+	if !allowAll || len(typeIDs) != 0 || len(levelIDs) != 0 {
+		t.Fatalf("allowAll=%t typeIDs=%v levelIDs=%v", allowAll, typeIDs, levelIDs)
+	}
+}
+
+func TestCandidateScopesRemainConservativeWhenSpecificRulesDisagree(t *testing.T) {
+	checker := NewChecker(&staticReader{})
+	typeID, _ := domain.NewArticleTypeID(uuid.NewV7())
+	levelID, _ := domain.NewArticleLevelID(uuid.NewV7())
+	roleID, _ := domain.NewRoleID(uuid.NewV7())
+	actor := Actor{
+		TypeUser: map[domain.ArticleTypeID][]Rule{
+			typeID: {
+				{
+					Permission: permissions.ArticleView,
+					Effect:     enums.PermissionEffectDeny,
+				},
+			},
+		},
+		TypeRole: map[domain.ArticleTypeID]map[domain.RoleID][]Rule{
+			typeID: {
+				roleID: {
+					{
+						Permission: permissions.ArticleView,
+						Effect:     enums.PermissionEffectAllow,
+					},
+				},
+			},
+		},
+		LevelUser: map[domain.ArticleLevelID][]Rule{
+			levelID: {
+				{
+					Permission: permissions.ArticleView,
+					Effect:     enums.PermissionEffectAllow,
+				},
+			},
+		},
+	}
+
+	allowAll, typeIDs, levelIDs := checker.CandidateScopes(
+		actor,
+		permissions.ArticleView,
+	)
+	if allowAll || len(typeIDs) != 1 || typeIDs[0] != typeID || len(levelIDs) != 1 || levelIDs[0] != levelID {
+		t.Fatalf("allowAll=%t typeIDs=%v levelIDs=%v", allowAll, typeIDs, levelIDs)
+	}
+}
+
 func now() time.Time { return time.Unix(0, 0) }

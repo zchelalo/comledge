@@ -30,8 +30,9 @@ type articleQueries interface {
 type ArticleRepository struct{ q articleQueries }
 
 type articleListRow struct {
-	article articledb.Article
-	title   string
+	article     articledb.Article
+	articleType articledb.ArticleType
+	title       string
 }
 
 func NewArticleRepository(db articledb.DBTX) *ArticleRepository {
@@ -148,6 +149,12 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 				CursorID:        cursorID,
 				Search:          filters.Search,
 				InContent:       filters.InContent,
+				AllowAllView:    filters.AllowAllView,
+				ViewTypeIds:     filters.ViewTypeIds,
+				ViewLevelIds:    filters.ViewLevelIds,
+				AllowAllEdit:    filters.AllowAllEdit,
+				EditTypeIds:     filters.EditTypeIds,
+				EditLevelIds:    filters.EditLevelIds,
 				LimitCount:      filters.LimitCount,
 			},
 		)
@@ -156,7 +163,11 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 		}
 		rows = make([]articleListRow, 0, len(previous))
 		for _, row := range previous {
-			rows = append(rows, articleListRow{article: articleFromPreviousRow(row), title: row.Title})
+			rows = append(rows, articleListRow{
+				article:     articleFromPreviousRow(row),
+				articleType: articleTypeFromPreviousRow(row),
+				title:       row.Title,
+			})
 		}
 	} else {
 		if direction == "next" {
@@ -168,7 +179,11 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 		}
 		rows = make([]articleListRow, 0, len(forward))
 		for _, row := range forward {
-			rows = append(rows, articleListRow{article: articleFromListRow(row), title: row.Title})
+			rows = append(rows, articleListRow{
+				article:     articleFromListRow(row),
+				articleType: articleTypeFromListRow(row),
+				title:       row.Title,
+			})
 		}
 	}
 
@@ -186,7 +201,15 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 		if err != nil {
 			return ports.ArticleListResult{}, apperror.ErrMapping.At("article.ArticleRepository.List").Because(err)
 		}
-		items = append(items, ports.ArticleListItem{Article: article, Title: row.title})
+		articleType, err := typeFrom(row.articleType)
+		if err != nil {
+			return ports.ArticleListResult{}, apperror.ErrMapping.At("article.ArticleRepository.List.type").Because(err)
+		}
+		items = append(items, ports.ArticleListItem{
+			Article:     article,
+			ArticleType: articleType,
+			Title:       row.title,
+		})
 	}
 	return ports.ArticleListResult{Items: items, NextCursor: next, PrevCursor: prev}, nil
 }
@@ -243,6 +266,12 @@ func articleFilters(q ports.ArticleListQuery) articledb.ListArticlesParams {
 		ActorID:        q.ActorID.UUID(),
 		Search:         searchText(q.Search),
 		InContent:      q.InContent,
+		AllowAllView:   q.AllowAllView,
+		ViewTypeIds:    articleTypeUUIDs(q.ViewTypeIDs),
+		ViewLevelIds:   articleLevelUUIDs(q.ViewLevelIDs),
+		AllowAllEdit:   q.AllowAllEdit,
+		EditTypeIds:    articleTypeUUIDs(q.EditTypeIDs),
+		EditLevelIds:   articleLevelUUIDs(q.EditLevelIDs),
 		LimitCount:     q.Limit + 1,
 	}
 }
@@ -285,6 +314,34 @@ func articleFromPreviousRow(row articledb.ListArticlesPreviousRow) articledb.Art
 	}
 }
 
+func articleTypeFromListRow(row articledb.ListArticlesRow) articledb.ArticleType {
+	return articledb.ArticleType{
+		ID:                        row.ArticleTypeID,
+		Key:                       row.TypeKey,
+		Name:                      row.TypeName,
+		Description:               row.TypeDescription,
+		OwnerCanEdit:              row.TypeOwnerCanEdit,
+		OwnerCanManagePermissions: row.TypeOwnerCanManagePermissions,
+		RequiresPublication:       row.TypeRequiresPublication,
+		CreatedAt:                 row.TypeCreatedAt,
+		UpdatedAt:                 row.TypeUpdatedAt,
+	}
+}
+
+func articleTypeFromPreviousRow(row articledb.ListArticlesPreviousRow) articledb.ArticleType {
+	return articledb.ArticleType{
+		ID:                        row.ArticleTypeID,
+		Key:                       row.TypeKey,
+		Name:                      row.TypeName,
+		Description:               row.TypeDescription,
+		OwnerCanEdit:              row.TypeOwnerCanEdit,
+		OwnerCanManagePermissions: row.TypeOwnerCanManagePermissions,
+		RequiresPublication:       row.TypeRequiresPublication,
+		CreatedAt:                 row.TypeCreatedAt,
+		UpdatedAt:                 row.TypeUpdatedAt,
+	}
+}
+
 func articleTypeUUID(v *domain.ArticleTypeID) *uuid.UUID {
 	if v == nil {
 		return nil
@@ -299,6 +356,22 @@ func articleLevelUUID(v *domain.ArticleLevelID) *uuid.UUID {
 	}
 	x := v.UUID()
 	return &x
+}
+
+func articleTypeUUIDs(values []domain.ArticleTypeID) []uuid.UUID {
+	result := make([]uuid.UUID, 0, len(values))
+	for _, value := range values {
+		result = append(result, value.UUID())
+	}
+	return result
+}
+
+func articleLevelUUIDs(values []domain.ArticleLevelID) []uuid.UUID {
+	result := make([]uuid.UUID, 0, len(values))
+	for _, value := range values {
+		result = append(result, value.UUID())
+	}
+	return result
 }
 
 func userUUID(v *domain.UserID) *uuid.UUID {

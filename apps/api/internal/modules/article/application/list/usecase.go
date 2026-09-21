@@ -19,7 +19,16 @@ var ErrInvalidCollection = apperror.New(
 	"collection must be owned, continue, or contributed",
 )
 
-const maxScanBatches = 20
+var ErrAuthorizationScanLimit = apperror.New(
+	apperror.Unavailable,
+	"article_list_authorization_scan_limit",
+	"the article list could not be completed within the authorization scan budget",
+)
+
+const (
+	pageScanBatches      = 3
+	emptyPageScanBatches = 10
+)
 
 type Result struct {
 	Items      []ports.ArticleListItem
@@ -29,12 +38,11 @@ type Result struct {
 
 type UseCase struct {
 	articles   ports.ArticleStore
-	catalog    ports.CatalogStore
 	authorizer *authorize.Checker
 }
 
-func New(articles ports.ArticleStore, catalog ports.CatalogStore, authorizer *authorize.Checker) *UseCase {
-	return &UseCase{articles: articles, catalog: catalog, authorizer: authorizer}
+func New(articles ports.ArticleStore, authorizer *authorize.Checker) *UseCase {
+	return &UseCase{articles: articles, authorizer: authorizer}
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
@@ -49,36 +57,69 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	scopeActor, err := uc.authorizer.ScopeRules(ctx, actor)
+	if err != nil {
+		return Result{}, err
+	}
+	query.AllowAllView, query.ViewTypeIDs, query.ViewLevelIDs = uc.authorizer.CandidateScopes(
+		scopeActor,
+		permissions.ArticleView,
+	)
+	query.AllowAllEdit, query.EditTypeIDs, query.EditLevelIDs = uc.authorizer.CandidateScopes(
+		scopeActor,
+		permissions.ArticleEdit,
+	)
 
 	items := make([]ports.ArticleListItem, 0, cmd.Limit)
-	typeCache := make(map[domain.ArticleTypeID]domain.ArticleType)
 	continuation := cmd.Cursor
 	hasMore := false
-	for batch := 0; batch < maxScanBatches && len(items) < int(cmd.Limit); batch++ {
+	for batch := 0; batch < emptyPageScanBatches && len(items) < int(cmd.Limit); batch++ {
 		query.Cursor = continuation
 		result, err := uc.articles.List(ctx, query)
 		if err != nil {
 			return Result{}, err
 		}
+		batchActor := scopeActor
+		if len(result.Items) > 0 {
+			articleIDs := make([]domain.ArticleID, 0, len(result.Items))
+			for _, item := range result.Items {
+				articleIDs = append(articleIDs, item.Article.ID())
+			}
+			batchActor, err = uc.authorizer.ArticleRulesForArticles(
+				ctx,
+				actor,
+				articleIDs,
+				scopeActor,
+			)
+			if err != nil {
+				return Result{}, err
+			}
+		}
 
 		visibleBatch := make([]ports.ArticleListItem, 0, len(result.Items))
 		for index, item := range result.Items {
-			articleType, ok := typeCache[item.Article.ArticleTypeID()]
-			if !ok {
-				articleType, err = uc.catalog.ArticleTypeByID(ctx, item.Article.ArticleTypeID())
-				if err != nil {
-					return Result{}, err
-				}
-				typeCache[item.Article.ArticleTypeID()] = articleType
-			}
-			if err = uc.authorizer.CheckVisibleArticle(ctx, actor, item.Article, articleType, permissions.ArticleView); err != nil {
+			if err = uc.authorizer.CheckVisibleArticleWithActor(
+				ctx,
+				batchActor,
+				actor,
+				item.Article,
+				item.ArticleType,
+				permissions.ArticleView,
+			); err != nil {
 				if errors.Is(err, ports.ErrArticleNotFound) {
 					continue
 				}
 				return Result{}, err
 			}
 			if query.Collection == domain.ArticleCollectionContinue {
-				if err = uc.authorizer.CheckVisibleArticle(ctx, actor, item.Article, articleType, permissions.ArticleEdit); err != nil {
+				if err = uc.authorizer.CheckVisibleArticleWithActor(
+					ctx,
+					batchActor,
+					actor,
+					item.Article,
+					item.ArticleType,
+					permissions.ArticleEdit,
+				); err != nil {
 					if errors.Is(err, authorize.ErrForbidden) || errors.Is(err, ports.ErrArticleNotFound) {
 						continue
 					}
@@ -112,12 +153,26 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 			break
 		}
 		hasMore = true
+		if len(items) > 0 && batch+1 >= pageScanBatches {
+			break
+		}
 	}
-	if len(items) < int(cmd.Limit) {
+	cappedWithMore := len(items) < int(cmd.Limit) && continuation != ""
+	if len(items) == 0 && cappedWithMore {
+		return Result{}, ErrAuthorizationScanLimit
+	}
+	if len(items) < int(cmd.Limit) && !cappedWithMore {
 		hasMore = false
 	}
 
 	next, prev := resultCursors(items, direction, cmd.Cursor != "", hasMore, query.Collection)
+	if cappedWithMore {
+		if direction == pagination.DirectionPrevious {
+			prev = continuation
+		} else {
+			next = continuation
+		}
+	}
 	return Result{Items: items, NextCursor: next, PrevCursor: prev}, nil
 }
 
@@ -171,10 +226,7 @@ func articleQuery(cmd Command) (ports.ArticleListQuery, string, error) {
 }
 
 func scanLimit(limit int32) int32 {
-	if limit*4 > 50 {
-		return limit * 4
-	}
-	return 50
+	return limit
 }
 
 func continuationFor(result ports.ArticleListResult, direction string) string {

@@ -116,7 +116,12 @@ func (q *Queries) GetArticleByIDForUpdate(ctx context.Context, id uuid.UUID) (Ar
 
 const listArticles = `-- name: ListArticles :many
 SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at,
-       COALESCE(v.title, '') AS title
+       COALESCE(v.title, '') AS title,
+       t.key AS type_key, t.name AS type_name, t.description AS type_description,
+       t.owner_can_edit AS type_owner_can_edit,
+       t.owner_can_manage_permissions AS type_owner_can_manage_permissions,
+       t.requires_publication AS type_requires_publication,
+       t.created_at AS type_created_at, t.updated_at AS type_updated_at
 FROM articles a
 JOIN article_types t ON t.id = a.article_type_id AND t.deleted_at IS NULL
 LEFT JOIN article_versions v ON v.id = CASE
@@ -136,16 +141,66 @@ WHERE a.deleted_at IS NULL
     SELECT 1 FROM article_contributors ac
     WHERE ac.article_id = a.id AND ac.user_id = $6::uuid
   ))
-  AND ($7::uuid IS NULL
+  AND ($7::bool
+    OR a.article_type_id = ANY($8::uuid[])
+    OR a.article_level_id = ANY($9::uuid[])
+    OR EXISTS (
+      SELECT 1
+      FROM article_user_permissions aup
+      JOIN users u ON u.id = aup.user_id AND u.deleted_at IS NULL
+      JOIN permissions p ON p.id = aup.permission_id
+      WHERE aup.article_id = a.id
+        AND aup.user_id = $6::uuid
+        AND aup.effect = 'allow'
+        AND p.key = 'article.view'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM article_role_permissions arp
+      JOIN permissions p ON p.id = arp.permission_id
+      JOIN roles r ON r.id = arp.role_id AND r.deleted_at IS NULL
+      JOIN user_roles ur ON ur.role_id = r.id AND ur.user_id = $6::uuid
+      JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
+      WHERE arp.article_id = a.id
+        AND arp.effect = 'allow'
+        AND p.key = 'article.view'
+    ))
+  AND ($1::text <> 'continue'
+    OR $10::bool
+    OR (a.owner_id = $6::uuid AND t.owner_can_edit)
+    OR a.article_type_id = ANY($11::uuid[])
+    OR a.article_level_id = ANY($12::uuid[])
+    OR EXISTS (
+      SELECT 1
+      FROM article_user_permissions aup
+      JOIN users u ON u.id = aup.user_id AND u.deleted_at IS NULL
+      JOIN permissions p ON p.id = aup.permission_id
+      WHERE aup.article_id = a.id
+        AND aup.user_id = $6::uuid
+        AND aup.effect = 'allow'
+        AND p.key = 'article.edit'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM article_role_permissions arp
+      JOIN permissions p ON p.id = arp.permission_id
+      JOIN roles r ON r.id = arp.role_id AND r.deleted_at IS NULL
+      JOIN user_roles ur ON ur.role_id = r.id AND ur.user_id = $6::uuid
+      JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
+      WHERE arp.article_id = a.id
+        AND arp.effect = 'allow'
+        AND p.key = 'article.edit'
+    ))
+  AND ($13::uuid IS NULL
     OR ($1::text = 'continue'
-      AND (a.updated_at, a.id) < ($8::timestamptz, $7::uuid))
-    OR ($1::text <> 'continue' AND a.id < $7::uuid))
-  AND ($9::text IS NULL
-    OR COALESCE(v.title, '') ILIKE '%' || $9::text || '%'
-    OR ($10::bool AND COALESCE(v.content_text, '') ILIKE '%' || $9::text || '%'))
+      AND (a.updated_at, a.id) < ($14::timestamptz, $13::uuid))
+    OR ($1::text <> 'continue' AND a.id < $13::uuid))
+  AND ($15::text IS NULL
+    OR COALESCE(v.title, '') ILIKE '%' || $15::text || '%'
+    OR ($16::bool AND COALESCE(v.content_text, '') ILIKE '%' || $15::text || '%'))
 ORDER BY CASE WHEN $1::text = 'continue' THEN a.updated_at END DESC,
          a.id DESC
-LIMIT $11::int
+LIMIT $17::int
 `
 
 type ListArticlesParams struct {
@@ -155,6 +210,12 @@ type ListArticlesParams struct {
 	ArticleLevelID  *uuid.UUID         `json:"article_level_id"`
 	OwnerID         *uuid.UUID         `json:"owner_id"`
 	ActorID         uuid.UUID          `json:"actor_id"`
+	AllowAllView    bool               `json:"allow_all_view"`
+	ViewTypeIds     []uuid.UUID        `json:"view_type_ids"`
+	ViewLevelIds    []uuid.UUID        `json:"view_level_ids"`
+	AllowAllEdit    bool               `json:"allow_all_edit"`
+	EditTypeIds     []uuid.UUID        `json:"edit_type_ids"`
+	EditLevelIds    []uuid.UUID        `json:"edit_level_ids"`
 	CursorID        *uuid.UUID         `json:"cursor_id"`
 	CursorUpdatedAt pgtype.Timestamptz `json:"cursor_updated_at"`
 	Search          pgtype.Text        `json:"search"`
@@ -163,21 +224,29 @@ type ListArticlesParams struct {
 }
 
 type ListArticlesRow struct {
-	ID                 uuid.UUID          `json:"id"`
-	Slug               string             `json:"slug"`
-	ArticleTypeID      uuid.UUID          `json:"article_type_id"`
-	ArticleLevelID     uuid.UUID          `json:"article_level_id"`
-	SectionID          *uuid.UUID         `json:"section_id"`
-	CreatedBy          uuid.UUID          `json:"created_by"`
-	OwnerID            uuid.UUID          `json:"owner_id"`
-	PublishedVersionID *uuid.UUID         `json:"published_version_id"`
-	DraftVersionID     *uuid.UUID         `json:"draft_version_id"`
-	SortOrder          int32              `json:"sort_order"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
-	ArchivedAt         pgtype.Timestamptz `json:"archived_at"`
-	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
-	Title              string             `json:"title"`
+	ID                            uuid.UUID          `json:"id"`
+	Slug                          string             `json:"slug"`
+	ArticleTypeID                 uuid.UUID          `json:"article_type_id"`
+	ArticleLevelID                uuid.UUID          `json:"article_level_id"`
+	SectionID                     *uuid.UUID         `json:"section_id"`
+	CreatedBy                     uuid.UUID          `json:"created_by"`
+	OwnerID                       uuid.UUID          `json:"owner_id"`
+	PublishedVersionID            *uuid.UUID         `json:"published_version_id"`
+	DraftVersionID                *uuid.UUID         `json:"draft_version_id"`
+	SortOrder                     int32              `json:"sort_order"`
+	CreatedAt                     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt                     pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt                    pgtype.Timestamptz `json:"archived_at"`
+	DeletedAt                     pgtype.Timestamptz `json:"deleted_at"`
+	Title                         string             `json:"title"`
+	TypeKey                       string             `json:"type_key"`
+	TypeName                      string             `json:"type_name"`
+	TypeDescription               pgtype.Text        `json:"type_description"`
+	TypeOwnerCanEdit              bool               `json:"type_owner_can_edit"`
+	TypeOwnerCanManagePermissions bool               `json:"type_owner_can_manage_permissions"`
+	TypeRequiresPublication       bool               `json:"type_requires_publication"`
+	TypeCreatedAt                 pgtype.Timestamptz `json:"type_created_at"`
+	TypeUpdatedAt                 pgtype.Timestamptz `json:"type_updated_at"`
 }
 
 func (q *Queries) ListArticles(ctx context.Context, arg ListArticlesParams) ([]ListArticlesRow, error) {
@@ -188,6 +257,12 @@ func (q *Queries) ListArticles(ctx context.Context, arg ListArticlesParams) ([]L
 		arg.ArticleLevelID,
 		arg.OwnerID,
 		arg.ActorID,
+		arg.AllowAllView,
+		arg.ViewTypeIds,
+		arg.ViewLevelIds,
+		arg.AllowAllEdit,
+		arg.EditTypeIds,
+		arg.EditLevelIds,
 		arg.CursorID,
 		arg.CursorUpdatedAt,
 		arg.Search,
@@ -217,6 +292,14 @@ func (q *Queries) ListArticles(ctx context.Context, arg ListArticlesParams) ([]L
 			&i.ArchivedAt,
 			&i.DeletedAt,
 			&i.Title,
+			&i.TypeKey,
+			&i.TypeName,
+			&i.TypeDescription,
+			&i.TypeOwnerCanEdit,
+			&i.TypeOwnerCanManagePermissions,
+			&i.TypeRequiresPublication,
+			&i.TypeCreatedAt,
+			&i.TypeUpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -230,7 +313,12 @@ func (q *Queries) ListArticles(ctx context.Context, arg ListArticlesParams) ([]L
 
 const listArticlesPrevious = `-- name: ListArticlesPrevious :many
 SELECT a.id, a.slug, a.article_type_id, a.article_level_id, a.section_id, a.created_by, a.owner_id, a.published_version_id, a.draft_version_id, a.sort_order, a.created_at, a.updated_at, a.archived_at, a.deleted_at,
-       COALESCE(v.title, '') AS title
+       COALESCE(v.title, '') AS title,
+       t.key AS type_key, t.name AS type_name, t.description AS type_description,
+       t.owner_can_edit AS type_owner_can_edit,
+       t.owner_can_manage_permissions AS type_owner_can_manage_permissions,
+       t.requires_publication AS type_requires_publication,
+       t.created_at AS type_created_at, t.updated_at AS type_updated_at
 FROM articles a
 JOIN article_types t ON t.id = a.article_type_id AND t.deleted_at IS NULL
 LEFT JOIN article_versions v ON v.id = CASE
@@ -250,15 +338,65 @@ WHERE a.deleted_at IS NULL
     SELECT 1 FROM article_contributors ac
     WHERE ac.article_id = a.id AND ac.user_id = $6::uuid
   ))
+  AND ($7::bool
+    OR a.article_type_id = ANY($8::uuid[])
+    OR a.article_level_id = ANY($9::uuid[])
+    OR EXISTS (
+      SELECT 1
+      FROM article_user_permissions aup
+      JOIN users u ON u.id = aup.user_id AND u.deleted_at IS NULL
+      JOIN permissions p ON p.id = aup.permission_id
+      WHERE aup.article_id = a.id
+        AND aup.user_id = $6::uuid
+        AND aup.effect = 'allow'
+        AND p.key = 'article.view'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM article_role_permissions arp
+      JOIN permissions p ON p.id = arp.permission_id
+      JOIN roles r ON r.id = arp.role_id AND r.deleted_at IS NULL
+      JOIN user_roles ur ON ur.role_id = r.id AND ur.user_id = $6::uuid
+      JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
+      WHERE arp.article_id = a.id
+        AND arp.effect = 'allow'
+        AND p.key = 'article.view'
+    ))
+  AND ($1::text <> 'continue'
+    OR $10::bool
+    OR (a.owner_id = $6::uuid AND t.owner_can_edit)
+    OR a.article_type_id = ANY($11::uuid[])
+    OR a.article_level_id = ANY($12::uuid[])
+    OR EXISTS (
+      SELECT 1
+      FROM article_user_permissions aup
+      JOIN users u ON u.id = aup.user_id AND u.deleted_at IS NULL
+      JOIN permissions p ON p.id = aup.permission_id
+      WHERE aup.article_id = a.id
+        AND aup.user_id = $6::uuid
+        AND aup.effect = 'allow'
+        AND p.key = 'article.edit'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM article_role_permissions arp
+      JOIN permissions p ON p.id = arp.permission_id
+      JOIN roles r ON r.id = arp.role_id AND r.deleted_at IS NULL
+      JOIN user_roles ur ON ur.role_id = r.id AND ur.user_id = $6::uuid
+      JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
+      WHERE arp.article_id = a.id
+        AND arp.effect = 'allow'
+        AND p.key = 'article.edit'
+    ))
   AND (($1::text = 'continue'
-      AND (a.updated_at, a.id) > ($7::timestamptz, $8::uuid))
-    OR ($1::text <> 'continue' AND a.id > $8::uuid))
-  AND ($9::text IS NULL
-    OR COALESCE(v.title, '') ILIKE '%' || $9::text || '%'
-    OR ($10::bool AND COALESCE(v.content_text, '') ILIKE '%' || $9::text || '%'))
+      AND (a.updated_at, a.id) > ($13::timestamptz, $14::uuid))
+    OR ($1::text <> 'continue' AND a.id > $14::uuid))
+  AND ($15::text IS NULL
+    OR COALESCE(v.title, '') ILIKE '%' || $15::text || '%'
+    OR ($16::bool AND COALESCE(v.content_text, '') ILIKE '%' || $15::text || '%'))
 ORDER BY CASE WHEN $1::text = 'continue' THEN a.updated_at END ASC,
          a.id ASC
-LIMIT $11::int
+LIMIT $17::int
 `
 
 type ListArticlesPreviousParams struct {
@@ -268,6 +406,12 @@ type ListArticlesPreviousParams struct {
 	ArticleLevelID  *uuid.UUID         `json:"article_level_id"`
 	OwnerID         *uuid.UUID         `json:"owner_id"`
 	ActorID         uuid.UUID          `json:"actor_id"`
+	AllowAllView    bool               `json:"allow_all_view"`
+	ViewTypeIds     []uuid.UUID        `json:"view_type_ids"`
+	ViewLevelIds    []uuid.UUID        `json:"view_level_ids"`
+	AllowAllEdit    bool               `json:"allow_all_edit"`
+	EditTypeIds     []uuid.UUID        `json:"edit_type_ids"`
+	EditLevelIds    []uuid.UUID        `json:"edit_level_ids"`
 	CursorUpdatedAt pgtype.Timestamptz `json:"cursor_updated_at"`
 	CursorID        uuid.UUID          `json:"cursor_id"`
 	Search          pgtype.Text        `json:"search"`
@@ -276,21 +420,29 @@ type ListArticlesPreviousParams struct {
 }
 
 type ListArticlesPreviousRow struct {
-	ID                 uuid.UUID          `json:"id"`
-	Slug               string             `json:"slug"`
-	ArticleTypeID      uuid.UUID          `json:"article_type_id"`
-	ArticleLevelID     uuid.UUID          `json:"article_level_id"`
-	SectionID          *uuid.UUID         `json:"section_id"`
-	CreatedBy          uuid.UUID          `json:"created_by"`
-	OwnerID            uuid.UUID          `json:"owner_id"`
-	PublishedVersionID *uuid.UUID         `json:"published_version_id"`
-	DraftVersionID     *uuid.UUID         `json:"draft_version_id"`
-	SortOrder          int32              `json:"sort_order"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
-	ArchivedAt         pgtype.Timestamptz `json:"archived_at"`
-	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
-	Title              string             `json:"title"`
+	ID                            uuid.UUID          `json:"id"`
+	Slug                          string             `json:"slug"`
+	ArticleTypeID                 uuid.UUID          `json:"article_type_id"`
+	ArticleLevelID                uuid.UUID          `json:"article_level_id"`
+	SectionID                     *uuid.UUID         `json:"section_id"`
+	CreatedBy                     uuid.UUID          `json:"created_by"`
+	OwnerID                       uuid.UUID          `json:"owner_id"`
+	PublishedVersionID            *uuid.UUID         `json:"published_version_id"`
+	DraftVersionID                *uuid.UUID         `json:"draft_version_id"`
+	SortOrder                     int32              `json:"sort_order"`
+	CreatedAt                     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt                     pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt                    pgtype.Timestamptz `json:"archived_at"`
+	DeletedAt                     pgtype.Timestamptz `json:"deleted_at"`
+	Title                         string             `json:"title"`
+	TypeKey                       string             `json:"type_key"`
+	TypeName                      string             `json:"type_name"`
+	TypeDescription               pgtype.Text        `json:"type_description"`
+	TypeOwnerCanEdit              bool               `json:"type_owner_can_edit"`
+	TypeOwnerCanManagePermissions bool               `json:"type_owner_can_manage_permissions"`
+	TypeRequiresPublication       bool               `json:"type_requires_publication"`
+	TypeCreatedAt                 pgtype.Timestamptz `json:"type_created_at"`
+	TypeUpdatedAt                 pgtype.Timestamptz `json:"type_updated_at"`
 }
 
 func (q *Queries) ListArticlesPrevious(ctx context.Context, arg ListArticlesPreviousParams) ([]ListArticlesPreviousRow, error) {
@@ -301,6 +453,12 @@ func (q *Queries) ListArticlesPrevious(ctx context.Context, arg ListArticlesPrev
 		arg.ArticleLevelID,
 		arg.OwnerID,
 		arg.ActorID,
+		arg.AllowAllView,
+		arg.ViewTypeIds,
+		arg.ViewLevelIds,
+		arg.AllowAllEdit,
+		arg.EditTypeIds,
+		arg.EditLevelIds,
 		arg.CursorUpdatedAt,
 		arg.CursorID,
 		arg.Search,
@@ -330,6 +488,14 @@ func (q *Queries) ListArticlesPrevious(ctx context.Context, arg ListArticlesPrev
 			&i.ArchivedAt,
 			&i.DeletedAt,
 			&i.Title,
+			&i.TypeKey,
+			&i.TypeName,
+			&i.TypeDescription,
+			&i.TypeOwnerCanEdit,
+			&i.TypeOwnerCanManagePermissions,
+			&i.TypeRequiresPublication,
+			&i.TypeCreatedAt,
+			&i.TypeUpdatedAt,
 		); err != nil {
 			return nil, err
 		}
