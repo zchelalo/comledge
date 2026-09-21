@@ -34,7 +34,15 @@ and small brand details. Primary calls to action use ink rather than rose.
 - Authentication uses an asymmetric split layout on desktop and puts the form
   first on mobile.
 - The product shell keeps a collapsible sidebar, but active state is a narrow
-  rose rule rather than a tinted block.
+  rose rule rather than a tinted block. On desktop the shell occupies `100dvh`
+  and only the content column scrolls; sidebar utilities remain anchored to the
+  viewport bottom.
+- Sidebar groups stay dense internally. Extra breathing room belongs between
+  groups, not between individual navigation items. The collapsed rail centers
+  its icons, and its collapse control overlays the canvas without changing the
+  content alignment.
+- The collapse control remains fully visible outside the rail edge; the rail
+  must not use clipping overflow that cuts the control.
 - Neuraclinic remains the structural reference for component APIs and atomic
   organization, not for color or visual identity.
 
@@ -42,6 +50,12 @@ and small brand details. Primary calls to action use ink rather than rose.
 
 - One orchestrated entrance per surface, plus direct hover/press feedback.
 - Animate only opacity and transform with restrained easing.
+- Sidebar width and label reveal use the same `--transition-base` timing. Labels
+  remain mounted and reveal through `max-width`, `max-height`, and `opacity`
+  rather than mounting or unmounting during collapse.
+- While the sidebar width is transitioning, navigation overflow is clipped so
+  transient layout changes never flash a scrollbar. Reduced-motion users get an
+  immediate, scrollable state.
 - No bounce, elastic motion, perpetual decoration, or large parallax.
 - All nonessential motion stops under `prefers-reduced-motion: reduce`.
 

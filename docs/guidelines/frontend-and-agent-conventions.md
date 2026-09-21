@@ -50,3 +50,20 @@
   shadows, and decorative motion without an interaction or hierarchy purpose.
 - Motion uses opacity and transforms, and must respect
   `prefers-reduced-motion`.
+- The desktop dashboard shell uses `100dvh`: the main content owns scrolling;
+  the sidebar is independent of content height and keeps its utility actions at
+  the viewport bottom. Mobile may return to document scrolling.
+- Sidebar navigation uses dense item spacing and reserves larger gaps only
+  between groups. Collapsed rails use symmetric padding and `gap: 0` when their
+  labels are visually hidden so icons remain centered. Overlay controls must not
+  reserve a layout gutter.
+- A sidebar collapse transition may use an `isAnimating` state, cleared from the
+  sidebar `width` transition end event. Keep labels mounted and animate their
+  `max-width`, `max-height`, and `opacity` with the same `--transition-base` as
+  the rail width.
+- For sidebar overflow, set both axes explicitly: use `overflow-x: hidden` for
+  the stable navigation state and `overflow: hidden` during width animation.
+  Setting only `overflow-y: hidden` can make the other axis compute to `auto` and
+  flash a scrollbar. Do not set clipping overflow on the aside itself when its
+  collapse control intentionally extends beyond the rail edge. Restore scrolling
+  for reduced-motion users.
