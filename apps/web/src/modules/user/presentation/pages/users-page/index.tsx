@@ -1,8 +1,20 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
+import clsx from 'clsx'
 import { format } from 'date-fns'
 import { enUS, es } from 'date-fns/locale'
-import { Pencil, Power, PowerOff, UserPlus } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  ListFilter,
+  Pencil,
+  Power,
+  PowerOff,
+  Search,
+  UserCheck,
+  UserPlus,
+  UserX,
+} from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
@@ -41,6 +53,7 @@ export function UsersPage() {
   })
   const status = searchParams.status === 'inactive' ? 'inactive' : 'active'
   const [search, setSearch] = useState(searchParams.q ?? '')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [pendingAction, setPendingAction] = useState<PendingAction>()
   const currentUser = useCurrentUserQuery()
   const users = useUsersQuery({
@@ -172,6 +185,38 @@ export function UsersPage() {
     }
   }
 
+  const selectStatus = (value: UserStatus) => {
+    setFiltersOpen(false)
+    if (value === status) return
+
+    void navigate({
+      search: {
+        cursor: undefined,
+        q: searchParams.q,
+        status: value,
+      },
+      to: '/users',
+    })
+  }
+
+  const renderStatusSwitch = () => (
+    <fieldset className={styles.statusSwitch}>
+      <legend>{t('list.statusLabel')}</legend>
+      {(['active', 'inactive'] as const).map((value) => (
+        <button
+          key={value}
+          type='button'
+          className={status === value ? styles.isActive : undefined}
+          aria-pressed={status === value}
+          onClick={() => selectStatus(value)}
+        >
+          {value === 'active' ? <UserCheck /> : <UserX />}
+          {t(`status.${value}`)}
+        </button>
+      ))}
+    </fieldset>
+  )
+
   return (
     <main className={styles.root}>
       <PageHeader
@@ -188,36 +233,42 @@ export function UsersPage() {
       />
       <section className={styles.content}>
         <div className={styles.toolbar}>
-          <InputText
-            type='search'
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('list.searchPlaceholder')}
-            aria-label={t('list.searchLabel')}
-          />
-          <fieldset className={styles.statusSwitch}>
-            <legend>{t('list.statusLabel')}</legend>
-            {(['active', 'inactive'] as const).map((value) => (
-              <button
-                key={value}
-                type='button'
-                className={status === value ? styles.isActive : undefined}
-                onClick={() =>
-                  void navigate({
-                    search: {
-                      cursor: undefined,
-                      q: searchParams.q,
-                      status: value,
-                    },
-                    to: '/users',
-                  })
-                }
-              >
-                {t(`status.${value}`)}
-              </button>
-            ))}
-          </fieldset>
+          <div className={styles.filterCluster}>
+            <InputText
+              className={styles.searchInput}
+              iconStart={<Search />}
+              type='search'
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t('list.searchPlaceholder')}
+              aria-label={t('list.searchLabel')}
+            />
+            <div className={styles.desktopStatus}>{renderStatusSwitch()}</div>
+          </div>
+          <Button
+            className={styles.mobileFilterButton}
+            appearance='outlined'
+            variant='default'
+            aria-label={t('list.filters')}
+            aria-haspopup='dialog'
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen(true)}
+          >
+            <ListFilter />
+            {status === 'inactive' ? (
+              <span className={styles.filterIndicator} aria-hidden='true' />
+            ) : null}
+          </Button>
         </div>
+        <Text
+          className={styles.filterSummary}
+          typographySize='small'
+          aria-live='polite'
+        >
+          {t(
+            status === 'active' ? 'list.showingActive' : 'list.showingInactive',
+          )}
+        </Text>
         {users.isError ? (
           <div className={styles.error} role='alert'>
             <Text typographyWeight='medium'>{t('feedback.loadFailed')}</Text>
@@ -226,12 +277,19 @@ export function UsersPage() {
             </Button>
           </div>
         ) : (
-          <DataTable
-            columns={columns}
-            data={users.data?.users ?? []}
-            emptyMessage={t('list.empty')}
-            loading={users.isLoading}
-          />
+          <div
+            className={clsx(
+              styles.tableRegion,
+              users.isFetching && !users.isLoading && styles.isRefreshing,
+            )}
+          >
+            <DataTable
+              columns={columns}
+              data={users.data?.users ?? []}
+              emptyMessage={t('list.empty')}
+              loading={users.isLoading}
+            />
+          </div>
         )}
         <footer className={styles.pagination}>
           <Text typographySize='small' className={styles.muted}>
@@ -239,8 +297,10 @@ export function UsersPage() {
           </Text>
           <div>
             <Button
+              className={styles.paginationButton}
               appearance='outlined'
               disabled={!users.data?.meta.prev_cursor}
+              aria-label={t('actions.previous')}
               onClick={() =>
                 void navigate({
                   search: {
@@ -252,11 +312,13 @@ export function UsersPage() {
                 })
               }
             >
-              {t('actions.previous')}
+              <ChevronLeft />
             </Button>
             <Button
+              className={styles.paginationButton}
               appearance='outlined'
               disabled={!users.data?.meta.next_cursor}
+              aria-label={t('actions.next')}
               onClick={() =>
                 void navigate({
                   search: {
@@ -268,11 +330,21 @@ export function UsersPage() {
                 })
               }
             >
-              {t('actions.next')}
+              <ChevronRight />
             </Button>
           </div>
         </footer>
       </section>
+      <Dialog
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title={t('list.filtersTitle')}
+        description={t(
+          status === 'active' ? 'list.showingActive' : 'list.showingInactive',
+        )}
+      >
+        <div className={styles.filterDialog}>{renderStatusSwitch()}</div>
+      </Dialog>
       <Dialog
         open={Boolean(pendingAction)}
         onClose={() => setPendingAction(undefined)}

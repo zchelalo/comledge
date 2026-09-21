@@ -11,20 +11,31 @@
 .toolbar {
   align-items: center;
   display: flex;
-  gap: var(--spacing-4);
-  justify-content: space-between;
-  margin-bottom: var(--spacing-4);
+  gap: var(--spacing-2);
+  justify-content: flex-start;
 }
 
-.toolbar > :first-child {
-  max-width: 24rem;
+.filterCluster {
+  align-items: stretch;
+  display: flex;
+  max-width: 44rem;
   width: 100%;
+}
+
+.searchInput {
+  border-bottom-right-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.desktopStatus {
+  display: flex;
+  margin-left: -1px;
 }
 
 .statusSwitch {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--border-radius-sm);
+  border-radius: 0 var(--border-radius-sm) var(--border-radius-sm) 0;
   display: inline-flex;
   margin: 0;
   min-width: 0;
@@ -41,23 +52,80 @@
 }
 
 .statusSwitch button {
+  align-items: center;
   background: transparent;
   border: 0;
   border-radius: calc(var(--border-radius-sm) - 2px);
   color: var(--color-muted);
+  cursor: pointer;
+  display: inline-flex;
+  gap: var(--spacing-2);
+  justify-content: center;
   min-height: 36px;
   padding: var(--spacing-2) var(--spacing-4);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .statusSwitch button.isActive {
-  background: var(--color-background);
-  color: var(--color-foreground);
-  box-shadow: var(--shadow-sm);
+  background: var(--color-foreground);
+  color: var(--color-background);
 }
 
 .statusSwitch button:focus-visible {
   outline: 2px solid var(--color-ring);
   outline-offset: 2px;
+}
+
+.paginationButton svg,
+.statusSwitch button svg {
+  height: var(--icon-size-sm);
+  width: var(--icon-size-sm);
+}
+
+.mobileFilterButton {
+  display: none;
+  flex: none;
+  padding: 0;
+  position: relative;
+  width: 46px;
+}
+
+.filterIndicator {
+  background: var(--color-primary);
+  border: 2px solid var(--color-background);
+  border-radius: var(--border-radius-full);
+  height: 0.55rem;
+  position: absolute;
+  right: 0.3rem;
+  top: 0.3rem;
+  width: 0.55rem;
+}
+
+.filterSummary {
+  color: var(--color-muted);
+  display: block;
+  margin-bottom: var(--spacing-4);
+  margin-top: var(--spacing-2);
+}
+
+.filterDialog .statusSwitch {
+  border-radius: var(--border-radius-sm);
+  width: 100%;
+}
+
+.filterDialog .statusSwitch button {
+  flex: 1;
+}
+
+.tableRegion {
+  opacity: 1;
+  transition: opacity var(--transition-fast);
+}
+
+.tableRegion.isRefreshing {
+  opacity: 0.65;
 }
 
 .identity {
@@ -87,6 +155,11 @@
   margin-top: var(--spacing-4);
 }
 
+.paginationButton {
+  padding: 0;
+  width: 44px;
+}
+
 .dialogActions {
   justify-content: flex-end;
 }
@@ -107,31 +180,38 @@
   }
 
   .toolbar {
-    align-items: stretch;
-    flex-direction: column;
+    align-items: center;
   }
 
-  .toolbar > :first-child,
-  .statusSwitch {
+  .filterCluster {
     max-width: none;
-    width: 100%;
   }
 
-  .statusSwitch button {
-    flex: 1;
+  .searchInput {
+    border-bottom-right-radius: var(--border-radius-sm);
+    border-top-right-radius: var(--border-radius-sm);
+  }
+
+  .desktopStatus {
+    display: none;
+  }
+
+  .mobileFilterButton {
+    display: inline-flex;
   }
 
   .mobileEmail {
     display: block;
   }
 
-  .pagination {
-    align-items: stretch;
-    flex-direction: column;
+  .filterSummary {
+    margin-top: var(--spacing-3);
   }
+}
 
-  .pagination > div,
-  .pagination button {
-    flex: 1;
+@media (prefers-reduced-motion: reduce) {
+  .statusSwitch button,
+  .tableRegion {
+    transition: none;
   }
 }

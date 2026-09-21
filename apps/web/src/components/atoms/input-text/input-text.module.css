@@ -1,5 +1,6 @@
 .root {
   position: relative;
+  width: 100%;
 }
 .input {
   background: var(--color-control);
@@ -20,7 +21,21 @@
   color: var(--color-muted);
 }
 .inputPassword {
-  padding-right: calc(var(--icon-size-md) + var(--spacing-4));
+  padding-right: calc(
+    var(--spacing-3) +
+    var(--icon-size-sm) +
+    var(--spacing-4)
+  );
+}
+.inputWithStartIcon {
+  padding-left: calc(var(--spacing-3) + var(--icon-size-sm) + var(--spacing-3));
+}
+.inputWithEndIcon {
+  padding-right: calc(
+    var(--spacing-3) +
+    var(--icon-size-sm) +
+    var(--spacing-3)
+  );
 }
 .root:not(.isDisabled):hover .input {
   border-color: var(--color-border-strong);
@@ -46,6 +61,31 @@
   right: var(--spacing-3);
   top: 50%;
   transform: translateY(-50%);
+}
+.iconStart,
+.iconEnd {
+  align-items: center;
+  color: var(--color-muted);
+  display: flex;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.iconStart {
+  left: var(--spacing-3);
+}
+.iconEnd {
+  right: var(--spacing-3);
+}
+.iconStart svg,
+.iconEnd svg {
+  height: var(--icon-size-sm);
+  width: var(--icon-size-sm);
+}
+.root:not(.isDisabled):focus-within .iconStart,
+.root:not(.isDisabled):focus-within .iconEnd {
+  color: var(--color-foreground);
 }
 .iconButton:hover {
   color: var(--color-foreground);

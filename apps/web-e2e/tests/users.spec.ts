@@ -74,11 +74,27 @@ test('user administration list and create view are responsive', async ({ page })
 
   await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible()
   await expect(page.getByText('Ada Lovelace')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Activos', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Mostrando usuarios activos')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Anterior' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Siguiente' })).toBeVisible()
+
+  await page.setViewportSize({ height: 812, width: 375 })
+  await page.getByRole('button', { name: 'Abrir filtros' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Inactivos', exact: true })
+    .click()
+  await expect(page).toHaveURL(/status=inactive/)
+  await expect(page.getByText('Mostrando usuarios inactivos')).toBeVisible()
+
   await page.getByRole('button', { name: 'Crear usuario' }).click()
   await expect(page).toHaveURL(/\/users\/new$/)
   await expect(page.getByRole('heading', { name: 'Crear usuario' })).toBeVisible()
 
-  await page.setViewportSize({ height: 812, width: 375 })
   await expect(page.locator('#create-user-email')).toBeInViewport()
   await expect(page.getByRole('button', { name: 'Crear usuario' }).last()).toBeVisible()
 })

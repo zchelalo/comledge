@@ -5,6 +5,10 @@
     "searchPlaceholder": "Search by name or email",
     "searchLabel": "Search users",
     "statusLabel": "User status",
+    "filters": "Open filters",
+    "filtersTitle": "Filters",
+    "showingActive": "Showing active users",
+    "showingInactive": "Showing inactive users",
     "empty": "No users match these filters",
     "pageSize": "Up to {{count}} users per page"
   },

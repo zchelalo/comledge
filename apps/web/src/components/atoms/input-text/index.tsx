@@ -1,17 +1,21 @@
 import clsx from 'clsx'
 import { Eye, EyeOff } from 'lucide-react'
-import { type InputHTMLAttributes, useState } from 'react'
+import { type InputHTMLAttributes, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import styles from '@/components/atoms/input-text/input-text.module.css'
 import { Namespace } from '@/i18n/namespace'
 
 interface InputTextProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: boolean
+  iconEnd?: ReactNode
+  iconStart?: ReactNode
   isPasswordField?: boolean
 }
 
 export function InputText({
   error,
+  iconEnd,
+  iconStart,
   isPasswordField = false,
   disabled = false,
   className,
@@ -34,6 +38,8 @@ export function InputText({
         type={inputType}
         className={clsx(
           styles.input,
+          iconStart && styles.inputWithStartIcon,
+          iconEnd && !isPasswordField && styles.inputWithEndIcon,
           isPasswordField && styles.inputPassword,
           error && styles.inputError,
           className,
@@ -41,6 +47,16 @@ export function InputText({
         disabled={disabled}
         {...props}
       />
+      {iconStart ? (
+        <span className={styles.iconStart} aria-hidden='true'>
+          {iconStart}
+        </span>
+      ) : null}
+      {iconEnd && !isPasswordField ? (
+        <span className={styles.iconEnd} aria-hidden='true'>
+          {iconEnd}
+        </span>
+      ) : null}
       {isPasswordField ? (
         <button
           type='button'
