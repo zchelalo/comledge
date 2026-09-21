@@ -34,6 +34,7 @@
 }
 
 .isCollapsed .header {
+  gap: 0;
   justify-content: center;
   padding-inline: 0;
 }
@@ -51,6 +52,17 @@
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
   letter-spacing: -0.035em;
+  max-width: 12rem;
+  opacity: 1;
+  overflow: hidden;
+  transition:
+    max-width var(--transition-base),
+    opacity var(--transition-base);
+}
+
+.isCollapsed .brandName {
+  max-width: 0;
+  opacity: 0;
 }
 
 .navigation {
@@ -61,9 +73,14 @@
   margin-left: calc(var(--spacing-3) * -1);
   margin-top: var(--spacing-4);
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   padding-left: var(--spacing-3);
   padding-right: var(--spacing-1);
+}
+
+.isAnimating .navigation {
+  overflow: hidden;
 }
 
 .navigationGroup {
@@ -81,8 +98,21 @@
 .groupLabel {
   color: var(--color-muted);
   letter-spacing: 0.08em;
+  max-height: 2rem;
+  opacity: 1;
+  overflow: hidden;
   padding-inline: var(--spacing-3);
   text-transform: uppercase;
+  transition:
+    max-height var(--transition-base),
+    opacity var(--transition-base),
+    padding var(--transition-base);
+}
+
+.isCollapsed .groupLabel {
+  max-height: 0;
+  opacity: 0;
+  padding-block: 0;
 }
 
 .navLink {
@@ -99,6 +129,27 @@
     color var(--transition-fast),
     transform var(--transition-fast);
   white-space: nowrap;
+}
+
+.navLink span,
+.utilities button span {
+  max-width: 12rem;
+  opacity: 1;
+  overflow: hidden;
+  transition:
+    max-width var(--transition-base),
+    opacity var(--transition-base);
+}
+
+.isCollapsed .navLink span,
+.isCollapsed .utilities button span {
+  max-width: 0;
+  opacity: 0;
+}
+
+.isCollapsed .navigation {
+  margin-left: 0;
+  padding-inline: 0;
 }
 
 .navLink::before {
@@ -165,6 +216,7 @@
 
 .isCollapsed .utilities button,
 .isCollapsed .navLink {
+  gap: 0;
   justify-content: center;
   padding-inline: 0;
 }
@@ -297,6 +349,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .brandName,
+  .groupLabel,
+  .navLink span,
+  .utilities button span {
+    transition: none;
+  }
+
+  .isAnimating .navigation {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
   .desktop,
   .navLink,
   .navLink::before,

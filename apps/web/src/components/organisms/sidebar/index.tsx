@@ -18,6 +18,7 @@ import { isNavigationItemActive } from '@/app/navigation'
 import { Button } from '@/components/atoms/button'
 import { Text } from '@/components/atoms/text'
 import styles from '@/components/organisms/sidebar/sidebar.module.css'
+import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
 import { Namespace } from '@/i18n/namespace'
 import { useSignOutMutation } from '@/modules/auth/application/session'
 
@@ -46,6 +47,8 @@ export function Sidebar({
 }: Props) {
   const { t } = useTranslation(Namespace.Common)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [isAnimating, setIsAnimating] = useState(false)
+  const prefersReducedMotion = usePrefersReducedMotion()
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
@@ -56,7 +59,7 @@ export function Sidebar({
     await navigate({ to: '/sign-in' })
   }
 
-  const renderUtilityButtons = (showLabels: boolean) => (
+  const renderUtilityButtons = () => (
     <div className={styles.utilities}>
       <Button
         variant='ghost'
@@ -64,11 +67,11 @@ export function Sidebar({
         aria-label={t('language')}
       >
         <Languages />
-        {showLabels ? <Text variant='span'>{t('language')}</Text> : null}
+        <Text variant='span'>{t('language')}</Text>
       </Button>
       <Button variant='ghost' onClick={onToggleTheme} aria-label={t('theme')}>
         {theme === 'light' ? <Moon /> : <Sun />}
-        {showLabels ? <Text variant='span'>{t('theme')}</Text> : null}
+        <Text variant='span'>{t('theme')}</Text>
       </Button>
       <Button
         variant='ghost'
@@ -77,23 +80,21 @@ export function Sidebar({
         aria-label={t('signOut')}
       >
         <LogOut />
-        {showLabels ? <Text variant='span'>{t('signOut')}</Text> : null}
+        <Text variant='span'>{t('signOut')}</Text>
       </Button>
     </div>
   )
 
-  const renderGroups = (showLabels: boolean) =>
+  const renderGroups = () =>
     navigationGroups.map((group) => (
       <div key={group.label} className={styles.navigationGroup}>
-        {showLabels ? (
-          <Text
-            className={styles.groupLabel}
-            typographySize='small'
-            typographyWeight='medium'
-          >
-            {group.label}
-          </Text>
-        ) : null}
+        <Text
+          className={styles.groupLabel}
+          typographySize='small'
+          typographyWeight='medium'
+        >
+          {group.label}
+        </Text>
         <div className={styles.navigationLinks}>
           {group.items.map((item) => {
             const Icon = item.icon ?? House
@@ -106,11 +107,11 @@ export function Sidebar({
                   styles.navLink,
                   isNavigationItemActive(pathname, item.to) && styles.isActive,
                 )}
-                aria-label={showLabels ? undefined : item.label}
+                aria-label={item.label}
                 onClick={() => setMobileOpen(false)}
               >
                 <Icon />
-                {showLabels ? <Text variant='span'>{item.label}</Text> : null}
+                <Text variant='span'>{item.label}</Text>
               </Link>
             )
           })}
@@ -120,19 +121,34 @@ export function Sidebar({
 
   return (
     <>
-      <aside className={clsx(styles.desktop, collapsed && styles.isCollapsed)}>
+      <aside
+        className={clsx(
+          styles.desktop,
+          collapsed && styles.isCollapsed,
+          isAnimating && styles.isAnimating,
+        )}
+        onTransitionEnd={(event) => {
+          if (
+            event.target === event.currentTarget &&
+            event.propertyName === 'width'
+          ) {
+            setIsAnimating(false)
+          }
+        }}
+      >
         <div className={styles.header}>
           <span className={styles.brandDot} aria-hidden='true' />
-          {!collapsed ? (
-            <strong className={styles.brandName}>{t('appName')}</strong>
-          ) : null}
+          <strong className={styles.brandName}>{t('appName')}</strong>
         </div>
-        <nav className={styles.navigation}>{renderGroups(!collapsed)}</nav>
-        {renderUtilityButtons(!collapsed)}
+        <nav className={styles.navigation}>{renderGroups()}</nav>
+        {renderUtilityButtons()}
         <button
           type='button'
           className={styles.collapseButton}
-          onClick={onToggle}
+          onClick={() => {
+            if (!prefersReducedMotion) setIsAnimating(true)
+            onToggle()
+          }}
           aria-label={t(collapsed ? 'expandSidebar' : 'collapseSidebar')}
         >
           {collapsed ? <ChevronRight /> : <ChevronLeft />}
@@ -168,9 +184,9 @@ export function Sidebar({
             >
               <X />
             </button>
-            <nav className={styles.navigation}>{renderGroups(true)}</nav>
+            <nav className={styles.navigation}>{renderGroups()}</nav>
             <div className={styles.mobileUtilities}>
-              {renderUtilityButtons(true)}
+              {renderUtilityButtons()}
             </div>
           </aside>
         </div>
