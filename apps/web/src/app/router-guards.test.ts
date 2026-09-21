@@ -1,7 +1,12 @@
 import { isRedirect } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { requireGuest, requireSession } from '@/app/router-guards'
+import {
+  requireCapability,
+  requireGuest,
+  requireSession,
+} from '@/app/router-guards'
 import { capabilitiesQueryKey } from '@/modules/user/application/capabilities'
+import { Capability } from '@/modules/user/domain/capabilities'
 import { ApiError } from '@/shared/http/api-error'
 import { queryClient } from '@/shared/query/client'
 
@@ -72,5 +77,40 @@ describe('requireSession', () => {
     )
 
     await expect(requireSession('/')).resolves.toBe(user)
+  })
+})
+
+describe('requireCapability', () => {
+  afterEach(() => {
+    queryClient.clear()
+    vi.restoreAllMocks()
+  })
+
+  it('allows the route when the capability is present', async () => {
+    vi.spyOn(queryClient, 'ensureQueryData').mockResolvedValue([
+      Capability.UserManage,
+    ])
+
+    await expect(
+      requireCapability(Capability.UserManage),
+    ).resolves.toBeUndefined()
+  })
+
+  it('redirects to home when the capability is missing', async () => {
+    vi.spyOn(queryClient, 'ensureQueryData').mockResolvedValue([])
+
+    await expect(requireCapability(Capability.UserManage)).rejects.toSatisfy(
+      isRedirect,
+    )
+  })
+
+  it('leaves authorization to the API when capabilities are unavailable', async () => {
+    vi.spyOn(queryClient, 'ensureQueryData').mockRejectedValue(
+      new TypeError('capabilities unavailable'),
+    )
+
+    await expect(
+      requireCapability(Capability.UserManage),
+    ).resolves.toBeUndefined()
   })
 })

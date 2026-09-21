@@ -1,0 +1,44 @@
+.root {
+  align-items: end;
+  display: flex;
+  gap: var(--spacing-8);
+  justify-content: space-between;
+}
+
+.copy {
+  max-width: 48rem;
+}
+
+.copy h1 {
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.marker {
+  background: var(--color-primary);
+  height: 2px;
+  margin-bottom: var(--spacing-6);
+  width: 3rem;
+}
+
+.description {
+  color: var(--color-muted);
+  margin-top: var(--spacing-3);
+  max-width: 65ch;
+}
+
+.actions {
+  flex: none;
+}
+
+@media (max-width: 768px) {
+  .root {
+    align-items: stretch;
+    flex-direction: column;
+    gap: var(--spacing-6);
+  }
+
+  .actions > * {
+    width: 100%;
+  }
+}

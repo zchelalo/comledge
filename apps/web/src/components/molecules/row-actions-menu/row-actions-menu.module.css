@@ -1,0 +1,68 @@
+.root {
+  display: inline-block;
+  position: relative;
+}
+
+.trigger {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--border-radius-sm);
+  color: var(--color-muted);
+  display: inline-flex;
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+}
+
+.trigger:hover {
+  background: var(--color-control);
+  color: var(--color-foreground);
+}
+
+.trigger:focus-visible,
+.menu button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.trigger svg {
+  height: var(--icon-size-sm);
+  width: var(--icon-size-sm);
+}
+
+.menu {
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-sm);
+  box-shadow: var(--shadow-md);
+  display: grid;
+  min-width: 11rem;
+  padding: var(--spacing-1);
+  position: absolute;
+  right: 0;
+  text-align: left;
+  top: calc(100% + var(--spacing-1));
+  z-index: var(--z-index-fourth);
+}
+
+.menu button,
+.menu a {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--border-radius-sm);
+  color: var(--color-foreground);
+  display: flex;
+  font: inherit;
+  gap: var(--spacing-2);
+  min-height: 40px;
+  padding: var(--spacing-2) var(--spacing-3);
+  text-decoration: none;
+  width: 100%;
+}
+
+.menu button:hover,
+.menu a:hover {
+  background: var(--color-surface);
+}

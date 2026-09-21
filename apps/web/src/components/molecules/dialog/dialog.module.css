@@ -1,0 +1,79 @@
+.overlay {
+  align-items: center;
+  display: grid;
+  inset: 0;
+  justify-items: center;
+  padding: var(--spacing-4);
+  position: fixed;
+  z-index: var(--z-index-fifth);
+}
+
+.backdrop {
+  background: var(--color-overlay);
+  border: 0;
+  inset: 0;
+  position: absolute;
+}
+
+.dialog {
+  animation: enter var(--transition-fast);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-md);
+  box-shadow: var(--shadow-lg);
+  max-height: calc(100dvh - 2rem);
+  max-width: 34rem;
+  overflow: auto;
+  padding: var(--spacing-6);
+  position: relative;
+  width: 100%;
+}
+
+.header {
+  align-items: start;
+  display: flex;
+  gap: var(--spacing-6);
+  justify-content: space-between;
+  margin-bottom: var(--spacing-6);
+}
+
+.description {
+  color: var(--color-muted);
+  margin-top: var(--spacing-2);
+}
+
+.close {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--border-radius-sm);
+  color: var(--color-muted);
+  display: inline-flex;
+  flex: none;
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.close svg {
+  height: var(--icon-size-sm);
+  width: var(--icon-size-sm);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog {
+    animation: none;
+  }
+}

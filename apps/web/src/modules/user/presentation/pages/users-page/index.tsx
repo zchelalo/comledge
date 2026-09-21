@@ -1,10 +1,307 @@
+import { useNavigate, useRouterState } from '@tanstack/react-router'
+import type { ColumnDef } from '@tanstack/react-table'
+import { format } from 'date-fns'
+import { enUS, es } from 'date-fns/locale'
+import { Pencil, Power, PowerOff, UserPlus } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PlaceholderPage } from '@/components/templates/placeholder-page'
+import { Button } from '@/components/atoms/button'
+import { InputText } from '@/components/atoms/input-text'
+import { Text } from '@/components/atoms/text'
+import { Dialog } from '@/components/molecules/dialog'
+import { PageHeader } from '@/components/molecules/page-header'
+import { RowActionsMenu } from '@/components/molecules/row-actions-menu'
+import { DataTable } from '@/components/organisms/data-table'
 import { Namespace } from '@/i18n/namespace'
+import { useCurrentUserQuery } from '@/modules/user/application/current-user'
+import {
+  useDeactivateUserMutation,
+  useRestoreUserMutation,
+  useUsersQuery,
+} from '@/modules/user/application/users'
+import type { User } from '@/modules/user/domain/types'
+import styles from '@/modules/user/presentation/pages/users-page/users-page.module.css'
+import { userErrorMessageKey } from '@/modules/user/presentation/utils/user-errors'
+import { toast } from '@/shared/utils/toast'
+
+type UserStatus = 'active' | 'inactive'
+
+type PendingAction = { type: 'deactivate' | 'restore'; user: User }
 
 export function UsersPage() {
-  const { t } = useTranslation(Namespace.Common)
+  const { i18n, t } = useTranslation(Namespace.User)
+  const navigate = useNavigate()
+  const searchParams = useRouterState({
+    select: (state) =>
+      state.location.search as {
+        cursor?: string
+        q?: string
+        status?: UserStatus
+      },
+  })
+  const status = searchParams.status === 'inactive' ? 'inactive' : 'active'
+  const [search, setSearch] = useState(searchParams.q ?? '')
+  const [pendingAction, setPendingAction] = useState<PendingAction>()
+  const currentUser = useCurrentUserQuery()
+  const users = useUsersQuery({
+    cursor: searchParams.cursor,
+    limit: 20,
+    search: searchParams.q,
+    status,
+  })
+  const deactivate = useDeactivateUserMutation()
+  const restore = useRestoreUserMutation()
+
+  useEffect(() => {
+    setSearch(searchParams.q ?? '')
+  }, [searchParams.q])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const next = search.trim() || undefined
+      if (next !== searchParams.q) {
+        void navigate({
+          search: { cursor: undefined, q: next, status },
+          to: '/users',
+        })
+      }
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [navigate, search, searchParams.q, status])
+
+  const columns = useMemo<Array<ColumnDef<User, unknown>>>(
+    () => [
+      {
+        accessorKey: 'display_name',
+        cell: ({ row }) => (
+          <div className={styles.identity}>
+            <Text typographyWeight='medium'>
+              {row.original.display_name || row.original.email}
+            </Text>
+            <Text className={styles.mobileEmail} typographySize='small'>
+              {row.original.email}
+            </Text>
+          </div>
+        ),
+        header: t('table.name'),
+      },
+      {
+        accessorKey: 'email',
+        cell: ({ getValue }) => <Text>{String(getValue())}</Text>,
+        header: t('table.email'),
+      },
+      {
+        accessorKey: 'created_at',
+        cell: ({ getValue }) => (
+          <Text className={styles.muted}>
+            {format(new Date(String(getValue())), 'PP', {
+              locale: i18n.language.startsWith('es') ? es : enUS,
+            })}
+          </Text>
+        ),
+        header: t('table.created'),
+      },
+      {
+        id: 'status',
+        cell: () => (
+          <Text className={styles.muted}>{t(`state.${status}`)}</Text>
+        ),
+        header: t('table.status'),
+      },
+      {
+        id: 'actions',
+        cell: ({ row }) => (
+          <RowActionsMenu
+            label={t('actions.open', { name: row.original.display_name })}
+          >
+            <button
+              type='button'
+              role='menuitem'
+              onClick={() =>
+                void navigate({
+                  params: { userId: row.original.id },
+                  to: '/users/$userId',
+                })
+              }
+            >
+              <Pencil /> {t('actions.edit')}
+            </button>
+            {status === 'active' && row.original.id !== currentUser.data?.id ? (
+              <button
+                type='button'
+                role='menuitem'
+                onClick={() =>
+                  setPendingAction({ type: 'deactivate', user: row.original })
+                }
+              >
+                <PowerOff /> {t('actions.deactivate')}
+              </button>
+            ) : null}
+            {status === 'inactive' ? (
+              <button
+                type='button'
+                role='menuitem'
+                onClick={() =>
+                  setPendingAction({ type: 'restore', user: row.original })
+                }
+              >
+                <Power /> {t('actions.restore')}
+              </button>
+            ) : null}
+          </RowActionsMenu>
+        ),
+        header: '',
+      },
+    ],
+    [currentUser.data?.id, i18n.language, navigate, status, t],
+  )
+
+  const confirmAction = async () => {
+    if (!pendingAction) return
+    try {
+      if (pendingAction.type === 'deactivate') {
+        await deactivate.mutateAsync(pendingAction.user.id)
+        toast.success(t('feedback.deactivated'))
+      } else {
+        await restore.mutateAsync(pendingAction.user.id)
+        toast.success(t('feedback.restored'))
+      }
+      setPendingAction(undefined)
+    } catch (error) {
+      toast.error(t(userErrorMessageKey(error)))
+    }
+  }
+
   return (
-    <PlaceholderPage title={t('users')} description={t('viewComingSoon')} />
+    <main className={styles.root}>
+      <PageHeader
+        title={t('list.title')}
+        description={t('list.description')}
+        actions={
+          <Button
+            variant='default'
+            onClick={() => void navigate({ to: '/users/new' })}
+          >
+            <UserPlus /> {t('actions.create')}
+          </Button>
+        }
+      />
+      <section className={styles.content}>
+        <div className={styles.toolbar}>
+          <InputText
+            type='search'
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t('list.searchPlaceholder')}
+            aria-label={t('list.searchLabel')}
+          />
+          <fieldset className={styles.statusSwitch}>
+            <legend>{t('list.statusLabel')}</legend>
+            {(['active', 'inactive'] as const).map((value) => (
+              <button
+                key={value}
+                type='button'
+                className={status === value ? styles.isActive : undefined}
+                onClick={() =>
+                  void navigate({
+                    search: {
+                      cursor: undefined,
+                      q: searchParams.q,
+                      status: value,
+                    },
+                    to: '/users',
+                  })
+                }
+              >
+                {t(`status.${value}`)}
+              </button>
+            ))}
+          </fieldset>
+        </div>
+        {users.isError ? (
+          <div className={styles.error} role='alert'>
+            <Text typographyWeight='medium'>{t('feedback.loadFailed')}</Text>
+            <Button appearance='outlined' onClick={() => void users.refetch()}>
+              {t('actions.retry')}
+            </Button>
+          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={users.data?.users ?? []}
+            emptyMessage={t('list.empty')}
+            loading={users.isLoading}
+          />
+        )}
+        <footer className={styles.pagination}>
+          <Text typographySize='small' className={styles.muted}>
+            {t('list.pageSize', { count: users.data?.meta.page_size ?? 20 })}
+          </Text>
+          <div>
+            <Button
+              appearance='outlined'
+              disabled={!users.data?.meta.prev_cursor}
+              onClick={() =>
+                void navigate({
+                  search: {
+                    cursor: users.data?.meta.prev_cursor,
+                    q: searchParams.q,
+                    status,
+                  },
+                  to: '/users',
+                })
+              }
+            >
+              {t('actions.previous')}
+            </Button>
+            <Button
+              appearance='outlined'
+              disabled={!users.data?.meta.next_cursor}
+              onClick={() =>
+                void navigate({
+                  search: {
+                    cursor: users.data?.meta.next_cursor,
+                    q: searchParams.q,
+                    status,
+                  },
+                  to: '/users',
+                })
+              }
+            >
+              {t('actions.next')}
+            </Button>
+          </div>
+        </footer>
+      </section>
+      <Dialog
+        open={Boolean(pendingAction)}
+        onClose={() => setPendingAction(undefined)}
+        title={t(`confirm.${pendingAction?.type ?? 'deactivate'}.title`)}
+        description={t(
+          `confirm.${pendingAction?.type ?? 'deactivate'}.description`,
+          {
+            name: pendingAction?.user.display_name || pendingAction?.user.email,
+          },
+        )}
+      >
+        <div className={styles.dialogActions}>
+          <Button
+            appearance='outlined'
+            onClick={() => setPendingAction(undefined)}
+          >
+            {t('actions.cancel')}
+          </Button>
+          <Button
+            variant={
+              pendingAction?.type === 'deactivate' ? 'danger' : 'default'
+            }
+            disabled={deactivate.isPending || restore.isPending}
+            onClick={() => void confirmAction()}
+          >
+            {t(`actions.${pendingAction?.type ?? 'deactivate'}`)}
+          </Button>
+        </div>
+      </Dialog>
+    </main>
   )
 }

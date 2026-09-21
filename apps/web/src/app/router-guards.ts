@@ -4,6 +4,10 @@ import {
   currentUserQueryOptions,
   userQueryKey,
 } from '@/modules/user/application/current-user'
+import {
+  type Capability,
+  hasCapability,
+} from '@/modules/user/domain/capabilities'
 import { ApiError } from '@/shared/http/api-error'
 import { queryClient } from '@/shared/query/client'
 
@@ -40,4 +44,16 @@ export async function requireGuest(redirectTo?: string) {
       ? redirectTo
       : '/'
   throw redirect({ to: destination })
+}
+
+export async function requireCapability(capability: Capability) {
+  let capabilities: readonly string[]
+  try {
+    capabilities = await queryClient.ensureQueryData(capabilitiesQueryOptions)
+  } catch {
+    return
+  }
+  if (!hasCapability(capabilities, capability)) {
+    throw redirect({ to: '/' })
+  }
 }

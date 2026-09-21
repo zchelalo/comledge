@@ -1,0 +1,74 @@
+.scroller {
+  border-bottom: 1px solid var(--color-border);
+  border-top: 1px solid var(--color-border);
+  overflow-x: auto;
+}
+
+.table {
+  border-collapse: collapse;
+  min-width: 46rem;
+  width: 100%;
+}
+
+.table th,
+.table td {
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--spacing-3) var(--spacing-4);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table th {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.table tbody tr {
+  transition: background-color var(--transition-fast);
+}
+
+.table tbody tr:hover {
+  background: color-mix(in srgb, var(--color-surface) 65%, transparent);
+}
+
+.table th:last-child,
+.table td:last-child {
+  background: var(--color-canvas);
+  position: sticky;
+  right: 0;
+  text-align: right;
+  width: 4rem;
+}
+
+.table tbody tr:hover td:last-child {
+  background: var(--color-surface);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.skeleton {
+  height: 1rem;
+  width: min(9rem, 90%);
+}
+
+.empty {
+  align-items: center;
+  display: grid;
+  gap: var(--spacing-3);
+  justify-items: center;
+  min-height: 12rem;
+  padding: var(--spacing-8);
+  text-align: center;
+}
+
+.empty span {
+  background: var(--color-primary);
+  border-radius: var(--border-radius-full);
+  height: 0.4rem;
+  width: 0.4rem;
+}

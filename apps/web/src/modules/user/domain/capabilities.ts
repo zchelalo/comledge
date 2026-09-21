@@ -5,6 +5,7 @@ export const Capability = {
   ArticleTypeManage: 'article_type.manage',
   RoleManage: 'role.manage',
   SectionManage: 'section.manage',
+  SystemAdmin: 'system.admin',
   UserManage: 'user.manage',
 } as const
 

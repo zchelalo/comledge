@@ -1,0 +1,84 @@
+import { expect, type Page, test } from '@playwright/test'
+
+const admin = {
+  id: '01995ac1-bbe4-7ef2-a3c1-f718f3682a01',
+  email: 'admin@example.com',
+  first_name: 'Admin',
+  second_name: '',
+  first_last_name: 'User',
+  second_last_name: '',
+  display_name: 'Admin User',
+  created_at: '2026-09-19T10:00:00Z',
+  updated_at: '2026-09-19T10:00:00Z',
+}
+
+const managedUser = {
+  ...admin,
+  id: '01995ac1-bbe4-7ef2-a3c1-f718f3682a02',
+  email: 'ada@example.com',
+  first_name: 'Ada',
+  first_last_name: 'Lovelace',
+  display_name: 'Ada Lovelace',
+}
+
+async function mockUserApi(page: Page) {
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/v1/users/me') {
+      await route.fulfill({ json: { data: { user: admin } } })
+      return
+    }
+    if (url.pathname === '/api/v1/users/me/capabilities') {
+      await route.fulfill({
+        json: {
+          data: {
+            capabilities: [
+              'user.manage',
+              'role.manage',
+              'section.manage',
+              'article_type.manage',
+              'article_level.manage',
+            ],
+          },
+        },
+      })
+      return
+    }
+    if (url.pathname === '/api/v1/users') {
+      await route.fulfill({
+        json: {
+          data: { users: [admin, managedUser] },
+          meta: { page_size: 20 },
+        },
+      })
+      return
+    }
+    if (url.pathname === '/api/v1/roles') {
+      await route.fulfill({ json: { data: { roles: [] } } })
+      return
+    }
+    if (url.pathname === '/api/v1/permissions') {
+      await route.fulfill({ json: { data: { permissions: [] } } })
+      return
+    }
+    await route.fulfill({ json: { data: {} } })
+  })
+}
+
+test('user administration list and create view are responsive', async ({ page }) => {
+  await mockUserApi(page)
+  await page.addInitScript(() => {
+    window.localStorage.setItem('comledge.web.language', 'es')
+  })
+  await page.goto('/users')
+
+  await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible()
+  await expect(page.getByText('Ada Lovelace')).toBeVisible()
+  await page.getByRole('button', { name: 'Crear usuario' }).click()
+  await expect(page).toHaveURL(/\/users\/new$/)
+  await expect(page.getByRole('heading', { name: 'Crear usuario' })).toBeVisible()
+
+  await page.setViewportSize({ height: 812, width: 375 })
+  await expect(page.locator('#create-user-email')).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Crear usuario' }).last()).toBeVisible()
+})

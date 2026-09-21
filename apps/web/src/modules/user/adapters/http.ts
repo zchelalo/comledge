@@ -1,6 +1,15 @@
 import { capabilitiesSchema } from '@/modules/user/domain/capabilities'
-import { userSchema } from '@/modules/user/domain/types'
+import {
+  assignedPermissionSchema,
+  assignedRoleSchema,
+  permissionSchema,
+  roleSchema,
+  type UserCreateInput,
+  type UserProfileInput,
+  userSchema,
+} from '@/modules/user/domain/types'
 import { apiRequest } from '@/shared/http/client'
+import type { CursorMeta } from '@/shared/http/types'
 
 export const userApi = {
   async me(signal?: AbortSignal) {
@@ -16,5 +25,123 @@ export const userApi = {
       signal,
     })
     return capabilitiesSchema.parse(envelope.data?.capabilities)
+  },
+  async list(
+    options: {
+      cursor?: string
+      limit?: number
+      search?: string
+      status: 'active' | 'inactive'
+    },
+    signal?: AbortSignal,
+  ) {
+    const search = new URLSearchParams({
+      limit: String(options.limit ?? 20),
+      status: options.status,
+    })
+    if (options.cursor) search.set('cursor', options.cursor)
+    if (options.search) search.set('search', options.search)
+    const envelope = await apiRequest<{ users: unknown }, CursorMeta>({
+      path: `/api/v1/users?${search.toString()}`,
+      signal,
+    })
+    return {
+      meta: envelope.meta ?? {},
+      users: userSchema.array().parse(envelope.data?.users),
+    }
+  },
+  async get(id: string, signal?: AbortSignal) {
+    const envelope = await apiRequest<{ user: unknown }>({
+      path: `/api/v1/users/${id}`,
+      signal,
+    })
+    return userSchema.parse(envelope.data?.user)
+  },
+  async create(input: UserCreateInput) {
+    const envelope = await apiRequest<{
+      generated_password: unknown
+      user: unknown
+    }>({ body: input, method: 'POST', path: '/api/v1/users' })
+    return {
+      generatedPassword: String(envelope.data?.generated_password ?? ''),
+      user: userSchema.parse(envelope.data?.user),
+    }
+  },
+  async update(id: string, input: UserProfileInput) {
+    await apiRequest({
+      body: input,
+      method: 'PATCH',
+      path: `/api/v1/users/${id}`,
+    })
+  },
+  async deactivate(id: string) {
+    await apiRequest({ method: 'DELETE', path: `/api/v1/users/${id}` })
+  },
+  async restore(id: string) {
+    await apiRequest({ method: 'POST', path: `/api/v1/users/${id}/restore` })
+  },
+  async rotatePassword(id: string) {
+    const envelope = await apiRequest<{ generated_password: unknown }>({
+      method: 'POST',
+      path: `/api/v1/users/${id}/password`,
+    })
+    return String(envelope.data?.generated_password ?? '')
+  },
+  async roles(signal?: AbortSignal) {
+    const envelope = await apiRequest<{ roles: unknown }>({
+      path: '/api/v1/roles?limit=100',
+      signal,
+    })
+    return roleSchema.array().parse(envelope.data?.roles)
+  },
+  async permissions(signal?: AbortSignal) {
+    const envelope = await apiRequest<{ permissions: unknown }>({
+      path: '/api/v1/permissions?limit=100',
+      signal,
+    })
+    return permissionSchema.array().parse(envelope.data?.permissions)
+  },
+  async assignedRoles(id: string, signal?: AbortSignal) {
+    const envelope = await apiRequest<{ roles: unknown }>({
+      path: `/api/v1/users/${id}/roles`,
+      signal,
+    })
+    return assignedRoleSchema.array().parse(envelope.data?.roles)
+  },
+  async assignedPermissions(id: string, signal?: AbortSignal) {
+    const envelope = await apiRequest<{ permissions: unknown }>({
+      path: `/api/v1/users/${id}/permissions`,
+      signal,
+    })
+    return assignedPermissionSchema.array().parse(envelope.data?.permissions)
+  },
+  async assignRole(userId: string, roleId: string) {
+    await apiRequest({
+      method: 'PUT',
+      path: `/api/v1/users/${userId}/roles/${roleId}`,
+    })
+  },
+  async removeRole(userId: string, roleId: string) {
+    await apiRequest({
+      method: 'DELETE',
+      path: `/api/v1/users/${userId}/roles/${roleId}`,
+    })
+  },
+  async setPermission(
+    userId: string,
+    permissionId: string,
+    effect: 'allow' | 'deny',
+  ) {
+    await apiRequest({
+      body: { effect },
+      method: 'PUT',
+      path: `/api/v1/users/${userId}/permissions/${permissionId}`,
+    })
+  },
+  async removePermission(userId: string, permissionId: string) {
+    await apiRequest({
+      method: 'DELETE',
+      path: `/api/v1/users/${userId}/permissions/${permissionId}`,
+    })
   },
 }

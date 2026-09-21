@@ -1,0 +1,87 @@
+.root,
+.section,
+.heading {
+  display: grid;
+}
+
+.root {
+  gap: var(--spacing-10);
+}
+
+.section {
+  gap: var(--spacing-4);
+}
+
+.heading {
+  gap: var(--spacing-1);
+}
+
+.heading > p,
+.muted {
+  color: var(--color-muted);
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+.roles,
+.permissions {
+  border-top: 1px solid var(--color-border);
+}
+
+.role,
+.permission {
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  gap: var(--spacing-4);
+  min-height: 4rem;
+  padding: var(--spacing-3) 0;
+}
+
+.role input {
+  accent-color: var(--color-primary);
+  height: 1.1rem;
+  width: 1.1rem;
+}
+
+.role > span,
+.permission > div {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.permission {
+  justify-content: space-between;
+}
+
+.permission > div {
+  max-width: 42rem;
+}
+
+.permission select {
+  background: var(--color-control);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--border-radius-sm);
+  color: var(--color-foreground);
+  min-height: 40px;
+  padding: var(--spacing-2) var(--spacing-3);
+}
+
+.permission select:focus-visible,
+.role input:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .permission {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .permission select {
+    width: 100%;
+  }
+}

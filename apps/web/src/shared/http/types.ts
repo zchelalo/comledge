@@ -7,6 +7,6 @@ export type ApiEnvelope<TData, TMeta = undefined> = {
 
 export type CursorMeta = {
   next_cursor?: string
+  page_size?: number
   prev_cursor?: string
-  limit?: number
 }

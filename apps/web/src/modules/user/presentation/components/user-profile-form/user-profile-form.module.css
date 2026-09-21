@@ -1,0 +1,33 @@
+.root {
+  display: grid;
+  gap: var(--spacing-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.field,
+.fieldWide {
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+.fieldWide,
+.actions,
+.error {
+  grid-column: 1 / -1;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--spacing-2);
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+@media (max-width: 640px) {
+  .root {
+    grid-template-columns: 1fr;
+  }
+}

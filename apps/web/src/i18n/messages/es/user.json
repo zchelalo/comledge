@@ -1,0 +1,110 @@
+{
+  "list": {
+    "title": "Usuarios",
+    "description": "Administra las personas que pueden entrar al espacio de conocimiento y su acceso global.",
+    "searchPlaceholder": "Buscar por nombre o correo",
+    "searchLabel": "Buscar usuarios",
+    "statusLabel": "Estado de usuarios",
+    "empty": "No hay usuarios que coincidan con estos filtros",
+    "pageSize": "Hasta {{count}} usuarios por página"
+  },
+  "create": {
+    "title": "Crear usuario",
+    "description": "Crea su perfil y configura el acceso inicial. La contraseña se mostrará una sola vez."
+  },
+  "edit": {
+    "description": "Perfil y acceso de {{email}}"
+  },
+  "status": {
+    "active": "Activos",
+    "inactive": "Inactivos"
+  },
+  "state": {
+    "active": "Activo",
+    "inactive": "Inactivo"
+  },
+  "table": {
+    "name": "Nombre",
+    "email": "Correo",
+    "created": "Creado",
+    "status": "Estado"
+  },
+  "actions": {
+    "open": "Abrir acciones de {{name}}",
+    "create": "Crear usuario",
+    "edit": "Editar",
+    "deactivate": "Desactivar",
+    "restore": "Activar",
+    "retry": "Reintentar",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "cancel": "Cancelar",
+    "save": "Guardar cambios",
+    "backToUsers": "Volver a usuarios",
+    "rotatePassword": "Generar nueva contraseña"
+  },
+  "form": {
+    "profileTitle": "Perfil",
+    "profileDescription": "Actualiza el nombre estructurado y el correo de acceso.",
+    "email": "Correo electrónico",
+    "firstName": "Primer nombre",
+    "secondName": "Segundo nombre",
+    "firstLastName": "Primer apellido",
+    "secondLastName": "Segundo apellido",
+    "validation": "Revisa los campos obligatorios y sus formatos."
+  },
+  "access": {
+    "rolesTitle": "Roles",
+    "rolesDescription": "Los roles agrupan permisos administrados por la organización.",
+    "permissionsTitle": "Permisos directos",
+    "permissionsDescription": "Una regla directa tiene prioridad sobre las reglas heredadas de roles.",
+    "loading": "Cargando información de acceso…",
+    "loadFailed": "No pudimos cargar el catálogo de acceso.",
+    "unset": "Heredar",
+    "allow": "Permitir",
+    "deny": "Denegar"
+  },
+  "security": {
+    "title": "Seguridad y estado",
+    "description": "Las acciones de esta sección se auditan y pueden cerrar sesiones activas."
+  },
+  "confirm": {
+    "deactivate": {
+      "title": "Desactivar usuario",
+      "description": "{{name}} perderá el acceso y sus sesiones persistentes se revocarán. Podrás activarlo después."
+    },
+    "restore": {
+      "title": "Activar usuario",
+      "description": "{{name}} recuperará el acceso con sus roles y permisos existentes."
+    },
+    "rotate": {
+      "title": "Generar nueva contraseña",
+      "description": "La contraseña anterior dejará de funcionar y se revocarán las sesiones persistentes de {{name}}.",
+      "emailPrompt": "Escribe el correo exacto del usuario para confirmar.",
+      "emailLabel": "Correo de confirmación"
+    }
+  },
+  "password": {
+    "title": "Contraseña temporal",
+    "description": "Compártela por un canal seguro con la persona indicada.",
+    "label": "Contraseña generada",
+    "copy": "Copiar",
+    "copied": "Copiada",
+    "warning": "Esta contraseña no volverá a mostrarse. Si se pierde, genera una nueva desde la vista de edición.",
+    "done": "Ya la guardé"
+  },
+  "feedback": {
+    "updated": "El perfil se actualizó.",
+    "accessUpdated": "El acceso se actualizó.",
+    "deactivated": "El usuario se desactivó.",
+    "restored": "El usuario se activó.",
+    "loadFailed": "No pudimos cargar los usuarios.",
+    "requestFailed": "No pudimos completar la operación.",
+    "emailTaken": "Ese correo ya pertenece a un usuario activo.",
+    "emailBelongsToInactive": "Ese correo pertenece a un usuario inactivo. Actívalo desde el filtro Inactivos.",
+    "lastSuperadmin": "No puedes desactivar ni quitar permisos al último administrador del sistema.",
+    "cannotDeactivateSelf": "No puedes desactivar tu propio usuario.",
+    "cannotRotateOwnPassword": "No puedes generar tu propia contraseña desde Administración.",
+    "systemAdminRequiresSuperadmin": "Solo otro administrador del sistema puede realizar esta operación."
+  }
+}

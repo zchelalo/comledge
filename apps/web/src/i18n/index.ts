@@ -4,8 +4,10 @@ import { z } from 'zod'
 import { en as zodEn, es as zodEs } from 'zod/locales'
 import authEn from '@/i18n/messages/en/auth.json'
 import commonEn from '@/i18n/messages/en/common.json'
+import userEn from '@/i18n/messages/en/user.json'
 import authEs from '@/i18n/messages/es/auth.json'
 import commonEs from '@/i18n/messages/es/common.json'
+import userEs from '@/i18n/messages/es/user.json'
 import { Namespace } from '@/i18n/namespace'
 
 const STORAGE_KEY = 'comledge.web.language'
@@ -23,8 +25,16 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
   lng: window.localStorage.getItem(STORAGE_KEY) ?? 'es',
   resources: {
-    en: { [Namespace.Auth]: authEn, [Namespace.Common]: commonEn },
-    es: { [Namespace.Auth]: authEs, [Namespace.Common]: commonEs },
+    en: {
+      [Namespace.Auth]: authEn,
+      [Namespace.Common]: commonEn,
+      [Namespace.User]: userEn,
+    },
+    es: {
+      [Namespace.Auth]: authEs,
+      [Namespace.Common]: commonEs,
+      [Namespace.User]: userEs,
+    },
   },
 })
 

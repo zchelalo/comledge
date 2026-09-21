@@ -1,0 +1,110 @@
+{
+  "list": {
+    "title": "Users",
+    "description": "Manage the people who can enter the knowledge workspace and their global access.",
+    "searchPlaceholder": "Search by name or email",
+    "searchLabel": "Search users",
+    "statusLabel": "User status",
+    "empty": "No users match these filters",
+    "pageSize": "Up to {{count}} users per page"
+  },
+  "create": {
+    "title": "Create user",
+    "description": "Create a profile and configure initial access. The password will be shown once."
+  },
+  "edit": {
+    "description": "Profile and access for {{email}}"
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "state": {
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "table": {
+    "name": "Name",
+    "email": "Email",
+    "created": "Created",
+    "status": "Status"
+  },
+  "actions": {
+    "open": "Open actions for {{name}}",
+    "create": "Create user",
+    "edit": "Edit",
+    "deactivate": "Deactivate",
+    "restore": "Activate",
+    "retry": "Retry",
+    "previous": "Previous",
+    "next": "Next",
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "backToUsers": "Back to users",
+    "rotatePassword": "Generate new password"
+  },
+  "form": {
+    "profileTitle": "Profile",
+    "profileDescription": "Update the structured name and sign-in email.",
+    "email": "Email address",
+    "firstName": "First name",
+    "secondName": "Middle name",
+    "firstLastName": "First last name",
+    "secondLastName": "Second last name",
+    "validation": "Review the required fields and their formats."
+  },
+  "access": {
+    "rolesTitle": "Roles",
+    "rolesDescription": "Roles group permissions managed by the organization.",
+    "permissionsTitle": "Direct permissions",
+    "permissionsDescription": "A direct rule takes precedence over rules inherited from roles.",
+    "loading": "Loading access information…",
+    "loadFailed": "We could not load the access catalog.",
+    "unset": "Inherit",
+    "allow": "Allow",
+    "deny": "Deny"
+  },
+  "security": {
+    "title": "Security and status",
+    "description": "Actions in this section are audited and may close active sessions."
+  },
+  "confirm": {
+    "deactivate": {
+      "title": "Deactivate user",
+      "description": "{{name}} will lose access and their persistent sessions will be revoked. You can activate them later."
+    },
+    "restore": {
+      "title": "Activate user",
+      "description": "{{name}} will regain access with their existing roles and permissions."
+    },
+    "rotate": {
+      "title": "Generate new password",
+      "description": "The previous password will stop working and {{name}}'s persistent sessions will be revoked.",
+      "emailPrompt": "Enter the user's exact email to confirm.",
+      "emailLabel": "Confirmation email"
+    }
+  },
+  "password": {
+    "title": "Temporary password",
+    "description": "Share it with the intended person through a secure channel.",
+    "label": "Generated password",
+    "copy": "Copy",
+    "copied": "Copied",
+    "warning": "This password will not be shown again. If it is lost, generate a new one from the edit view.",
+    "done": "I saved it"
+  },
+  "feedback": {
+    "updated": "The profile was updated.",
+    "accessUpdated": "Access was updated.",
+    "deactivated": "The user was deactivated.",
+    "restored": "The user was activated.",
+    "loadFailed": "We could not load the users.",
+    "requestFailed": "We could not complete the operation.",
+    "emailTaken": "That email already belongs to an active user.",
+    "emailBelongsToInactive": "That email belongs to an inactive user. Activate it from the Inactive filter.",
+    "lastSuperadmin": "You cannot deactivate or remove permissions from the last system administrator.",
+    "cannotDeactivateSelf": "You cannot deactivate your own user.",
+    "cannotRotateOwnPassword": "You cannot generate your own password from Administration.",
+    "systemAdminRequiresSuperadmin": "Only another system administrator can perform this operation."
+  }
+}

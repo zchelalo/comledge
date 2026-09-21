@@ -1,0 +1,137 @@
+.root {
+  margin: 0 auto;
+  max-width: 80rem;
+  padding: clamp(2rem, 6vw, 5rem);
+}
+
+.content {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+
+.toolbar {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-4);
+  justify-content: space-between;
+  margin-bottom: var(--spacing-4);
+}
+
+.toolbar > :first-child {
+  max-width: 24rem;
+  width: 100%;
+}
+
+.statusSwitch {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-sm);
+  display: inline-flex;
+  margin: 0;
+  min-width: 0;
+  padding: var(--spacing-1);
+}
+
+.statusSwitch legend {
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  width: 1px;
+}
+
+.statusSwitch button {
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--border-radius-sm) - 2px);
+  color: var(--color-muted);
+  min-height: 36px;
+  padding: var(--spacing-2) var(--spacing-4);
+}
+
+.statusSwitch button.isActive {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  box-shadow: var(--shadow-sm);
+}
+
+.statusSwitch button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.identity {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.mobileEmail {
+  color: var(--color-muted);
+  display: none;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.pagination,
+.pagination > div,
+.dialogActions {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-3);
+}
+
+.pagination {
+  justify-content: space-between;
+  margin-top: var(--spacing-4);
+}
+
+.dialogActions {
+  justify-content: flex-end;
+}
+
+.error {
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  justify-content: space-between;
+  min-height: 9rem;
+  padding: var(--spacing-6);
+}
+
+@media (max-width: 768px) {
+  .root {
+    padding: var(--spacing-6) var(--spacing-4);
+  }
+
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .toolbar > :first-child,
+  .statusSwitch {
+    max-width: none;
+    width: 100%;
+  }
+
+  .statusSwitch button {
+    flex: 1;
+  }
+
+  .mobileEmail {
+    display: block;
+  }
+
+  .pagination {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .pagination > div,
+  .pagination button {
+    flex: 1;
+  }
+}
