@@ -9,6 +9,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/deactivate"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/get"
 	userlist "github.com/zchelalo/comledge/apps/api/internal/modules/user/application/list"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listselfcapabilities"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removepermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removerole"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setpermission"
@@ -92,6 +93,28 @@ func (handler *Handler) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 		w,
 		http.StatusOK,
 		map[string]any{"user": toUser(result)},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
+}
+
+func (handler *Handler) ListCurrentUserCapabilities(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	capabilities, err := handler.listSelfCapabilitiesUC.Execute(
+		r.Context(),
+		listselfcapabilities.Command{ActorID: actorID},
+	)
+	if err != nil {
+		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+		return
+	}
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"capabilities": capabilities},
 		nil,
 		middleware.RequestIDFrom(r.Context()),
 	)

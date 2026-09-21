@@ -16,6 +16,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listpermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listrolepermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listroles"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listselfcapabilities"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listuserpermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listuserroles"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removepermission"
@@ -129,10 +130,11 @@ func wireUser(
 			deps.transactions,
 			deps.clock,
 		),
-		ListPermissions:     listpermissions.New(permissionStore, authorizer),
-		ListUserPermissions: listuserpermissions.New(users, grants, authorizer),
-		ListUserRoles:       listuserroles.New(users, grants, authorizer),
-		ListRolePermissions: listrolepermissions.New(roles, rolePermissions, authorizer),
+		ListPermissions:      listpermissions.New(permissionStore, authorizer),
+		ListUserPermissions:  listuserpermissions.New(users, grants, authorizer),
+		ListUserRoles:        listuserroles.New(users, grants, authorizer),
+		ListRolePermissions:  listrolepermissions.New(roles, rolePermissions, authorizer),
+		ListSelfCapabilities: listselfcapabilities.New(authorizer),
 	}
 	return userhttp.NewRouter(userhttp.NewHandler(useCases, int32(cfg.PaginatorLimitDefault)), mdw), nil
 }

@@ -1,0 +1,22 @@
+.root {
+  margin: 0 auto;
+  max-width: 80rem;
+  padding: clamp(2rem, 6vw, 5rem);
+}
+
+.root h1 {
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.marker {
+  background: var(--color-primary);
+  height: 2px;
+  margin-bottom: var(--spacing-6);
+  width: 3rem;
+}
+
+.description {
+  color: var(--color-muted);
+  margin-top: var(--spacing-4);
+}

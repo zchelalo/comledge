@@ -39,3 +39,29 @@ func TestScopesReturnsStableOrder(t *testing.T) {
 		t.Fatalf("Scopes(%q) = %v", SystemAdmin, got)
 	}
 }
+
+func TestGlobalKeysReturnsOnlyGloballyApplicableCatalogEntries(t *testing.T) {
+	keys := GlobalKeys()
+	if len(keys) == 0 || keys[0] != SystemAdmin {
+		t.Fatalf("GlobalKeys() = %v", keys)
+	}
+	seen := make(map[string]struct{}, len(keys))
+	for _, key := range keys {
+		if _, exists := seen[key]; exists {
+			t.Fatalf("duplicate key %q", key)
+		}
+		seen[key] = struct{}{}
+		if !AllowsScope(key, ScopeGlobalUser) && !AllowsScope(key, ScopeGlobalRole) {
+			t.Fatalf("non-global key %q", key)
+		}
+	}
+	expected := 0
+	for key := range scopes {
+		if AllowsScope(key, ScopeGlobalUser) || AllowsScope(key, ScopeGlobalRole) {
+			expected++
+		}
+	}
+	if len(keys) != expected {
+		t.Fatalf("GlobalKeys() returned %d keys, want %d", len(keys), expected)
+	}
+}

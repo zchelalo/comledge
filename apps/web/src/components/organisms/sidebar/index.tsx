@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isNavigationItemActive } from '@/app/navigation'
 import { Button } from '@/components/atoms/button'
 import { Text } from '@/components/atoms/text'
 import styles from '@/components/organisms/sidebar/sidebar.module.css'
@@ -21,10 +22,14 @@ import { Namespace } from '@/i18n/namespace'
 import { useSignOutMutation } from '@/modules/auth/application/session'
 
 export type SidebarNavItem = { icon?: LucideIcon; label: string; to: string }
+export type SidebarNavGroup = {
+  items: readonly SidebarNavItem[]
+  label: string
+}
 
 type Props = {
   collapsed: boolean
-  navigationItems: readonly SidebarNavItem[]
+  navigationGroups: readonly SidebarNavGroup[]
   onToggle: () => void
   onToggleLanguage: () => void
   onToggleTheme: () => void
@@ -33,7 +38,7 @@ type Props = {
 
 export function Sidebar({
   collapsed,
-  navigationItems,
+  navigationGroups,
   onToggle,
   onToggleLanguage,
   onToggleTheme,
@@ -77,26 +82,41 @@ export function Sidebar({
     </div>
   )
 
-  const renderLinks = (showLabels: boolean) =>
-    navigationItems.map((item) => {
-      const Icon = item.icon ?? House
+  const renderGroups = (showLabels: boolean) =>
+    navigationGroups.map((group) => (
+      <div key={group.label} className={styles.navigationGroup}>
+        {showLabels ? (
+          <Text
+            className={styles.groupLabel}
+            typographySize='small'
+            typographyWeight='medium'
+          >
+            {group.label}
+          </Text>
+        ) : null}
+        <div className={styles.navigationLinks}>
+          {group.items.map((item) => {
+            const Icon = item.icon ?? House
 
-      return (
-        <Link
-          key={item.to}
-          to={item.to}
-          className={clsx(
-            styles.navLink,
-            pathname === item.to && styles.isActive,
-          )}
-          aria-label={showLabels ? undefined : item.label}
-          onClick={() => setMobileOpen(false)}
-        >
-          <Icon />
-          {showLabels ? <Text variant='span'>{item.label}</Text> : null}
-        </Link>
-      )
-    })
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={clsx(
+                  styles.navLink,
+                  isNavigationItemActive(pathname, item.to) && styles.isActive,
+                )}
+                aria-label={showLabels ? undefined : item.label}
+                onClick={() => setMobileOpen(false)}
+              >
+                <Icon />
+                {showLabels ? <Text variant='span'>{item.label}</Text> : null}
+              </Link>
+            )
+          })}
+        </div>
+      </div>
+    ))
 
   return (
     <>
@@ -107,7 +127,7 @@ export function Sidebar({
             <strong className={styles.brandName}>{t('appName')}</strong>
           ) : null}
         </div>
-        <nav className={styles.navigation}>{renderLinks(!collapsed)}</nav>
+        <nav className={styles.navigation}>{renderGroups(!collapsed)}</nav>
         {renderUtilityButtons(!collapsed)}
         <button
           type='button'
@@ -148,7 +168,7 @@ export function Sidebar({
             >
               <X />
             </button>
-            <nav className={styles.navigation}>{renderLinks(true)}</nav>
+            <nav className={styles.navigation}>{renderGroups(true)}</nav>
             <div className={styles.mobileUtilities}>
               {renderUtilityButtons(true)}
             </div>

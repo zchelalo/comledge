@@ -10,6 +10,27 @@ const (
 	ScopeArticle      Scope = "article"
 )
 
+var catalogOrder = []string{
+	SystemAdmin,
+	ArticleCreate,
+	ArticleView,
+	ArticleEdit,
+	ArticlePublish,
+	ArticleArchive,
+	ArticleDelete,
+	ArticleManagePermissions,
+	ArticleViewAudit,
+	ArticleReassignOwner,
+	ArticleExport,
+	ArticleAssign,
+	ArticleChangeStatus,
+	UserManage,
+	RoleManage,
+	SectionManage,
+	ArticleTypeManage,
+	ArticleLevelManage,
+}
+
 var scopeOrder = []Scope{
 	ScopeGlobalUser,
 	ScopeGlobalRole,
@@ -156,6 +177,16 @@ func Scopes(key string) []Scope {
 	for _, scope := range scopeOrder {
 		if _, ok := allowed[scope]; ok {
 			result = append(result, scope)
+		}
+	}
+	return result
+}
+
+func GlobalKeys() []string {
+	result := make([]string, 0, len(catalogOrder))
+	for _, key := range catalogOrder {
+		if AllowsScope(key, ScopeGlobalUser) || AllowsScope(key, ScopeGlobalRole) {
+			result = append(result, key)
 		}
 	}
 	return result

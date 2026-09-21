@@ -10,6 +10,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listpermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listrolepermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listroles"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listselfcapabilities"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listuserpermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listuserroles"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removepermission"
@@ -44,6 +45,7 @@ type Handler struct {
 	listUserPermissionsUC  *listuserpermissions.UseCase
 	listUserRolesUC        *listuserroles.UseCase
 	listRolePermissionsUC  *listrolepermissions.UseCase
+	listSelfCapabilitiesUC *listselfcapabilities.UseCase
 	defaultLimit           int32
 }
 
@@ -68,6 +70,7 @@ type UseCases struct {
 	ListUserPermissions  *listuserpermissions.UseCase
 	ListUserRoles        *listuserroles.UseCase
 	ListRolePermissions  *listrolepermissions.UseCase
+	ListSelfCapabilities *listselfcapabilities.UseCase
 }
 
 func NewHandler(useCases UseCases, defaultLimit int32) *Handler {
@@ -91,6 +94,7 @@ func NewHandler(useCases UseCases, defaultLimit int32) *Handler {
 		listPermissionsUC:      useCases.ListPermissions,
 		defaultLimit:           defaultLimit,
 		listUserPermissionsUC:  useCases.ListUserPermissions, listUserRolesUC: useCases.ListUserRoles,
-		listRolePermissionsUC: useCases.ListRolePermissions,
+		listRolePermissionsUC:  useCases.ListRolePermissions,
+		listSelfCapabilitiesUC: useCases.ListSelfCapabilities,
 	}
 }

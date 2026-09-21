@@ -4,6 +4,10 @@
   padding: clamp(2rem, 6vw, 5rem);
 }
 
+.header {
+  max-width: 50rem;
+}
+
 .root h1 {
   letter-spacing: -0.045em;
   line-height: 1;
@@ -11,6 +15,55 @@
 .description {
   color: var(--color-muted);
   margin-top: var(--spacing-3);
+}
+
+.collections {
+  display: grid;
+  gap: var(--spacing-12);
+  margin-top: clamp(3rem, 7vw, 6rem);
+}
+
+.collection {
+  display: grid;
+  gap: var(--spacing-6);
+}
+
+.collectionHeader {
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+.collectionHeader h2 {
+  letter-spacing: -0.025em;
+}
+
+.collectionDescription,
+.emptyHint {
+  color: var(--color-muted);
+}
+
+.emptyState {
+  align-items: center;
+  background: color-mix(
+    in srgb,
+    var(--color-background) 66%,
+    var(--color-canvas)
+  );
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-md);
+  display: grid;
+  justify-items: center;
+  min-height: 10rem;
+  padding: var(--spacing-8);
+  text-align: center;
+}
+
+.emptyMarker {
+  background: var(--color-primary);
+  border-radius: var(--border-radius-full);
+  height: 0.4rem;
+  margin-bottom: var(--spacing-3);
+  width: 0.4rem;
 }
 @media (max-width: 768px) {
   .root {

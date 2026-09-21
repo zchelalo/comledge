@@ -40,38 +40,55 @@ func NewChecker(
 }
 
 func (c *Checker) Check(ctx context.Context, userID domain.UserID, key string) error {
-	log := middleware.LoggerFrom(ctx)
 	grants, err := c.reader.GlobalRules(ctx, userID)
 	if err != nil {
 		return err
 	}
-	if key != "system.admin" && decision(grants.Direct, "system.admin") == enums.PermissionEffectAllow {
+	if allows(grants, key) {
 		return nil
+	}
+	logDenied(ctx, userID, key)
+	return ErrForbidden
+}
+
+func (c *Checker) Capabilities(
+	ctx context.Context,
+	userID domain.UserID,
+	keys []string,
+) ([]string, error) {
+	grants, err := c.reader.GlobalRules(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]string, 0, len(keys))
+	for _, key := range keys {
+		if allows(grants, key) {
+			result = append(result, key)
+		}
+	}
+	return result, nil
+}
+
+func allows(grants Grants, key string) bool {
+	if key != "system.admin" && decision(grants.Direct, "system.admin") == enums.PermissionEffectAllow {
+		return true
 	}
 	if key == "system.admin" {
-		if decision(grants.Direct, key) == enums.PermissionEffectAllow {
-			return nil
-		}
-		log.Warn(
-			"global authorization denied",
-			zap.String("stage", "authorize"),
-			zap.String("actor_id", userID.String()),
-			zap.String("permission", key),
-		)
-		return ErrForbidden
+		return decision(grants.Direct, key) == enums.PermissionEffectAllow
 	}
-	if direct := decision(grants.Direct, key); direct == enums.PermissionEffectAllow {
-		return nil
-	} else if direct == enums.PermissionEffectDeny || roleDecision(grants, key) != enums.PermissionEffectAllow {
-		log.Warn(
-			"global authorization denied",
-			zap.String("stage", "authorize"),
-			zap.String("actor_id", userID.String()),
-			zap.String("permission", key),
-		)
-		return ErrForbidden
+	if direct := decision(grants.Direct, key); direct != "" {
+		return direct == enums.PermissionEffectAllow
 	}
-	return nil
+	return roleDecision(grants, key) == enums.PermissionEffectAllow
+}
+
+func logDenied(ctx context.Context, userID domain.UserID, key string) {
+	middleware.LoggerFrom(ctx).Warn(
+		"global authorization denied",
+		zap.String("stage", "authorize"),
+		zap.String("actor_id", userID.String()),
+		zap.String("permission", key),
+	)
 }
 
 func roleDecision(grants Grants, key string) enums.PermissionEffect {

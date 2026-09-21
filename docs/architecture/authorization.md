@@ -53,7 +53,22 @@ Authorization must be applied before returning lists, search results, versions,
 exports, references, backlinks, or audit data. The API must not reveal the
 existence, title, content, or metadata of an inaccessible article.
 
+Article lists load global, type, and level rules once per request, then load only
+article-scoped rules for each candidate page. List SQL applies an over-inclusive
+ALLOW-only candidate filter; the application checker remains responsible for
+the canonical precedence and removes false positives caused by a more specific
+deny. Persistence queries must not perform one authorization query per article
+or independently implement deny precedence. Normal partial-page refills are
+bounded to three candidate batches. A separate, higher budget continues through
+fully denied batches until the first visible article or SQL exhaustion. Only
+exhausting that higher safety budget returns an unavailable error, avoiding both
+unbounded database work and ambiguous empty pages with continuation cursors.
+
 Soft-deleted users and roles do not contribute permissions.
+
+`GET /users/me/capabilities` exposes the actor's effective global capabilities
+for navigation and other UI affordances. It is not an authorization boundary;
+every API operation still performs its own authorization check.
 
 Users may read and update their own profile without `user.manage`. Self-service
 updates cannot change email unless the actor also has `user.manage`. Reading or

@@ -16,15 +16,56 @@ export function HomePage() {
   const { t } = useTranslation(Namespace.Common)
   const { data } = useCurrentUserQuery()
   const displayName = getUserDisplayName(data)
+  const collections = [
+    {
+      description: t('continueArticlesDescription'),
+      title: t('continueArticles'),
+    },
+    {
+      description: t('myArticlesDescription'),
+      title: t('myArticles'),
+    },
+    {
+      description: t('contributedArticlesDescription'),
+      title: t('contributedArticles'),
+    },
+  ]
 
   return (
     <main className={styles.root}>
-      <Title typographySize='extraLarge3' typographyWeight='bold'>
-        {t('welcomeTitle', { name: displayName })}
-      </Title>
-      <Text typographySize='large' className={styles.description}>
-        {t('welcomeDescription')}
-      </Text>
+      <header className={styles.header}>
+        <Title typographySize='extraLarge3' typographyWeight='bold'>
+          {t('welcomeTitle', { name: displayName })}
+        </Title>
+        <Text typographySize='large' className={styles.description}>
+          {t('welcomeDescription')}
+        </Text>
+      </header>
+      <div className={styles.collections}>
+        {collections.map((collection) => (
+          <section key={collection.title} className={styles.collection}>
+            <div className={styles.collectionHeader}>
+              <Title
+                variant='h2'
+                typographySize='extraLarge'
+                typographyWeight='bold'
+              >
+                {collection.title}
+              </Title>
+              <Text className={styles.collectionDescription}>
+                {collection.description}
+              </Text>
+            </div>
+            <div className={styles.emptyState}>
+              <span className={styles.emptyMarker} aria-hidden='true' />
+              <Text typographyWeight='medium'>{t('articlesEmpty')}</Text>
+              <Text className={styles.emptyHint} typographySize='small'>
+                {t('articlesEmptyHint')}
+              </Text>
+            </div>
+          </section>
+        ))}
+      </div>
     </main>
   )
 }
