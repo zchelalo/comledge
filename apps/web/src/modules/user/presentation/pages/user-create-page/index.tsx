@@ -67,7 +67,12 @@ export function UserCreatePage() {
         className={styles.back}
         onClick={() =>
           void navigate({
-            search: { cursor: undefined, q: undefined, status: 'active' },
+            search: {
+              cursor: undefined,
+              limit: 20,
+              q: undefined,
+              status: 'active',
+            },
             to: '/users',
           })
         }
@@ -118,7 +123,12 @@ export function UserCreatePage() {
             appearance='outlined'
             onClick={() =>
               void navigate({
-                search: { cursor: undefined, q: undefined, status: 'active' },
+                search: {
+                  cursor: undefined,
+                  limit: 20,
+                  q: undefined,
+                  status: 'active',
+                },
                 to: '/users',
               })
             }

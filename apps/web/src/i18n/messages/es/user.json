@@ -10,7 +10,8 @@
     "showingActive": "Mostrando usuarios activos",
     "showingInactive": "Mostrando usuarios inactivos",
     "empty": "No hay usuarios que coincidan con estos filtros",
-    "pageSize": "Hasta {{count}} usuarios por página"
+    "pageSize": "Hasta {{count}} usuarios por página",
+    "pageSizeLabel": "Por página"
   },
   "create": {
     "title": "Crear usuario",

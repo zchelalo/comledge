@@ -47,18 +47,21 @@ export function UsersPage() {
     select: (state) =>
       state.location.search as {
         cursor?: string
+        limit?: number
         q?: string
         status?: UserStatus
       },
   })
   const status = searchParams.status === 'inactive' ? 'inactive' : 'active'
+  const limit = searchParams.limit ?? 20
   const [search, setSearch] = useState(searchParams.q ?? '')
+  const [pageLimit, setPageLimit] = useState(String(limit))
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [pendingAction, setPendingAction] = useState<PendingAction>()
   const currentUser = useCurrentUserQuery()
   const users = useUsersQuery({
     cursor: searchParams.cursor,
-    limit: 20,
+    limit,
     search: searchParams.q,
     status,
   })
@@ -70,17 +73,21 @@ export function UsersPage() {
   }, [searchParams.q])
 
   useEffect(() => {
+    setPageLimit(String(limit))
+  }, [limit])
+
+  useEffect(() => {
     const timer = window.setTimeout(() => {
       const next = search.trim() || undefined
       if (next !== searchParams.q) {
         void navigate({
-          search: { cursor: undefined, q: next, status },
+          search: { cursor: undefined, limit, q: next, status },
           to: '/users',
         })
       }
     }, 300)
     return () => window.clearTimeout(timer)
-  }, [navigate, search, searchParams.q, status])
+  }, [limit, navigate, search, searchParams.q, status])
 
   const columns = useMemo<Array<ColumnDef<User, unknown>>>(
     () => [
@@ -192,8 +199,26 @@ export function UsersPage() {
     void navigate({
       search: {
         cursor: undefined,
+        limit,
         q: searchParams.q,
         status: value,
+      },
+      to: '/users',
+    })
+  }
+
+  const applyPageLimit = () => {
+    const parsed = Number.parseInt(pageLimit, 10)
+    const nextLimit =
+      Number.isInteger(parsed) && parsed >= 1 && parsed <= 100 ? parsed : 20
+    setPageLimit(String(nextLimit))
+    if (nextLimit === limit) return
+    void navigate({
+      search: {
+        cursor: undefined,
+        limit: nextLimit,
+        q: searchParams.q,
+        status,
       },
       to: '/users',
     })
@@ -292,9 +317,22 @@ export function UsersPage() {
           </div>
         )}
         <footer className={styles.pagination}>
-          <Text typographySize='small' className={styles.muted}>
-            {t('list.pageSize', { count: users.data?.meta.page_size ?? 20 })}
-          </Text>
+          <div className={styles.pageSizeControl}>
+            <label htmlFor='users-page-limit'>{t('list.pageSizeLabel')}</label>
+            <InputText
+              id='users-page-limit'
+              type='number'
+              min={1}
+              max={100}
+              value={pageLimit}
+              onChange={(event) => setPageLimit(event.target.value)}
+              onBlur={applyPageLimit}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+              }}
+              aria-label={t('list.pageSizeLabel')}
+            />
+          </div>
           <div>
             <Button
               className={styles.paginationButton}
@@ -305,6 +343,7 @@ export function UsersPage() {
                 void navigate({
                   search: {
                     cursor: users.data?.meta.prev_cursor,
+                    limit,
                     q: searchParams.q,
                     status,
                   },
@@ -323,6 +362,7 @@ export function UsersPage() {
                 void navigate({
                   search: {
                     cursor: users.data?.meta.next_cursor,
+                    limit,
                     q: searchParams.q,
                     status,
                   },

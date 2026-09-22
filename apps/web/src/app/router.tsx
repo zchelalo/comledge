@@ -64,14 +64,18 @@ const usersRoute = createRoute({
   component: UsersPage,
   getParentRoute: () => authenticatedRoute,
   path: '/users',
-  validateSearch: (search) => ({
-    cursor: typeof search.cursor === 'string' ? search.cursor : undefined,
-    q: typeof search.q === 'string' ? search.q : undefined,
-    status:
-      search.status === 'inactive'
-        ? ('inactive' as const)
-        : ('active' as const),
-  }),
+  validateSearch: (search) => {
+    const limit = Number(search.limit)
+    return {
+      cursor: typeof search.cursor === 'string' ? search.cursor : undefined,
+      limit: Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : 20,
+      q: typeof search.q === 'string' ? search.q : undefined,
+      status:
+        search.status === 'inactive'
+          ? ('inactive' as const)
+          : ('active' as const),
+    }
+  },
 })
 const userCreateRoute = createRoute({
   beforeLoad: () => requireCapability(Capability.UserManage),

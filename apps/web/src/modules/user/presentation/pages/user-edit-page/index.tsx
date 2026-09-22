@@ -158,7 +158,12 @@ export function UserEditPage() {
         <Button
           onClick={() =>
             void navigate({
-              search: { cursor: undefined, q: undefined, status: 'active' },
+              search: {
+                cursor: undefined,
+                limit: 20,
+                q: undefined,
+                status: 'active',
+              },
               to: '/users',
             })
           }
@@ -190,7 +195,12 @@ export function UserEditPage() {
         className={styles.back}
         onClick={() =>
           void navigate({
-            search: { cursor: undefined, q: undefined, status: 'active' },
+            search: {
+              cursor: undefined,
+              limit: 20,
+              q: undefined,
+              status: 'active',
+            },
             to: '/users',
           })
         }

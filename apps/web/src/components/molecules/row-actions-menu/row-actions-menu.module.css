@@ -9,6 +9,7 @@
   border: 0;
   border-radius: var(--border-radius-sm);
   color: var(--color-muted);
+  cursor: pointer;
   display: inline-flex;
   height: 44px;
   justify-content: center;
@@ -39,10 +40,8 @@
   display: grid;
   min-width: 11rem;
   padding: var(--spacing-1);
-  position: absolute;
-  right: 0;
+  position: fixed;
   text-align: left;
-  top: calc(100% + var(--spacing-1));
   z-index: var(--z-index-fourth);
 }
 
@@ -53,6 +52,7 @@
   border: 0;
   border-radius: var(--border-radius-sm);
   color: var(--color-foreground);
+  cursor: pointer;
   display: flex;
   font: inherit;
   gap: var(--spacing-2);

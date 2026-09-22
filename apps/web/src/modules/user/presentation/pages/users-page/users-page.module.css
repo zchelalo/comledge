@@ -151,8 +151,33 @@
 }
 
 .pagination {
+  align-items: center;
   justify-content: space-between;
   margin-top: var(--spacing-4);
+}
+
+.pageSizeControl {
+  align-items: center;
+  color: var(--color-muted);
+  display: inline-flex;
+  gap: var(--spacing-2);
+}
+
+.pageSizeControl > div {
+  width: 4.5rem;
+}
+
+.pageSizeControl input {
+  appearance: textfield;
+  min-height: 44px;
+  padding: var(--spacing-2) var(--spacing-3);
+  text-align: center;
+}
+
+.pageSizeControl input::-webkit-inner-spin-button,
+.pageSizeControl input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 .paginationButton {

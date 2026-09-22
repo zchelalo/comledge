@@ -33,6 +33,12 @@ button {
   border: 0;
   background: transparent;
 }
+button:not(:disabled) {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
 :focus-visible {
   outline: 3px solid color-mix(in srgb, var(--color-ring) 58%, transparent);
   outline-offset: 3px;
