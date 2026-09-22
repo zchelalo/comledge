@@ -87,19 +87,37 @@ export const userApi = {
     })
     return String(envelope.data?.generated_password ?? '')
   },
-  async roles(signal?: AbortSignal) {
-    const envelope = await apiRequest<{ roles: unknown }>({
-      path: '/api/v1/roles?limit=100',
+  async roles(
+    options: { cursor?: string; limit: number; search?: string },
+    signal?: AbortSignal,
+  ) {
+    const search = new URLSearchParams({ limit: String(options.limit) })
+    if (options.cursor) search.set('cursor', options.cursor)
+    if (options.search) search.set('search', options.search)
+    const envelope = await apiRequest<{ roles: unknown }, CursorMeta>({
+      path: `/api/v1/roles?${search.toString()}`,
       signal,
     })
-    return roleSchema.array().parse(envelope.data?.roles)
+    return {
+      meta: envelope.meta ?? {},
+      roles: roleSchema.array().parse(envelope.data?.roles),
+    }
   },
-  async permissions(signal?: AbortSignal) {
-    const envelope = await apiRequest<{ permissions: unknown }>({
-      path: '/api/v1/permissions?limit=100',
+  async permissions(
+    options: { cursor?: string; limit: number; search?: string },
+    signal?: AbortSignal,
+  ) {
+    const search = new URLSearchParams({ limit: String(options.limit) })
+    if (options.cursor) search.set('cursor', options.cursor)
+    if (options.search) search.set('search', options.search)
+    const envelope = await apiRequest<{ permissions: unknown }, CursorMeta>({
+      path: `/api/v1/permissions?${search.toString()}`,
       signal,
     })
-    return permissionSchema.array().parse(envelope.data?.permissions)
+    return {
+      meta: envelope.meta ?? {},
+      permissions: permissionSchema.array().parse(envelope.data?.permissions),
+    }
   },
   async assignedRoles(id: string, signal?: AbortSignal) {
     const envelope = await apiRequest<{ roles: unknown }>({

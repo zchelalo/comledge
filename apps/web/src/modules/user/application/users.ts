@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   queryOptions,
   useMutation,
   useQuery,
@@ -92,26 +93,34 @@ export function useRotatePasswordMutation(id: string) {
   return useMutation({ mutationFn: () => userApi.rotatePassword(id) })
 }
 
-export const roleCatalogQueryOptions = queryOptions({
-  queryFn: ({ signal }) => userApi.roles(signal),
-  queryKey: [...userQueryKey, 'role-catalog'] as const,
-})
-
-export const permissionCatalogQueryOptions = queryOptions({
-  queryFn: ({ signal }) => userApi.permissions(signal),
-  queryKey: [...userQueryKey, 'permission-catalog'] as const,
-  select: (permissions) =>
-    permissions.filter((permission) =>
-      permission.scopes.includes('global_user'),
-    ),
-})
-
-export function useRoleCatalogQuery() {
-  return useQuery(roleCatalogQueryOptions)
+export type CatalogOptions = {
+  cursor?: string
+  limit: number
+  search?: string
 }
 
-export function usePermissionCatalogQuery() {
-  return useQuery(permissionCatalogQueryOptions)
+export function roleCatalogQueryOptions(options: CatalogOptions) {
+  return queryOptions({
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => userApi.roles(options, signal),
+    queryKey: [...userQueryKey, 'role-catalog', options] as const,
+  })
+}
+
+export function permissionCatalogQueryOptions(options: CatalogOptions) {
+  return queryOptions({
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => userApi.permissions(options, signal),
+    queryKey: [...userQueryKey, 'permission-catalog', options] as const,
+  })
+}
+
+export function useRoleCatalogQuery(options: CatalogOptions) {
+  return useQuery(roleCatalogQueryOptions(options))
+}
+
+export function usePermissionCatalogQuery(options: CatalogOptions) {
+  return useQuery(permissionCatalogQueryOptions(options))
 }
 
 export function useAssignedRolesQuery(id: string) {

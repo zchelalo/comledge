@@ -54,7 +54,7 @@ const listPermissions = `-- name: ListPermissions :many
 SELECT id, key, description, created_at, updated_at
 FROM permissions
 WHERE ($1::uuid IS NULL OR id < $1::uuid)
-  AND ($2::text IS NULL OR key ILIKE '%' || $2::text || '%')
+  AND ($2::text IS NULL OR description ILIKE '%' || $2::text || '%')
 ORDER BY id DESC
 LIMIT $3::int
 `
@@ -95,7 +95,7 @@ const listPermissionsPrevious = `-- name: ListPermissionsPrevious :many
 SELECT id, key, description, created_at, updated_at
 FROM permissions
 WHERE id > $1::uuid
-  AND ($2::text IS NULL OR key ILIKE '%' || $2::text || '%')
+  AND ($2::text IS NULL OR description ILIKE '%' || $2::text || '%')
 ORDER BY id ASC
 LIMIT $3::int
 `

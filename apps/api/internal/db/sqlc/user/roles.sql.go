@@ -90,7 +90,11 @@ SELECT id, key, name, description, created_at, updated_at, deleted_at
 FROM roles
 WHERE deleted_at IS NULL
   AND ($1::uuid IS NULL OR id < $1::uuid)
-  AND ($2::text IS NULL OR name ILIKE '%' || $2::text || '%')
+  AND (
+    $2::text IS NULL
+    OR name ILIKE '%' || $2::text || '%'
+    OR description ILIKE '%' || $2::text || '%'
+  )
 ORDER BY id DESC
 LIMIT $3::int
 `
@@ -134,7 +138,11 @@ SELECT id, key, name, description, created_at, updated_at, deleted_at
 FROM roles
 WHERE deleted_at IS NULL
   AND id > $1::uuid
-  AND ($2::text IS NULL OR name ILIKE '%' || $2::text || '%')
+  AND (
+    $2::text IS NULL
+    OR name ILIKE '%' || $2::text || '%'
+    OR description ILIKE '%' || $2::text || '%'
+  )
 ORDER BY id ASC
 LIMIT $3::int
 `

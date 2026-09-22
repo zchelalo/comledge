@@ -20,7 +20,11 @@ SELECT id, key, name, description, created_at, updated_at, deleted_at
 FROM roles
 WHERE deleted_at IS NULL
   AND (sqlc.narg(cursor_id)::uuid IS NULL OR id < sqlc.narg(cursor_id)::uuid)
-  AND (sqlc.narg(search)::text IS NULL OR name ILIKE '%' || sqlc.narg(search)::text || '%')
+  AND (
+    sqlc.narg(search)::text IS NULL
+    OR name ILIKE '%' || sqlc.narg(search)::text || '%'
+    OR description ILIKE '%' || sqlc.narg(search)::text || '%'
+  )
 ORDER BY id DESC
 LIMIT sqlc.arg(limit_count)::int;
 
@@ -29,7 +33,11 @@ SELECT id, key, name, description, created_at, updated_at, deleted_at
 FROM roles
 WHERE deleted_at IS NULL
   AND id > sqlc.arg(cursor_id)::uuid
-  AND (sqlc.narg(search)::text IS NULL OR name ILIKE '%' || sqlc.narg(search)::text || '%')
+  AND (
+    sqlc.narg(search)::text IS NULL
+    OR name ILIKE '%' || sqlc.narg(search)::text || '%'
+    OR description ILIKE '%' || sqlc.narg(search)::text || '%'
+  )
 ORDER BY id ASC
 LIMIT sqlc.arg(limit_count)::int;
 
