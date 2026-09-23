@@ -24,13 +24,35 @@ function useCatalogMinHeight(
   isPlaceholderData: boolean,
 ) {
   const listRef = useRef<HTMLDivElement>(null)
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window === 'undefined'
+      ? true
+      : window.matchMedia('(min-width: 640px)').matches,
+  )
   const [measurement, setMeasurement] = useState<{
     height: number
     search: string
   }>()
 
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 640px)')
+    const update = () => setIsDesktop(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+
+  useEffect(() => {
+    if (!isDesktop) setMeasurement(undefined)
+  }, [isDesktop])
+
   useLayoutEffect(() => {
-    if (isPlaceholderData || itemCount < catalogLimit || !listRef.current) {
+    if (
+      !isDesktop ||
+      isPlaceholderData ||
+      itemCount < catalogLimit ||
+      !listRef.current
+    ) {
       return
     }
     const height = listRef.current.getBoundingClientRect().height
@@ -39,11 +61,14 @@ function useCatalogMinHeight(
         current?.search === search ? Math.max(current.height, height) : height,
       search,
     }))
-  }, [isPlaceholderData, itemCount, search])
+  }, [isDesktop, isPlaceholderData, itemCount, search])
 
   return {
     listRef,
-    minHeight: measurement?.search === search ? measurement.height : undefined,
+    minHeight:
+      isDesktop && measurement?.search === search
+        ? measurement.height
+        : undefined,
   }
 }
 

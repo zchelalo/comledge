@@ -104,9 +104,17 @@
   .permission {
     align-items: stretch;
     flex-direction: column;
+    gap: var(--spacing-2);
+    justify-content: flex-start;
+    min-height: 0;
+  }
+
+  .permission > p {
+    flex: none;
   }
 
   .permission > :last-child {
+    flex: none;
     width: 100%;
   }
 }
