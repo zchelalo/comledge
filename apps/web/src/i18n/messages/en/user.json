@@ -118,5 +118,81 @@
     "cannotDeactivateSelf": "You cannot deactivate your own user.",
     "cannotRotateOwnPassword": "You cannot generate your own password from Administration.",
     "systemAdminRequiresSuperadmin": "Only another system administrator can perform this operation."
+  },
+  "roles": {
+    "list": {
+      "title": "Roles",
+      "description": "Manage permission collections assigned to users.",
+      "searchPlaceholder": "Search by name or description",
+      "searchLabel": "Search roles",
+      "empty": "No roles match this search",
+      "pageSizeLabel": "Per page"
+    },
+    "create": {
+      "title": "Create role",
+      "description": "Define the role and its initial global permissions."
+    },
+    "edit": {
+      "description": "Role definition for {{key}}"
+    },
+    "form": {
+      "title": "Role definition",
+      "key": "Key",
+      "name": "Name",
+      "description": "Description",
+      "descriptionHelp": "Update the role identity and description."
+    },
+    "table": {
+      "name": "Name",
+      "key": "Key",
+      "created": "Created"
+    },
+    "permissions": {
+      "title": "Global permissions",
+      "description": "These grants apply to every user with this role. Unset means this role does not contribute that permission.",
+      "search": "Search permissions",
+      "loading": "Loading permissions…",
+      "loadFailed": "We could not load the permission catalog.",
+      "empty": "No permissions match",
+      "pagination": "Permissions pagination",
+      "unset": "None",
+      "allow": "Allow",
+      "deny": "Deny"
+    },
+    "security": {
+      "title": "Danger zone",
+      "description": "Deleting a role is audited and cannot be undone from this screen."
+    },
+    "actions": {
+      "open": "Open actions for {{name}}",
+      "create": "Create role",
+      "edit": "Edit",
+      "delete": "Delete",
+      "retry": "Retry",
+      "previous": "Previous",
+      "next": "Next",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "back": "Back to roles"
+    },
+    "confirm": {
+      "delete": {
+        "title": "Delete role",
+        "description": "{{name}} will stop contributing permissions and disappear from assignment catalogs. This cannot be undone from this screen.",
+        "namePrompt": "Enter the role name to confirm.",
+        "nameLabel": "Role name to confirm deletion"
+      }
+    },
+    "feedback": {
+      "updated": "The role was updated.",
+      "accessUpdated": "Role access was updated.",
+      "deleted": "The role was deleted.",
+      "partialPermissions": "The role was created, but some permissions could not be saved. Review them in the edit screen.",
+      "loadFailed": "We could not load the role.",
+      "requestFailed": "We could not complete the operation.",
+      "conflict": "That key or name is already used by an active role.",
+      "notFound": "The role could not be found.",
+      "invalidPermission": "That permission cannot be assigned to a role."
+    }
   }
 }

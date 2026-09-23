@@ -18,6 +18,8 @@ import { SectionsPage } from '@/modules/article/presentation/pages/sections-page
 import { SignInPage } from '@/modules/auth/presentation/pages/sign-in-page'
 import { Capability } from '@/modules/user/domain/capabilities'
 import { HomePage } from '@/modules/user/presentation/pages/home-page'
+import { RoleCreatePage } from '@/modules/user/presentation/pages/role-create-page'
+import { RoleEditPage } from '@/modules/user/presentation/pages/role-edit-page'
 import { RolesPage } from '@/modules/user/presentation/pages/roles-page'
 import { UserCreatePage } from '@/modules/user/presentation/pages/user-create-page'
 import { UserEditPage } from '@/modules/user/presentation/pages/user-edit-page'
@@ -94,6 +96,26 @@ const rolesRoute = createRoute({
   component: RolesPage,
   getParentRoute: () => authenticatedRoute,
   path: '/roles',
+  validateSearch: (search) => {
+    const limit = Number(search.limit)
+    return {
+      cursor: typeof search.cursor === 'string' ? search.cursor : undefined,
+      limit: Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : 20,
+      q: typeof search.q === 'string' ? search.q : undefined,
+    }
+  },
+})
+const roleCreateRoute = createRoute({
+  beforeLoad: () => requireCapability(Capability.RoleManage),
+  component: RoleCreatePage,
+  getParentRoute: () => authenticatedRoute,
+  path: '/roles/new',
+})
+const roleEditRoute = createRoute({
+  beforeLoad: () => requireCapability(Capability.RoleManage),
+  component: RoleEditPage,
+  getParentRoute: () => authenticatedRoute,
+  path: '/roles/$roleId',
 })
 const sectionsRoute = createRoute({
   beforeLoad: () => requireCapability(Capability.SectionManage),
@@ -122,6 +144,8 @@ const routeTree = rootRoute.addChildren([
     userCreateRoute,
     userEditRoute,
     rolesRoute,
+    roleCreateRoute,
+    roleEditRoute,
     sectionsRoute,
     articleTypesRoute,
     articleLevelsRoute,

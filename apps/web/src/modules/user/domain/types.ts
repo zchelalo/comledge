@@ -69,3 +69,9 @@ export type UserCreateInput = UserProfileInput & {
   role_ids: string[]
   grants: Array<{ permission_id: string; effect: PermissionEffect }>
 }
+
+export type RoleInput = {
+  key: string
+  name: string
+  description: string
+}

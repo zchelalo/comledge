@@ -118,5 +118,81 @@
     "cannotDeactivateSelf": "No puedes desactivar tu propio usuario.",
     "cannotRotateOwnPassword": "No puedes generar tu propia contraseña desde Administración.",
     "systemAdminRequiresSuperadmin": "Solo otro administrador del sistema puede realizar esta operación."
+  },
+  "roles": {
+    "list": {
+      "title": "Roles",
+      "description": "Administra las colecciones de permisos asignadas a usuarios.",
+      "searchPlaceholder": "Buscar por nombre o descripción",
+      "searchLabel": "Buscar roles",
+      "empty": "No hay roles que coincidan",
+      "pageSizeLabel": "Por página"
+    },
+    "create": {
+      "title": "Crear rol",
+      "description": "Define el rol y sus permisos globales iniciales."
+    },
+    "edit": {
+      "description": "Definición del rol {{key}}"
+    },
+    "form": {
+      "title": "Definición del rol",
+      "key": "Clave",
+      "name": "Nombre",
+      "description": "Descripción",
+      "descriptionHelp": "Actualiza la identidad y descripción del rol."
+    },
+    "table": {
+      "name": "Nombre",
+      "key": "Clave",
+      "created": "Creado"
+    },
+    "permissions": {
+      "title": "Permisos globales",
+      "description": "Estos permisos aplican a cada usuario con este rol. Ninguno significa que el rol no aporta ese permiso.",
+      "search": "Buscar permisos",
+      "loading": "Cargando permisos…",
+      "loadFailed": "No se pudo cargar el catálogo de permisos.",
+      "empty": "No hay permisos que coincidan",
+      "pagination": "Paginación de permisos",
+      "unset": "Ninguno",
+      "allow": "Permitir",
+      "deny": "Denegar"
+    },
+    "security": {
+      "title": "Zona de peligro",
+      "description": "Eliminar un rol queda auditado y no puede deshacerse desde esta pantalla."
+    },
+    "actions": {
+      "open": "Abrir acciones de {{name}}",
+      "create": "Crear rol",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "retry": "Reintentar",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "cancel": "Cancelar",
+      "save": "Guardar cambios",
+      "back": "Volver a roles"
+    },
+    "confirm": {
+      "delete": {
+        "title": "Eliminar rol",
+        "description": "{{name}} dejará de aportar permisos y desaparecerá de los catálogos de asignación. Esto no puede deshacerse desde esta pantalla.",
+        "namePrompt": "Escribe el nombre del rol para confirmar.",
+        "nameLabel": "Nombre del rol para confirmar la eliminación"
+      }
+    },
+    "feedback": {
+      "updated": "El rol fue actualizado.",
+      "accessUpdated": "Los permisos del rol fueron actualizados.",
+      "deleted": "El rol fue eliminado.",
+      "partialPermissions": "El rol fue creado, pero algunos permisos no pudieron guardarse. Revísalos en la pantalla de edición.",
+      "loadFailed": "No se pudo cargar el rol.",
+      "requestFailed": "No se pudo completar la operación.",
+      "conflict": "Esa clave o nombre ya pertenece a un rol activo.",
+      "notFound": "No se encontró el rol.",
+      "invalidPermission": "Ese permiso no puede asignarse a un rol."
+    }
   }
 }

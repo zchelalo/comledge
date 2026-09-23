@@ -35,6 +35,7 @@ func (router *Router) Register(mux *http.ServeMux) {
 	mux.Handle("PUT /users/{id}/permissions", auth(http.HandlerFunc(router.handler.SetPermissions)))
 	mux.Handle("DELETE /users/{id}/permissions/{permissionId}", auth(http.HandlerFunc(router.handler.RemovePermission)))
 	mux.Handle("GET /roles", auth(http.HandlerFunc(router.handler.ListRoles)))
+	mux.Handle("GET /roles/{id}", auth(http.HandlerFunc(router.handler.GetRole)))
 	mux.Handle("GET /roles/{id}/permissions", auth(http.HandlerFunc(router.handler.ListRolePermissions)))
 	mux.Handle("POST /roles", auth(http.HandlerFunc(router.handler.CreateRole)))
 	mux.Handle("PATCH /roles/{id}", auth(http.HandlerFunc(router.handler.UpdateRole)))

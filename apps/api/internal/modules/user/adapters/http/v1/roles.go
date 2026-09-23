@@ -6,6 +6,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/createrole"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/deleterole"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/getrole"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listroles"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removerolepermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setrolepermission"
@@ -13,6 +14,32 @@ import (
 	"github.com/zchelalo/comledge/apps/api/pkg/meta"
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
 )
+
+func (handler *Handler) GetRole(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	roleID, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	result, err := handler.getRoleUC.Execute(
+		r.Context(),
+		getrole.Command{ActorID: actorID, RoleID: roleID},
+	)
+	if err != nil {
+		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+		return
+	}
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"role": toRole(result)},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
+}
 
 type roleBody struct {
 	Key         string `json:"key"`

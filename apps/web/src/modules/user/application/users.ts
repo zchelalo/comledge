@@ -9,6 +9,7 @@ import { userApi } from '@/modules/user/adapters/http'
 import { userQueryKey } from '@/modules/user/application/current-user'
 import type {
   PermissionEffect,
+  RoleInput,
   UserCreateInput,
   UserProfileInput,
 } from '@/modules/user/domain/types'
@@ -21,6 +22,7 @@ export type UserListOptions = {
 }
 
 export const usersQueryKey = [...userQueryKey, 'list'] as const
+export const rolesAdminQueryKey = [...userQueryKey, 'roles-admin'] as const
 
 export function usersQueryOptions(options: UserListOptions) {
   return queryOptions({
@@ -121,6 +123,99 @@ export function useRoleCatalogQuery(options: CatalogOptions) {
 
 export function usePermissionCatalogQuery(options: CatalogOptions) {
   return useQuery(permissionCatalogQueryOptions(options))
+}
+
+export function roleAdminQueryOptions(options: CatalogOptions) {
+  return queryOptions({
+    queryFn: ({ signal }) => userApi.roles(options, signal),
+    queryKey: [...rolesAdminQueryKey, options] as const,
+  })
+}
+
+export function useRoleAdminQuery(options: CatalogOptions) {
+  return useQuery(roleAdminQueryOptions(options))
+}
+
+export function roleDetailQueryOptions(id: string) {
+  return queryOptions({
+    enabled: Boolean(id),
+    queryFn: ({ signal }) => userApi.getRole(id, signal),
+    queryKey: [...userQueryKey, 'role-detail', id] as const,
+  })
+}
+
+export function useRoleDetailQuery(id: string) {
+  return useQuery(roleDetailQueryOptions(id))
+}
+
+export function useRolePermissionsQuery(id: string) {
+  return useQuery({
+    enabled: Boolean(id),
+    queryFn: ({ signal }) => userApi.rolePermissions(id, signal),
+    queryKey: [...userQueryKey, 'role-permissions', id] as const,
+  })
+}
+
+function useInvalidateRoles() {
+  const queryClient = useQueryClient()
+  return async (id?: string) => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: rolesAdminQueryKey }),
+      queryClient.invalidateQueries({
+        queryKey: [...userQueryKey, 'role-catalog'],
+      }),
+      queryClient.invalidateQueries({ queryKey: [...userQueryKey, 'roles'] }),
+      id
+        ? queryClient.invalidateQueries({
+            queryKey: [...userQueryKey, 'role-detail', id],
+          })
+        : Promise.resolve(),
+    ])
+  }
+}
+
+export function useCreateRoleMutation() {
+  const invalidate = useInvalidateRoles()
+  return useMutation({
+    mutationFn: (input: RoleInput) => userApi.createRole(input),
+    onSuccess: async (role) => invalidate(role.id),
+  })
+}
+
+export function useUpdateRoleMutation(id: string) {
+  const invalidate = useInvalidateRoles()
+  return useMutation({
+    mutationFn: (input: RoleInput) => userApi.updateRole(id, input),
+    onSuccess: async () => invalidate(id),
+  })
+}
+
+export function useDeleteRoleMutation() {
+  const invalidate = useInvalidateRoles()
+  return useMutation({
+    mutationFn: (id: string) => userApi.deleteRole(id),
+    onSuccess: async (_, id) => invalidate(id),
+  })
+}
+
+export function useRolePermissionMutation(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      effect,
+      permissionId,
+    }: {
+      effect: PermissionEffect | 'unset'
+      permissionId: string
+    }) =>
+      effect === 'unset'
+        ? userApi.removeRolePermission(id, permissionId)
+        : userApi.setRolePermission(id, permissionId, effect),
+    onSuccess: async () =>
+      queryClient.invalidateQueries({
+        queryKey: [...userQueryKey, 'role-permissions', id],
+      }),
+  })
 }
 
 export function useAssignedRolesQuery(id: string) {

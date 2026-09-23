@@ -3,6 +3,7 @@ import {
   assignedPermissionSchema,
   assignedRoleSchema,
   permissionSchema,
+  type RoleInput,
   roleSchema,
   type UserCreateInput,
   type UserProfileInput,
@@ -102,6 +103,65 @@ export const userApi = {
       meta: envelope.meta ?? {},
       roles: roleSchema.array().parse(envelope.data?.roles),
     }
+  },
+  async getRole(id: string, signal?: AbortSignal) {
+    const envelope = await apiRequest<{ role: unknown }>({
+      path: `/api/v1/roles/${id}`,
+      signal,
+    })
+    return roleSchema.parse(envelope.data?.role)
+  },
+  async createRole(input: RoleInput) {
+    const envelope = await apiRequest<{ role: unknown }>({
+      body: input,
+      method: 'POST',
+      path: '/api/v1/roles',
+    })
+    return roleSchema.parse(envelope.data?.role)
+  },
+  async updateRole(id: string, input: RoleInput) {
+    await apiRequest({
+      body: input,
+      method: 'PATCH',
+      path: `/api/v1/roles/${id}`,
+    })
+  },
+  async deleteRole(id: string) {
+    await apiRequest({ method: 'DELETE', path: `/api/v1/roles/${id}` })
+  },
+  async rolePermissions(id: string, signal?: AbortSignal) {
+    const envelope = await apiRequest<{ permissions: unknown }>({
+      path: `/api/v1/roles/${id}/permissions`,
+      signal,
+    })
+    return assignedPermissionSchema.array().parse(envelope.data?.permissions)
+  },
+  async setRolePermission(
+    id: string,
+    permissionId: string,
+    effect: 'allow' | 'deny',
+  ) {
+    await apiRequest({
+      body: { effect },
+      method: 'PUT',
+      path: `/api/v1/roles/${id}/permissions/${permissionId}`,
+    })
+  },
+  async removeRolePermission(id: string, permissionId: string) {
+    await apiRequest({
+      method: 'DELETE',
+      path: `/api/v1/roles/${id}/permissions/${permissionId}`,
+    })
+  },
+  async setRolePermissions(
+    id: string,
+    grants: Array<{ permission_id: string; effect: 'allow' | 'deny' }>,
+  ) {
+    await apiRequest({
+      body: { grants },
+      method: 'PUT',
+      path: `/api/v1/roles/${id}/permissions`,
+    })
   },
   async permissions(
     options: { cursor?: string; limit: number; search?: string },

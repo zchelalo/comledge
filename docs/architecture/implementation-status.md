@@ -27,5 +27,5 @@ not yet available. New features must update this table.
 
 The current user administration slice includes active/inactive cursor lists,
 profile editing, role and direct global permission assignment, audited account
-creation and restoration, and protected generated-password rotation. Role and
-permission-definition screens remain partial.
+creation and restoration, protected generated-password rotation, and role
+definition management. Permission-definition screens remain partial.

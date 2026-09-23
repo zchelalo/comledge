@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
@@ -15,62 +15,10 @@ import {
 import { Capability } from '@/modules/user/domain/capabilities'
 import type { PermissionEffect } from '@/modules/user/domain/types'
 import styles from '@/modules/user/presentation/components/access-editor/access-editor.module.css'
-
-const catalogLimit = 5
-
-function useCatalogMinHeight(
-  search: string,
-  itemCount: number,
-  isPlaceholderData: boolean,
-) {
-  const listRef = useRef<HTMLDivElement>(null)
-  const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window === 'undefined'
-      ? true
-      : window.matchMedia('(min-width: 640px)').matches,
-  )
-  const [measurement, setMeasurement] = useState<{
-    height: number
-    search: string
-  }>()
-
-  useEffect(() => {
-    const media = window.matchMedia('(min-width: 640px)')
-    const update = () => setIsDesktop(media.matches)
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
-
-  useEffect(() => {
-    if (!isDesktop) setMeasurement(undefined)
-  }, [isDesktop])
-
-  useLayoutEffect(() => {
-    if (
-      !isDesktop ||
-      isPlaceholderData ||
-      itemCount < catalogLimit ||
-      !listRef.current
-    ) {
-      return
-    }
-    const height = listRef.current.getBoundingClientRect().height
-    setMeasurement((current) => ({
-      height:
-        current?.search === search ? Math.max(current.height, height) : height,
-      search,
-    }))
-  }, [isDesktop, isPlaceholderData, itemCount, search])
-
-  return {
-    listRef,
-    minHeight:
-      isDesktop && measurement?.search === search
-        ? measurement.height
-        : undefined,
-  }
-}
+import {
+  catalogLimit,
+  useCatalogMinHeight,
+} from '@/modules/user/presentation/hooks/use-catalog-min-height'
 
 export function AccessEditor({
   capabilities,
