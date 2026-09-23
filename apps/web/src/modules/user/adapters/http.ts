@@ -104,9 +104,9 @@ export const userApi = {
       roles: roleSchema.array().parse(envelope.data?.roles),
     }
   },
-  async getRole(id: string, signal?: AbortSignal) {
+  async getRoleByKey(key: string, signal?: AbortSignal) {
     const envelope = await apiRequest<{ role: unknown }>({
-      path: `/api/v1/roles/${id}`,
+      path: `/api/v1/roles/${encodeURIComponent(key)}`,
       signal,
     })
     return roleSchema.parse(envelope.data?.role)

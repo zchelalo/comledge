@@ -112,8 +112,8 @@ export function RolesPage() {
               role='menuitem'
               onClick={() =>
                 void navigate({
-                  params: { roleId: row.original.id },
-                  to: '/roles/$roleId',
+                  params: { roleKey: row.original.key },
+                  to: '/roles/$roleKey',
                 })
               }
             >

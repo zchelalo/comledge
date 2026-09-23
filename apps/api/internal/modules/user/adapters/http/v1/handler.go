@@ -8,6 +8,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/deleterole"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/get"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/getrole"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/getrolebykey"
 	userlist "github.com/zchelalo/comledge/apps/api/internal/modules/user/application/list"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listpermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listrolepermissions"
@@ -33,6 +34,7 @@ type Handler struct {
 	createUserUC           *create.UseCase
 	getUserUC              *get.UseCase
 	getRoleUC              *getrole.UseCase
+	getRoleByKeyUC         *getrolebykey.UseCase
 	updateUserUC           *update.UseCase
 	deactivateUserUC       *deactivate.UseCase
 	restoreUserUC          *restore.UseCase
@@ -62,6 +64,7 @@ type UseCases struct {
 	CreateUser           *create.UseCase
 	GetUser              *get.UseCase
 	GetRole              *getrole.UseCase
+	GetRoleByKey         *getrolebykey.UseCase
 	UpdateUser           *update.UseCase
 	DeactivateUser       *deactivate.UseCase
 	RestoreUser          *restore.UseCase
@@ -91,6 +94,7 @@ func NewHandler(useCases UseCases, defaultLimit int32) *Handler {
 		createUserUC:           useCases.CreateUser,
 		getUserUC:              useCases.GetUser,
 		getRoleUC:              useCases.GetRole,
+		getRoleByKeyUC:         useCases.GetRoleByKey,
 		updateUserUC:           useCases.UpdateUser,
 		deactivateUserUC:       useCases.DeactivateUser,
 		restoreUserUC:          useCases.RestoreUser,

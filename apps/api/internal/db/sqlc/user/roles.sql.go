@@ -85,6 +85,28 @@ func (q *Queries) GetRoleByIDForUpdate(ctx context.Context, id uuid.UUID) (Role,
 	return i, err
 }
 
+const getRoleByKey = `-- name: GetRoleByKey :one
+SELECT id, key, name, description, created_at, updated_at, deleted_at
+FROM roles
+WHERE key = $1
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) GetRoleByKey(ctx context.Context, key string) (Role, error) {
+	row := q.db.QueryRow(ctx, getRoleByKey, key)
+	var i Role
+	err := row.Scan(
+		&i.ID,
+		&i.Key,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const listRoles = `-- name: ListRoles :many
 SELECT id, key, name, description, created_at, updated_at, deleted_at
 FROM roles

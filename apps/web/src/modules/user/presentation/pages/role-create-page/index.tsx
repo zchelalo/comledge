@@ -30,11 +30,11 @@ export function RoleCreatePage() {
       search: { cursor: undefined, limit: 20, q: undefined },
     })
   const submit = async (input: RoleInput) => {
-    let createdId: string | undefined
+    let createdKey: string | undefined
     setSubmitting(true)
     try {
       const role = await create.mutateAsync(input)
-      createdId = role.id
+      createdKey = role.key
       const grants = Object.entries(effects)
         .filter((entry): entry is [string, PermissionEffect] =>
           Boolean(entry[1]),
@@ -47,17 +47,17 @@ export function RoleCreatePage() {
         )
       }
       void navigate({
-        params: { roleId: role.id },
+        params: { roleKey: role.key },
         replace: true,
-        to: '/roles/$roleId',
+        to: '/roles/$roleKey',
       })
     } catch (error) {
-      if (createdId) {
+      if (createdKey) {
         toast.error(t('roles.feedback.partialPermissions'))
         void navigate({
-          params: { roleId: createdId },
+          params: { roleKey: createdKey },
           replace: true,
-          to: '/roles/$roleId',
+          to: '/roles/$roleKey',
         })
       } else {
         toast.error(t(roleErrorMessageKey(error)))

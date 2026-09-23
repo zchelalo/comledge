@@ -12,7 +12,13 @@ import type { RoleInput } from '@/modules/user/domain/types'
 import styles from './role-form.module.css'
 
 const schema = z.object({
-  key: z.string().trim().min(1).max(50),
+  key: z
+    .string()
+    .trim()
+    .min(1)
+    .max(50)
+    .regex(/^[A-Za-z0-9._-]+$/)
+    .refine((value) => value.toLowerCase() !== 'new'),
   name: z.string().trim().min(1).max(100),
   description: z.string().trim(),
 })

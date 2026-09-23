@@ -15,6 +15,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/deleterole"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/get"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/getrole"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/getrolebykey"
 	userlist "github.com/zchelalo/comledge/apps/api/internal/modules/user/application/list"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listpermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listrolepermissions"
@@ -81,9 +82,10 @@ func wireUser(
 			deps.ids,
 			deps.clock,
 		),
-		GetUser:    get.New(users, authorizer),
-		GetRole:    getrole.New(roles, authorizer),
-		UpdateUser: update.New(users, authorizer, audit, deps.transactions, deps.clock),
+		GetUser:      get.New(users, authorizer),
+		GetRole:      getrole.New(roles, authorizer),
+		GetRoleByKey: getrolebykey.New(roles, authorizer),
+		UpdateUser:   update.New(users, authorizer, audit, deps.transactions, deps.clock),
 		DeactivateUser: deactivate.New(
 			users,
 			authorizer,

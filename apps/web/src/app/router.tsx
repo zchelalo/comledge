@@ -115,7 +115,7 @@ const roleEditRoute = createRoute({
   beforeLoad: () => requireCapability(Capability.RoleManage),
   component: RoleEditPage,
   getParentRoute: () => authenticatedRoute,
-  path: '/roles/$roleId',
+  path: '/roles/$roleKey',
 })
 const sectionsRoute = createRoute({
   beforeLoad: () => requireCapability(Capability.SectionManage),

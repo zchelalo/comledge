@@ -1,16 +1,21 @@
 package v1
 
 import (
+	"errors"
 	"net/http"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/createrole"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/deleterole"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/getrole"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/getrolebykey"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/listroles"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/removerolepermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/setrolepermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/updaterole"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/meta"
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
 )
@@ -20,14 +25,25 @@ func (handler *Handler) GetRole(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	roleID, ok := pathID(w, r, "id")
-	if !ok {
-		return
+	raw := r.PathValue("id")
+	var result domain.Role
+	var err error
+	if roleID, parseErr := uuid.Parse(raw); parseErr == nil {
+		result, err = handler.getRoleUC.Execute(
+			r.Context(),
+			getrole.Command{ActorID: actorID, RoleID: roleID},
+		)
+		if err != nil && !errors.Is(err, ports.ErrRoleNotFound) {
+			response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+			return
+		}
 	}
-	result, err := handler.getRoleUC.Execute(
-		r.Context(),
-		getrole.Command{ActorID: actorID, RoleID: roleID},
-	)
+	if err != nil || result.ID().UUID() == uuid.Nil() {
+		result, err = handler.getRoleByKeyUC.Execute(
+			r.Context(),
+			getrolebykey.Command{ActorID: actorID, RoleKey: raw},
+		)
+	}
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return

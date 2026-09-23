@@ -26,12 +26,13 @@ import styles from './role-edit-page.module.css'
 export function RoleEditPage() {
   const { t } = useTranslation(Namespace.User)
   const navigate = useNavigate()
-  const { roleId = '' } = useParams({ strict: false }) as { roleId?: string }
-  const role = useRoleDetailQuery(roleId)
-  const permissions = useRolePermissionsQuery(roleId)
-  const update = useUpdateRoleMutation(roleId)
+  const { roleKey = '' } = useParams({ strict: false }) as { roleKey?: string }
+  const role = useRoleDetailQuery(roleKey)
+  const roleID = role.data?.id ?? ''
+  const permissions = useRolePermissionsQuery(roleID)
+  const update = useUpdateRoleMutation(roleID)
   const remove = useDeleteRoleMutation()
-  const assign = useRolePermissionMutation(roleId)
+  const assign = useRolePermissionMutation(roleID)
   const [effects, setEffects] = useState<
     Record<string, PermissionEffect | undefined>
   >({})
@@ -85,13 +86,20 @@ export function RoleEditPage() {
     try {
       await update.mutateAsync(input)
       toast.success(t('roles.feedback.updated'))
+      if (input.key !== roleKey) {
+        void navigate({
+          params: { roleKey: input.key },
+          replace: true,
+          to: '/roles/$roleKey',
+        })
+      }
     } catch (error) {
       toast.error(t(roleErrorMessageKey(error)))
     }
   }
   const deleteRole = async () => {
     try {
-      await remove.mutateAsync(roleId)
+      await remove.mutateAsync(roleID)
       toast.success(t('roles.feedback.deleted'))
       back()
     } catch (error) {

@@ -136,16 +136,16 @@ export function useRoleAdminQuery(options: CatalogOptions) {
   return useQuery(roleAdminQueryOptions(options))
 }
 
-export function roleDetailQueryOptions(id: string) {
+export function roleDetailQueryOptions(key: string) {
   return queryOptions({
-    enabled: Boolean(id),
-    queryFn: ({ signal }) => userApi.getRole(id, signal),
-    queryKey: [...userQueryKey, 'role-detail', id] as const,
+    enabled: Boolean(key),
+    queryFn: ({ signal }) => userApi.getRoleByKey(key, signal),
+    queryKey: [...userQueryKey, 'role-detail', key] as const,
   })
 }
 
-export function useRoleDetailQuery(id: string) {
-  return useQuery(roleDetailQueryOptions(id))
+export function useRoleDetailQuery(key: string) {
+  return useQuery(roleDetailQueryOptions(key))
 }
 
 export function useRolePermissionsQuery(id: string) {
@@ -158,18 +158,16 @@ export function useRolePermissionsQuery(id: string) {
 
 function useInvalidateRoles() {
   const queryClient = useQueryClient()
-  return async (id?: string) => {
+  return async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: rolesAdminQueryKey }),
       queryClient.invalidateQueries({
         queryKey: [...userQueryKey, 'role-catalog'],
       }),
       queryClient.invalidateQueries({ queryKey: [...userQueryKey, 'roles'] }),
-      id
-        ? queryClient.invalidateQueries({
-            queryKey: [...userQueryKey, 'role-detail', id],
-          })
-        : Promise.resolve(),
+      queryClient.invalidateQueries({
+        queryKey: [...userQueryKey, 'role-detail'],
+      }),
     ])
   }
 }
@@ -178,7 +176,7 @@ export function useCreateRoleMutation() {
   const invalidate = useInvalidateRoles()
   return useMutation({
     mutationFn: (input: RoleInput) => userApi.createRole(input),
-    onSuccess: async (role) => invalidate(role.id),
+    onSuccess: async () => invalidate(),
   })
 }
 
@@ -186,7 +184,7 @@ export function useUpdateRoleMutation(id: string) {
   const invalidate = useInvalidateRoles()
   return useMutation({
     mutationFn: (input: RoleInput) => userApi.updateRole(id, input),
-    onSuccess: async () => invalidate(id),
+    onSuccess: async () => invalidate(),
   })
 }
 
@@ -194,7 +192,7 @@ export function useDeleteRoleMutation() {
   const invalidate = useInvalidateRoles()
   return useMutation({
     mutationFn: (id: string) => userApi.deleteRole(id),
-    onSuccess: async (_, id) => invalidate(id),
+    onSuccess: async () => invalidate(),
   })
 }
 

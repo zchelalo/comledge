@@ -11,6 +11,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
 )
@@ -63,9 +64,15 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.Role, error
 	if err != nil {
 		return domain.Role{}, err
 	}
-	key, err := domain.NewKey(cmd.Key)
+	key, err := domain.NewRoleKey(cmd.Key)
 	if err != nil {
-		return domain.Role{}, err
+		return domain.Role{}, apperror.Wrap(
+			"user.CreateRole",
+			apperror.InvalidArgument,
+			"invalid_role_key",
+			"role key must be URL-safe and cannot be new",
+			err,
+		)
 	}
 	name, err := domain.NewName(cmd.Name)
 	if err != nil {

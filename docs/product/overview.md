@@ -38,3 +38,12 @@ must never be trusted to enforce access.
 - Important mutations produce append-only audit events.
 - Article discovery supports owned, editable-draft, and historically contributed
   collections without weakening `article.view` authorization.
+
+## URL identity
+
+- User administration uses the immutable user UUID in URLs.
+- Role administration uses the active role key in browser URLs while API
+  mutations continue to use the immutable role UUID.
+- Articles and sections are expected to use their slugs in browser URLs. An
+  article version number identifies versioned content independently from the
+  article's permanent identity.

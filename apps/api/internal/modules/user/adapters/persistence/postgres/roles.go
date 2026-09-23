@@ -18,6 +18,7 @@ import (
 type roleQueries interface {
 	CreateRole(context.Context, userdb.CreateRoleParams) error
 	GetRoleByID(context.Context, uuid.UUID) (userdb.Role, error)
+	GetRoleByKey(context.Context, string) (userdb.Role, error)
 	GetRoleByIDForUpdate(context.Context, uuid.UUID) (userdb.Role, error)
 	ListRoles(context.Context, userdb.ListRolesParams) ([]userdb.Role, error)
 	ListRolesPrevious(context.Context, userdb.ListRolesPreviousParams) ([]userdb.Role, error)
@@ -62,6 +63,21 @@ func (r *RoleRepository) ByID(c context.Context, id domain.RoleID) (domain.Role,
 	x, e := roleFrom(v)
 	if e != nil {
 		return domain.Role{}, apperror.ErrMapping.At("user.RoleRepository.ByID").Because(e)
+	}
+	return x, nil
+}
+
+func (r *RoleRepository) ByKey(c context.Context, key domain.Key) (domain.Role, error) {
+	v, e := r.q.GetRoleByKey(c, key.String())
+	if errors.Is(e, pgx.ErrNoRows) {
+		return domain.Role{}, ports.ErrRoleNotFound
+	}
+	if e != nil {
+		return domain.Role{}, pgerrors.Map("user.RoleRepository.ByKey", e)
+	}
+	x, e := roleFrom(v)
+	if e != nil {
+		return domain.Role{}, apperror.ErrMapping.At("user.RoleRepository.ByKey").Because(e)
 	}
 	return x, nil
 }
