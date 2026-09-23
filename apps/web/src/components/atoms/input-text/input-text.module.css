@@ -20,6 +20,10 @@
 .input::placeholder {
   color: var(--color-muted);
 }
+
+.input[type="search"]::-webkit-search-cancel-button {
+  cursor: pointer;
+}
 .inputPassword {
   padding-right: calc(
     var(--spacing-3) +
