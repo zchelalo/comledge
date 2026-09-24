@@ -22,13 +22,21 @@ import (
 	exportarticle "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/export"
 	articleget "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/get"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getfile"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getlevel"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getlevelbykey"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsection"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsectionbyslug"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/gettype"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/gettypebykey"
 	articlelist "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/list"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listallsections"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticleacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticlelevelacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticletypeacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listfiles"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listlevels"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listsections"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listtypes"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/markabandoned"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/publish"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/reassignowner"
@@ -197,6 +205,9 @@ func wireArticle(
 			deps.ids,
 			deps.clock,
 		),
+		GetType:      gettype.New(catalog, authorizer),
+		GetTypeByKey: gettypebykey.New(catalog, authorizer),
+		ListTypes:    listtypes.New(catalog, authorizer),
 		UpdateType: updatetype.New(
 			catalog,
 			authorizer,
@@ -219,6 +230,9 @@ func wireArticle(
 			deps.ids,
 			deps.clock,
 		),
+		GetLevel:      getlevel.New(catalog, authorizer),
+		GetLevelByKey: getlevelbykey.New(catalog, authorizer),
+		ListLevels:    listlevels.New(catalog, authorizer),
 		UpdateLevel: updatelevel.New(
 			catalog,
 			authorizer,
@@ -242,6 +256,14 @@ func wireArticle(
 			deps.clock,
 		),
 		GetSection: getsection.New(sections, authorizer),
+		GetSectionBySlug: getsectionbyslug.New(
+			sections,
+			authorizer,
+		),
+		ListAllSections: listallsections.New(
+			sections,
+			authorizer,
+		),
 		ListSections: listsections.New(
 			sections,
 			authorizer,

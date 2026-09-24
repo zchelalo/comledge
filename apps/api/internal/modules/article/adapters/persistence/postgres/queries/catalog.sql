@@ -8,6 +8,12 @@ FROM article_types
 WHERE id = $1
   AND deleted_at IS NULL;
 
+-- name: GetArticleTypeByKey :one
+SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at
+FROM article_types
+WHERE key = $1
+  AND deleted_at IS NULL;
+
 -- name: GetArticleTypeByIDForUpdate :one
 SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at
 FROM article_types WHERE id = $1 AND deleted_at IS NULL FOR UPDATE;
@@ -25,6 +31,12 @@ FROM article_levels
 WHERE id = $1
   AND deleted_at IS NULL;
 
+-- name: GetArticleLevelByKey :one
+SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_at
+FROM article_levels
+WHERE key = $1
+  AND deleted_at IS NULL;
+
 -- name: GetArticleLevelByIDForUpdate :one
 SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_at
 FROM article_levels WHERE id = $1 AND deleted_at IS NULL FOR UPDATE;
@@ -37,8 +49,27 @@ SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions,
 FROM article_types
 WHERE deleted_at IS NULL
   AND (sqlc.narg(cursor_id)::uuid IS NULL OR id < sqlc.narg(cursor_id)::uuid)
-  AND (sqlc.narg(search)::text IS NULL OR name ILIKE '%' || sqlc.narg(search)::text || '%')
+  AND (
+    sqlc.narg(search)::text IS NULL
+    OR name ILIKE '%' || sqlc.narg(search)::text || '%'
+    OR key ILIKE '%' || sqlc.narg(search)::text || '%'
+    OR description ILIKE '%' || sqlc.narg(search)::text || '%'
+  )
 ORDER BY id DESC
+LIMIT sqlc.arg(limit_count)::int;
+
+-- name: ListArticleTypesPrevious :many
+SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at
+FROM article_types
+WHERE deleted_at IS NULL
+  AND id > sqlc.arg(cursor_id)::uuid
+  AND (
+    sqlc.narg(search)::text IS NULL
+    OR name ILIKE '%' || sqlc.narg(search)::text || '%'
+    OR key ILIKE '%' || sqlc.narg(search)::text || '%'
+    OR description ILIKE '%' || sqlc.narg(search)::text || '%'
+  )
+ORDER BY id ASC
 LIMIT sqlc.arg(limit_count)::int;
 
 -- name: ListArticleLevels :many
@@ -46,5 +77,25 @@ SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_a
 FROM article_levels
 WHERE deleted_at IS NULL
   AND (sqlc.narg(cursor_id)::uuid IS NULL OR id < sqlc.narg(cursor_id)::uuid)
+  AND (
+    sqlc.narg(search)::text IS NULL
+    OR name ILIKE '%' || sqlc.narg(search)::text || '%'
+    OR key ILIKE '%' || sqlc.narg(search)::text || '%'
+    OR description ILIKE '%' || sqlc.narg(search)::text || '%'
+  )
 ORDER BY id DESC
+LIMIT sqlc.arg(limit_count)::int;
+
+-- name: ListArticleLevelsPrevious :many
+SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_at
+FROM article_levels
+WHERE deleted_at IS NULL
+  AND id > sqlc.arg(cursor_id)::uuid
+  AND (
+    sqlc.narg(search)::text IS NULL
+    OR name ILIKE '%' || sqlc.narg(search)::text || '%'
+    OR key ILIKE '%' || sqlc.narg(search)::text || '%'
+    OR description ILIKE '%' || sqlc.narg(search)::text || '%'
+  )
+ORDER BY id ASC
 LIMIT sqlc.arg(limit_count)::int;

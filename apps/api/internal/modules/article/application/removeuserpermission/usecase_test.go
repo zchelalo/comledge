@@ -22,6 +22,10 @@ func (catalogSpy) ArticleTypeByID(context.Context, domain.ArticleTypeID) (domain
 	return domain.ArticleType{}, nil
 }
 
+func (catalogSpy) ArticleTypeByKey(context.Context, string) (domain.ArticleType, error) {
+	return domain.ArticleType{}, nil
+}
+
 func (catalogSpy) ArticleTypeByIDForUpdate(context.Context, domain.ArticleTypeID) (domain.ArticleType, error) {
 	return domain.ArticleType{}, nil
 }
@@ -34,18 +38,22 @@ func (catalogSpy) ArticleLevelByID(context.Context, domain.ArticleLevelID) (doma
 	return domain.ArticleLevel{}, nil
 }
 
+func (catalogSpy) ArticleLevelByKey(context.Context, string) (domain.ArticleLevel, error) {
+	return domain.ArticleLevel{}, nil
+}
+
 func (catalogSpy) ArticleLevelByIDForUpdate(context.Context, domain.ArticleLevelID) (domain.ArticleLevel, error) {
 	return domain.ArticleLevel{}, nil
 }
 
 func (catalogSpy) UpdateArticleLevel(context.Context, domain.ArticleLevel) error { return nil }
 
-func (catalogSpy) ListArticleTypes(context.Context, string, string, int32) ([]domain.ArticleType, string, error) {
-	return nil, "", nil
+func (catalogSpy) ListArticleTypes(context.Context, string, string, int32) ([]domain.ArticleType, string, string, error) {
+	return nil, "", "", nil
 }
 
-func (catalogSpy) ListArticleLevels(context.Context, string, int32) ([]domain.ArticleLevel, string, error) {
-	return nil, "", nil
+func (catalogSpy) ListArticleLevels(context.Context, string, string, int32) ([]domain.ArticleLevel, string, string, error) {
+	return nil, "", "", nil
 }
 
 func TestNewAssignsCatalog(t *testing.T) {

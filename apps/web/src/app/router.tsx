@@ -11,9 +11,15 @@ import {
   requireSession,
 } from '@/app/router-guards'
 import { DashboardLayout } from '@/components/templates/dashboard-layout'
+import { ArticleLevelCreatePage } from '@/modules/article/presentation/pages/article-level-create-page'
+import { ArticleLevelEditPage } from '@/modules/article/presentation/pages/article-level-edit-page'
 import { ArticleLevelsPage } from '@/modules/article/presentation/pages/article-levels-page'
 import { ArticleListPage } from '@/modules/article/presentation/pages/article-list-page'
+import { ArticleTypeCreatePage } from '@/modules/article/presentation/pages/article-type-create-page'
+import { ArticleTypeEditPage } from '@/modules/article/presentation/pages/article-type-edit-page'
 import { ArticleTypesPage } from '@/modules/article/presentation/pages/article-types-page'
+import { SectionCreatePage } from '@/modules/article/presentation/pages/section-create-page'
+import { SectionEditPage } from '@/modules/article/presentation/pages/section-edit-page'
 import { SectionsPage } from '@/modules/article/presentation/pages/sections-page'
 import { SignInPage } from '@/modules/auth/presentation/pages/sign-in-page'
 import { Capability } from '@/modules/user/domain/capabilities'
@@ -122,18 +128,87 @@ const sectionsRoute = createRoute({
   component: SectionsPage,
   getParentRoute: () => authenticatedRoute,
   path: '/sections',
+  validateSearch: (search) => {
+    const limit = Number(search.limit)
+    return {
+      cursor: typeof search.cursor === 'string' ? search.cursor : undefined,
+      limit: Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : 20,
+      q: typeof search.q === 'string' ? search.q : undefined,
+    }
+  },
+})
+const sectionCreateRoute = createRoute({
+  beforeLoad: () => requireCapability(Capability.SectionManage),
+  component: SectionCreatePage,
+  getParentRoute: () => authenticatedRoute,
+  path: '/sections/new',
+  validateSearch: (search) => ({
+    parent:
+      typeof search.parent === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        search.parent,
+      )
+        ? search.parent
+        : undefined,
+  }),
+})
+const sectionEditRoute = createRoute({
+  beforeLoad: () => requireCapability(Capability.SectionManage),
+  component: SectionEditPage,
+  getParentRoute: () => authenticatedRoute,
+  path: '/sections/$sectionSlug',
 })
 const articleTypesRoute = createRoute({
   beforeLoad: () => requireCapability(Capability.ArticleTypeManage),
   component: ArticleTypesPage,
   getParentRoute: () => authenticatedRoute,
   path: '/article-types',
+  validateSearch: (search) => {
+    const limit = Number(search.limit)
+    return {
+      cursor: typeof search.cursor === 'string' ? search.cursor : undefined,
+      limit: Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : 20,
+      q: typeof search.q === 'string' ? search.q : undefined,
+    }
+  },
+})
+const articleTypeCreateRoute = createRoute({
+  beforeLoad: () => requireCapability(Capability.ArticleTypeManage),
+  component: ArticleTypeCreatePage,
+  getParentRoute: () => authenticatedRoute,
+  path: '/article-types/new',
+})
+const articleTypeEditRoute = createRoute({
+  beforeLoad: () => requireCapability(Capability.ArticleTypeManage),
+  component: ArticleTypeEditPage,
+  getParentRoute: () => authenticatedRoute,
+  path: '/article-types/$typeKey',
 })
 const articleLevelsRoute = createRoute({
   beforeLoad: () => requireCapability(Capability.ArticleLevelManage),
   component: ArticleLevelsPage,
   getParentRoute: () => authenticatedRoute,
   path: '/article-levels',
+  validateSearch: (search) => {
+    const limit = Number(search.limit)
+    return {
+      cursor: typeof search.cursor === 'string' ? search.cursor : undefined,
+      limit: Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : 20,
+      q: typeof search.q === 'string' ? search.q : undefined,
+    }
+  },
+})
+const articleLevelCreateRoute = createRoute({
+  beforeLoad: () => requireCapability(Capability.ArticleLevelManage),
+  component: ArticleLevelCreatePage,
+  getParentRoute: () => authenticatedRoute,
+  path: '/article-levels/new',
+})
+const articleLevelEditRoute = createRoute({
+  beforeLoad: () => requireCapability(Capability.ArticleLevelManage),
+  component: ArticleLevelEditPage,
+  getParentRoute: () => authenticatedRoute,
+  path: '/article-levels/$levelKey',
 })
 const routeTree = rootRoute.addChildren([
   signInRoute,
@@ -147,8 +222,14 @@ const routeTree = rootRoute.addChildren([
     roleCreateRoute,
     roleEditRoute,
     sectionsRoute,
+    sectionCreateRoute,
+    sectionEditRoute,
     articleTypesRoute,
+    articleTypeCreateRoute,
+    articleTypeEditRoute,
     articleLevelsRoute,
+    articleLevelCreateRoute,
+    articleLevelEditRoute,
   ]),
 ])
 

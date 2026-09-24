@@ -1,0 +1,15 @@
+meta {
+  name: Get article level
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/article-levels/{{articleLevelId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

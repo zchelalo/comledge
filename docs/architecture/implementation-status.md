@@ -9,13 +9,13 @@ implemented.
 | Users, profiles, and roles | Yes | Partial | Partial (profiles, list users, roles, grants) | Yes |
 | Permission catalog | Yes | Partial | No | Partial (list) |
 | Global role/user permissions | Yes | Partial | Partial (authorize, assign, remove) | Yes |
-| Article type/level ACL | Yes | Partial | Partial | Yes |
+| Article type/level ACL | Yes | Yes | Yes | Yes, including web management |
 | Article-specific ACL | Yes | Partial | Partial (article grants) | Yes |
 | Article/version lifecycle | Yes | Partial | Partial (create, publish, authorize) | Yes |
 | Article exports (Markdown, text, PDF) | N/A | N/A | Yes | Partial (HTTP) |
 | Article files and object storage | Yes | Yes | Yes | Partial (HTTP) |
 | Article collections and contributor credits | Yes | Yes | Yes | Partial (HTTP) |
-| Sections and catalog lists | Yes | Partial | Partial (sections) | Partial (sections) |
+| Sections and catalog lists | Yes | Yes | Yes | Sections, types, and levels complete |
 | Search and cursor pagination | Partial | Partial | Partial (ACL-filtered article search) | Partial (articles) |
 | Audit append/list | Yes | Partial | Partial (list by entity) | Yes |
 | Workflows and task states | No | No | No | No |
@@ -29,3 +29,7 @@ The current user administration slice includes active/inactive cursor lists,
 profile editing, role and direct global permission assignment, audited account
 creation and restoration, protected generated-password rotation, and role
 definition management. Permission-definition screens remain partial.
+
+Article type and level administration includes searchable bidirectional cursor
+lists, key-based browser URLs, create/edit/delete flows, behavior fields, and
+contextual user/role ACL management. Article-specific ACL UI remains separate.

@@ -3,6 +3,7 @@ package updatelevel
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
@@ -11,6 +12,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
 )
@@ -71,6 +73,26 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	if err := uc.authorizer.CheckGlobal(ctx, actor, permissions.ArticleLevelManage); err != nil {
 		return err
 	}
+	key, err := domain.ValidateCatalogKey(cmd.Key)
+	if err != nil {
+		return apperror.Wrap(
+			"article.UpdateLevel",
+			apperror.InvalidArgument,
+			"invalid_article_level_key",
+			"article level key must be URL-safe and cannot be new",
+			err,
+		)
+	}
+	name, err := domain.ValidateCatalogName(cmd.Name)
+	if err != nil {
+		return apperror.Wrap(
+			"article.UpdateLevel",
+			apperror.InvalidArgument,
+			"invalid_article_level_name",
+			"article level name is invalid",
+			err,
+		)
+	}
 
 	now := uc.clock.Now()
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
@@ -84,7 +106,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			return err
 		}
 
-		value.Change(cmd.Key, cmd.Name, cmd.Description, cmd.SortOrder, now)
+		value.Change(key, name, strings.TrimSpace(cmd.Description), cmd.SortOrder, now)
 		if err := uc.catalog.UpdateArticleLevel(ctx, value); err != nil {
 			return err
 		}

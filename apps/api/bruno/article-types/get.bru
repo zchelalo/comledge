@@ -1,0 +1,15 @@
+meta {
+  name: Get article type
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/article-types/{{articleTypeId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

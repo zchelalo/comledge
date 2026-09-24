@@ -10,13 +10,16 @@ import (
 )
 
 type ACLGrant struct {
-	PrincipalID   uuid.UUID
-	PermissionID  uuid.UUID
-	PermissionKey string
-	Effect        enums.PermissionEffect
-	GrantedBy     *uuid.UUID
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	PrincipalID       uuid.UUID
+	PrincipalName     string
+	PrincipalDetail   string
+	PrincipalInactive bool
+	PermissionID      uuid.UUID
+	PermissionKey     string
+	Effect            enums.PermissionEffect
+	GrantedBy         *uuid.UUID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 type PermissionStore interface {

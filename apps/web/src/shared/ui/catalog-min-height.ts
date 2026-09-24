@@ -37,34 +37,20 @@ export function useCatalogMinHeight(
       isPlaceholderData ||
       pageItemCount < catalogLimit ||
       !listRef.current
-    ) {
+    )
       return
-    }
-    const rows = Array.from(listRef.current.children)
-    const renderedHeight = rows.reduce(
-      (height, row) => height + row.getBoundingClientRect().height,
-      listRef.current.clientTop,
-    )
-    const rootFontSize = Number.parseFloat(
-      window.getComputedStyle(document.documentElement).fontSize,
-    )
-    const defaultRowHeight = (rootFontSize || 16) * 4
-    const height = reserveMissingRows
-      ? renderedHeight +
-        Math.max(0, catalogLimit - rows.length) * defaultRowHeight
-      : renderedHeight
-    setMeasurement((current) => ({
-      height:
-        current?.search === search ? Math.max(current.height, height) : height,
+    setMeasurement({
+      height: listRef.current.getBoundingClientRect().height,
       search,
-    }))
-  }, [isDesktop, isPlaceholderData, pageItemCount, reserveMissingRows, search])
+    })
+  }, [isDesktop, isPlaceholderData, pageItemCount, search])
 
-  return {
-    listRef,
-    minHeight:
-      isDesktop && measurement?.search === search
-        ? measurement.height
-        : undefined,
-  }
+  const minHeight =
+    isDesktop &&
+    measurement &&
+    (measurement.search === search || reserveMissingRows)
+      ? measurement.height
+      : undefined
+
+  return { listRef, minHeight }
 }

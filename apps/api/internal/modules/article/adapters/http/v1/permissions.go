@@ -43,13 +43,19 @@ type aclGrantResponse struct {
 }
 
 type userACLResponse struct {
-	UserID string             `json:"user_id"`
-	Grants []aclGrantResponse `json:"grants"`
+	UserID      string             `json:"user_id"`
+	DisplayName string             `json:"display_name"`
+	Email       string             `json:"email"`
+	Inactive    bool               `json:"inactive"`
+	Grants      []aclGrantResponse `json:"grants"`
 }
 
 type roleACLResponse struct {
-	RoleID string             `json:"role_id"`
-	Grants []aclGrantResponse `json:"grants"`
+	RoleID   string             `json:"role_id"`
+	Name     string             `json:"name"`
+	Key      string             `json:"key"`
+	Inactive bool               `json:"inactive"`
+	Grants   []aclGrantResponse `json:"grants"`
 }
 
 type aclBatchRequest struct {
@@ -129,7 +135,16 @@ func writeACL(w http.ResponseWriter, r *http.Request, users, roles []ports.ACLGr
 		if !ok {
 			i = len(userItems)
 			userMap[g.PrincipalID] = i
-			userItems = append(userItems, userACLResponse{UserID: g.PrincipalID.String(), Grants: []aclGrantResponse{}})
+			userItems = append(
+				userItems,
+				userACLResponse{
+					UserID:      g.PrincipalID.String(),
+					DisplayName: g.PrincipalName,
+					Email:       g.PrincipalDetail,
+					Inactive:    g.PrincipalInactive,
+					Grants:      []aclGrantResponse{},
+				},
+			)
 		}
 		userItems[i].Grants = append(userItems[i].Grants, toACLGrant(g))
 	}
@@ -140,7 +155,16 @@ func writeACL(w http.ResponseWriter, r *http.Request, users, roles []ports.ACLGr
 		if !ok {
 			i = len(roleItems)
 			roleMap[g.PrincipalID] = i
-			roleItems = append(roleItems, roleACLResponse{RoleID: g.PrincipalID.String(), Grants: []aclGrantResponse{}})
+			roleItems = append(
+				roleItems,
+				roleACLResponse{
+					RoleID:   g.PrincipalID.String(),
+					Name:     g.PrincipalName,
+					Key:      g.PrincipalDetail,
+					Inactive: g.PrincipalInactive,
+					Grants:   []aclGrantResponse{},
+				},
+			)
 		}
 		roleItems[i].Grants = append(roleItems[i].Grants, toACLGrant(g))
 	}

@@ -106,20 +106,26 @@ func (q *Queries) ListArticleUserPermissions(ctx context.Context, articleID uuid
 }
 
 const listRoleArticleLevelPermissions = `-- name: ListRoleArticleLevelPermissions :many
-SELECT g.role_id, g.permission_id, p.key AS permission_key, g.effect, g.created_at, g.updated_at
+SELECT g.role_id, r.name AS principal_name, r.key AS principal_detail,
+       (r.deleted_at IS NOT NULL)::boolean AS principal_inactive,
+       g.permission_id, p.key AS permission_key, g.effect, g.created_at, g.updated_at
 FROM role_article_level_permissions g
+JOIN roles r ON r.id = g.role_id
 JOIN permissions p ON p.id = g.permission_id
 WHERE g.article_level_id = $1
 ORDER BY g.role_id, p.key
 `
 
 type ListRoleArticleLevelPermissionsRow struct {
-	RoleID        uuid.UUID              `json:"role_id"`
-	PermissionID  uuid.UUID              `json:"permission_id"`
-	PermissionKey string                 `json:"permission_key"`
-	Effect        enums.PermissionEffect `json:"effect"`
-	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+	RoleID            uuid.UUID              `json:"role_id"`
+	PrincipalName     string                 `json:"principal_name"`
+	PrincipalDetail   string                 `json:"principal_detail"`
+	PrincipalInactive bool                   `json:"principal_inactive"`
+	PermissionID      uuid.UUID              `json:"permission_id"`
+	PermissionKey     string                 `json:"permission_key"`
+	Effect            enums.PermissionEffect `json:"effect"`
+	CreatedAt         pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz     `json:"updated_at"`
 }
 
 func (q *Queries) ListRoleArticleLevelPermissions(ctx context.Context, articleLevelID uuid.UUID) ([]ListRoleArticleLevelPermissionsRow, error) {
@@ -133,6 +139,9 @@ func (q *Queries) ListRoleArticleLevelPermissions(ctx context.Context, articleLe
 		var i ListRoleArticleLevelPermissionsRow
 		if err := rows.Scan(
 			&i.RoleID,
+			&i.PrincipalName,
+			&i.PrincipalDetail,
+			&i.PrincipalInactive,
 			&i.PermissionID,
 			&i.PermissionKey,
 			&i.Effect,
@@ -150,20 +159,26 @@ func (q *Queries) ListRoleArticleLevelPermissions(ctx context.Context, articleLe
 }
 
 const listRoleArticleTypePermissions = `-- name: ListRoleArticleTypePermissions :many
-SELECT g.role_id, g.permission_id, p.key AS permission_key, g.effect, g.created_at, g.updated_at
+SELECT g.role_id, r.name AS principal_name, r.key AS principal_detail,
+       (r.deleted_at IS NOT NULL)::boolean AS principal_inactive,
+       g.permission_id, p.key AS permission_key, g.effect, g.created_at, g.updated_at
 FROM role_article_type_permissions g
+JOIN roles r ON r.id = g.role_id
 JOIN permissions p ON p.id = g.permission_id
 WHERE g.article_type_id = $1
 ORDER BY g.role_id, p.key
 `
 
 type ListRoleArticleTypePermissionsRow struct {
-	RoleID        uuid.UUID              `json:"role_id"`
-	PermissionID  uuid.UUID              `json:"permission_id"`
-	PermissionKey string                 `json:"permission_key"`
-	Effect        enums.PermissionEffect `json:"effect"`
-	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+	RoleID            uuid.UUID              `json:"role_id"`
+	PrincipalName     string                 `json:"principal_name"`
+	PrincipalDetail   string                 `json:"principal_detail"`
+	PrincipalInactive bool                   `json:"principal_inactive"`
+	PermissionID      uuid.UUID              `json:"permission_id"`
+	PermissionKey     string                 `json:"permission_key"`
+	Effect            enums.PermissionEffect `json:"effect"`
+	CreatedAt         pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz     `json:"updated_at"`
 }
 
 func (q *Queries) ListRoleArticleTypePermissions(ctx context.Context, articleTypeID uuid.UUID) ([]ListRoleArticleTypePermissionsRow, error) {
@@ -177,6 +192,9 @@ func (q *Queries) ListRoleArticleTypePermissions(ctx context.Context, articleTyp
 		var i ListRoleArticleTypePermissionsRow
 		if err := rows.Scan(
 			&i.RoleID,
+			&i.PrincipalName,
+			&i.PrincipalDetail,
+			&i.PrincipalInactive,
 			&i.PermissionID,
 			&i.PermissionKey,
 			&i.Effect,
@@ -194,21 +212,27 @@ func (q *Queries) ListRoleArticleTypePermissions(ctx context.Context, articleTyp
 }
 
 const listUserArticleLevelPermissions = `-- name: ListUserArticleLevelPermissions :many
-SELECT g.user_id, g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
+SELECT g.user_id, concat_ws(' ', u.first_name, u.second_name, u.first_last_name, u.second_last_name) AS principal_name,
+       u.email AS principal_detail, (u.deleted_at IS NOT NULL)::boolean AS principal_inactive,
+       g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
 FROM user_article_level_permissions g
+JOIN users u ON u.id = g.user_id
 JOIN permissions p ON p.id = g.permission_id
 WHERE g.article_level_id = $1
 ORDER BY g.user_id, p.key
 `
 
 type ListUserArticleLevelPermissionsRow struct {
-	UserID        uuid.UUID              `json:"user_id"`
-	PermissionID  uuid.UUID              `json:"permission_id"`
-	PermissionKey string                 `json:"permission_key"`
-	Effect        enums.PermissionEffect `json:"effect"`
-	GrantedBy     uuid.UUID              `json:"granted_by"`
-	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+	UserID            uuid.UUID              `json:"user_id"`
+	PrincipalName     string                 `json:"principal_name"`
+	PrincipalDetail   string                 `json:"principal_detail"`
+	PrincipalInactive bool                   `json:"principal_inactive"`
+	PermissionID      uuid.UUID              `json:"permission_id"`
+	PermissionKey     string                 `json:"permission_key"`
+	Effect            enums.PermissionEffect `json:"effect"`
+	GrantedBy         uuid.UUID              `json:"granted_by"`
+	CreatedAt         pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz     `json:"updated_at"`
 }
 
 func (q *Queries) ListUserArticleLevelPermissions(ctx context.Context, articleLevelID uuid.UUID) ([]ListUserArticleLevelPermissionsRow, error) {
@@ -222,6 +246,9 @@ func (q *Queries) ListUserArticleLevelPermissions(ctx context.Context, articleLe
 		var i ListUserArticleLevelPermissionsRow
 		if err := rows.Scan(
 			&i.UserID,
+			&i.PrincipalName,
+			&i.PrincipalDetail,
+			&i.PrincipalInactive,
 			&i.PermissionID,
 			&i.PermissionKey,
 			&i.Effect,
@@ -240,21 +267,27 @@ func (q *Queries) ListUserArticleLevelPermissions(ctx context.Context, articleLe
 }
 
 const listUserArticleTypePermissions = `-- name: ListUserArticleTypePermissions :many
-SELECT g.user_id, g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
+SELECT g.user_id, concat_ws(' ', u.first_name, u.second_name, u.first_last_name, u.second_last_name) AS principal_name,
+       u.email AS principal_detail, (u.deleted_at IS NOT NULL)::boolean AS principal_inactive,
+       g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
 FROM user_article_type_permissions g
+JOIN users u ON u.id = g.user_id
 JOIN permissions p ON p.id = g.permission_id
 WHERE g.article_type_id = $1
 ORDER BY g.user_id, p.key
 `
 
 type ListUserArticleTypePermissionsRow struct {
-	UserID        uuid.UUID              `json:"user_id"`
-	PermissionID  uuid.UUID              `json:"permission_id"`
-	PermissionKey string                 `json:"permission_key"`
-	Effect        enums.PermissionEffect `json:"effect"`
-	GrantedBy     uuid.UUID              `json:"granted_by"`
-	CreatedAt     pgtype.Timestamptz     `json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz     `json:"updated_at"`
+	UserID            uuid.UUID              `json:"user_id"`
+	PrincipalName     string                 `json:"principal_name"`
+	PrincipalDetail   string                 `json:"principal_detail"`
+	PrincipalInactive bool                   `json:"principal_inactive"`
+	PermissionID      uuid.UUID              `json:"permission_id"`
+	PermissionKey     string                 `json:"permission_key"`
+	Effect            enums.PermissionEffect `json:"effect"`
+	GrantedBy         uuid.UUID              `json:"granted_by"`
+	CreatedAt         pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz     `json:"updated_at"`
 }
 
 func (q *Queries) ListUserArticleTypePermissions(ctx context.Context, articleTypeID uuid.UUID) ([]ListUserArticleTypePermissionsRow, error) {
@@ -268,6 +301,9 @@ func (q *Queries) ListUserArticleTypePermissions(ctx context.Context, articleTyp
 		var i ListUserArticleTypePermissionsRow
 		if err := rows.Scan(
 			&i.UserID,
+			&i.PrincipalName,
+			&i.PrincipalDetail,
+			&i.PrincipalInactive,
 			&i.PermissionID,
 			&i.PermissionKey,
 			&i.Effect,

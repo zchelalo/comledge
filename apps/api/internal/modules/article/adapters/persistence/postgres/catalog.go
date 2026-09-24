@@ -18,14 +18,18 @@ import (
 type catalogQueries interface {
 	CreateArticleType(context.Context, articledb.CreateArticleTypeParams) error
 	GetArticleTypeByID(context.Context, uuid.UUID) (articledb.ArticleType, error)
+	GetArticleTypeByKey(context.Context, string) (articledb.ArticleType, error)
 	GetArticleTypeByIDForUpdate(context.Context, uuid.UUID) (articledb.ArticleType, error)
 	UpdateArticleType(context.Context, articledb.UpdateArticleTypeParams) (int64, error)
 	CreateArticleLevel(context.Context, articledb.CreateArticleLevelParams) error
 	GetArticleLevelByID(context.Context, uuid.UUID) (articledb.ArticleLevel, error)
+	GetArticleLevelByKey(context.Context, string) (articledb.ArticleLevel, error)
 	GetArticleLevelByIDForUpdate(context.Context, uuid.UUID) (articledb.ArticleLevel, error)
 	UpdateArticleLevel(context.Context, articledb.UpdateArticleLevelParams) (int64, error)
 	ListArticleTypes(context.Context, articledb.ListArticleTypesParams) ([]articledb.ArticleType, error)
+	ListArticleTypesPrevious(context.Context, articledb.ListArticleTypesPreviousParams) ([]articledb.ArticleType, error)
 	ListArticleLevels(context.Context, articledb.ListArticleLevelsParams) ([]articledb.ArticleLevel, error)
+	ListArticleLevelsPrevious(context.Context, articledb.ListArticleLevelsPreviousParams) ([]articledb.ArticleLevel, error)
 }
 
 type CatalogRepository struct{ q catalogQueries }
@@ -69,6 +73,21 @@ func (r *CatalogRepository) ArticleTypeByID(c context.Context, id domain.Article
 	x, e := typeFrom(v)
 	if e != nil {
 		return domain.ArticleType{}, apperror.ErrMapping.At("article.CatalogRepository.ArticleTypeByID").Because(e)
+	}
+	return x, nil
+}
+
+func (r *CatalogRepository) ArticleTypeByKey(c context.Context, key string) (domain.ArticleType, error) {
+	v, e := r.q.GetArticleTypeByKey(c, key)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return domain.ArticleType{}, ports.ErrArticleTypeNotFound
+	}
+	if e != nil {
+		return domain.ArticleType{}, pgerrors.Map("article.CatalogRepository.ArticleTypeByKey", e)
+	}
+	x, e := typeFrom(v)
+	if e != nil {
+		return domain.ArticleType{}, apperror.ErrMapping.At("article.CatalogRepository.ArticleTypeByKey").Because(e)
 	}
 	return x, nil
 }
@@ -192,77 +211,187 @@ func (r *CatalogRepository) ArticleLevelByID(c context.Context, id domain.Articl
 	return x, nil
 }
 
+func (r *CatalogRepository) ArticleLevelByKey(c context.Context, key string) (domain.ArticleLevel, error) {
+	v, e := r.q.GetArticleLevelByKey(c, key)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return domain.ArticleLevel{}, ports.ErrArticleLevelNotFound
+	}
+	if e != nil {
+		return domain.ArticleLevel{}, pgerrors.Map("article.CatalogRepository.ArticleLevelByKey", e)
+	}
+	x, e := levelFrom(v)
+	if e != nil {
+		return domain.ArticleLevel{}, apperror.ErrMapping.At("article.CatalogRepository.ArticleLevelByKey").Because(e)
+	}
+	return x, nil
+}
+
 func (r *CatalogRepository) ListArticleTypes(
 	c context.Context,
 	s, cur string,
 	l int32,
-) ([]domain.ArticleType, string, error) {
+) ([]domain.ArticleType, string, string, error) {
 	if l <= 0 {
-		return nil, "", apperror.ErrInvalidLimit
+		return nil, "", "", apperror.ErrInvalidLimit
 	}
-	var id *uuid.UUID
+	direction := ""
+	var cursorID uuid.UUID
 	if cur != "" {
-		v, e := pagination.DecodeCursor(cur)
+		var e error
+		direction, cursorID, e = pagination.DecodeDirected(cur)
 		if e != nil {
-			return nil, "", e
+			return nil, "", "", e
 		}
-		id = &v
 	}
-	v, e := r.q.ListArticleTypes(
-		c,
-		articledb.ListArticleTypesParams{CursorID: id, Search: searchText(s), LimitCount: l + 1},
-	)
+	var v []articledb.ArticleType
+	var e error
+	if direction == pagination.DirectionPrevious {
+		v, e = r.q.ListArticleTypesPrevious(
+			c,
+			articledb.ListArticleTypesPreviousParams{
+				CursorID:   cursorID,
+				Search:     searchText(s),
+				LimitCount: l + 1,
+			},
+		)
+	} else {
+		var id *uuid.UUID
+		if direction == pagination.DirectionNext {
+			id = &cursorID
+		}
+		v, e = r.q.ListArticleTypes(
+			c,
+			articledb.ListArticleTypesParams{CursorID: id, Search: searchText(s), LimitCount: l + 1},
+		)
+	}
 	if e != nil {
-		return nil, "", e
+		return nil, "", "", pgerrors.Map("article.CatalogRepository.ListArticleTypes", e)
 	}
-	n := ""
-	if len(v) > int(l) {
+	more := len(v) > int(l)
+	if more {
 		v = v[:l]
-		n = pagination.EncodeCursor(v[len(v)-1].ID)
 	}
+	if direction == pagination.DirectionPrevious {
+		reverseArticleTypes(v)
+	}
+	next, prev := catalogCursors(typeIDs(v), direction, more)
 	o := make([]domain.ArticleType, 0, len(v))
 	for _, a := range v {
 		x, e := typeFrom(a)
 		if e != nil {
-			return nil, "", e
+			return nil, "", "", e
 		}
 		o = append(o, x)
 	}
-	return o, n, nil
+	return o, next, prev, nil
 }
 
 func (r *CatalogRepository) ListArticleLevels(
 	c context.Context,
+	s string,
 	cur string,
 	l int32,
-) ([]domain.ArticleLevel, string, error) {
+) ([]domain.ArticleLevel, string, string, error) {
 	if l <= 0 {
-		return nil, "", apperror.ErrInvalidLimit
+		return nil, "", "", apperror.ErrInvalidLimit
 	}
-	var id *uuid.UUID
+	direction := ""
+	var cursorID uuid.UUID
 	if cur != "" {
-		v, e := pagination.DecodeCursor(cur)
+		var e error
+		direction, cursorID, e = pagination.DecodeDirected(cur)
 		if e != nil {
-			return nil, "", e
+			return nil, "", "", e
 		}
-		id = &v
 	}
-	v, e := r.q.ListArticleLevels(c, articledb.ListArticleLevelsParams{CursorID: id, LimitCount: l + 1})
+	var v []articledb.ArticleLevel
+	var e error
+	if direction == pagination.DirectionPrevious {
+		v, e = r.q.ListArticleLevelsPrevious(
+			c,
+			articledb.ListArticleLevelsPreviousParams{
+				CursorID:   cursorID,
+				Search:     searchText(s),
+				LimitCount: l + 1,
+			},
+		)
+	} else {
+		var id *uuid.UUID
+		if direction == pagination.DirectionNext {
+			id = &cursorID
+		}
+		v, e = r.q.ListArticleLevels(
+			c,
+			articledb.ListArticleLevelsParams{CursorID: id, Search: searchText(s), LimitCount: l + 1},
+		)
+	}
 	if e != nil {
-		return nil, "", e
+		return nil, "", "", pgerrors.Map("article.CatalogRepository.ListArticleLevels", e)
 	}
-	n := ""
-	if len(v) > int(l) {
+	more := len(v) > int(l)
+	if more {
 		v = v[:l]
-		n = pagination.EncodeCursor(v[len(v)-1].ID)
 	}
+	if direction == pagination.DirectionPrevious {
+		reverseArticleLevels(v)
+	}
+	next, prev := catalogCursors(levelIDs(v), direction, more)
 	o := make([]domain.ArticleLevel, 0, len(v))
 	for _, a := range v {
 		x, e := levelFrom(a)
 		if e != nil {
-			return nil, "", e
+			return nil, "", "", e
 		}
 		o = append(o, x)
 	}
-	return o, n, nil
+	return o, next, prev, nil
+}
+
+func catalogCursors(ids []uuid.UUID, direction string, more bool) (string, string) {
+	if len(ids) == 0 {
+		return "", ""
+	}
+	next, prev := "", ""
+	if direction == pagination.DirectionNext {
+		prev = pagination.EncodeDirected(pagination.DirectionPrevious, ids[0])
+		if more {
+			next = pagination.EncodeDirected(pagination.DirectionNext, ids[len(ids)-1])
+		}
+	} else if direction == pagination.DirectionPrevious {
+		next = pagination.EncodeDirected(pagination.DirectionNext, ids[len(ids)-1])
+		if more {
+			prev = pagination.EncodeDirected(pagination.DirectionPrevious, ids[0])
+		}
+	} else if more {
+		next = pagination.EncodeDirected(pagination.DirectionNext, ids[len(ids)-1])
+	}
+	return next, prev
+}
+
+func reverseArticleTypes(values []articledb.ArticleType) {
+	for left, right := 0, len(values)-1; left < right; left, right = left+1, right-1 {
+		values[left], values[right] = values[right], values[left]
+	}
+}
+
+func reverseArticleLevels(values []articledb.ArticleLevel) {
+	for left, right := 0, len(values)-1; left < right; left, right = left+1, right-1 {
+		values[left], values[right] = values[right], values[left]
+	}
+}
+
+func typeIDs(values []articledb.ArticleType) []uuid.UUID {
+	ids := make([]uuid.UUID, len(values))
+	for index, value := range values {
+		ids[index] = value.ID
+	}
+	return ids
+}
+
+func levelIDs(values []articledb.ArticleLevel) []uuid.UUID {
+	ids := make([]uuid.UUID, len(values))
+	for index, value := range values {
+		ids[index] = value.ID
+	}
+	return ids
 }

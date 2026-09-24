@@ -120,6 +120,29 @@ func (q *Queries) GetArticleLevelByIDForUpdate(ctx context.Context, id uuid.UUID
 	return i, err
 }
 
+const getArticleLevelByKey = `-- name: GetArticleLevelByKey :one
+SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_at
+FROM article_levels
+WHERE key = $1
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) GetArticleLevelByKey(ctx context.Context, key string) (ArticleLevel, error) {
+	row := q.db.QueryRow(ctx, getArticleLevelByKey, key)
+	var i ArticleLevel
+	err := row.Scan(
+		&i.ID,
+		&i.Key,
+		&i.Name,
+		&i.Description,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const getArticleTypeByID = `-- name: GetArticleTypeByID :one
 SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at
 FROM article_types
@@ -168,22 +191,104 @@ func (q *Queries) GetArticleTypeByIDForUpdate(ctx context.Context, id uuid.UUID)
 	return i, err
 }
 
+const getArticleTypeByKey = `-- name: GetArticleTypeByKey :one
+SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at
+FROM article_types
+WHERE key = $1
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) GetArticleTypeByKey(ctx context.Context, key string) (ArticleType, error) {
+	row := q.db.QueryRow(ctx, getArticleTypeByKey, key)
+	var i ArticleType
+	err := row.Scan(
+		&i.ID,
+		&i.Key,
+		&i.Name,
+		&i.Description,
+		&i.OwnerCanEdit,
+		&i.OwnerCanManagePermissions,
+		&i.RequiresPublication,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const listArticleLevels = `-- name: ListArticleLevels :many
 SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_at
 FROM article_levels
 WHERE deleted_at IS NULL
   AND ($1::uuid IS NULL OR id < $1::uuid)
+  AND (
+    $2::text IS NULL
+    OR name ILIKE '%' || $2::text || '%'
+    OR key ILIKE '%' || $2::text || '%'
+    OR description ILIKE '%' || $2::text || '%'
+  )
 ORDER BY id DESC
-LIMIT $2::int
+LIMIT $3::int
 `
 
 type ListArticleLevelsParams struct {
-	CursorID   *uuid.UUID `json:"cursor_id"`
-	LimitCount int32      `json:"limit_count"`
+	CursorID   *uuid.UUID  `json:"cursor_id"`
+	Search     pgtype.Text `json:"search"`
+	LimitCount int32       `json:"limit_count"`
 }
 
 func (q *Queries) ListArticleLevels(ctx context.Context, arg ListArticleLevelsParams) ([]ArticleLevel, error) {
-	rows, err := q.db.Query(ctx, listArticleLevels, arg.CursorID, arg.LimitCount)
+	rows, err := q.db.Query(ctx, listArticleLevels, arg.CursorID, arg.Search, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ArticleLevel{}
+	for rows.Next() {
+		var i ArticleLevel
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Name,
+			&i.Description,
+			&i.SortOrder,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArticleLevelsPrevious = `-- name: ListArticleLevelsPrevious :many
+SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_at
+FROM article_levels
+WHERE deleted_at IS NULL
+  AND id > $1::uuid
+  AND (
+    $2::text IS NULL
+    OR name ILIKE '%' || $2::text || '%'
+    OR key ILIKE '%' || $2::text || '%'
+    OR description ILIKE '%' || $2::text || '%'
+  )
+ORDER BY id ASC
+LIMIT $3::int
+`
+
+type ListArticleLevelsPreviousParams struct {
+	CursorID   uuid.UUID   `json:"cursor_id"`
+	Search     pgtype.Text `json:"search"`
+	LimitCount int32       `json:"limit_count"`
+}
+
+func (q *Queries) ListArticleLevelsPrevious(ctx context.Context, arg ListArticleLevelsPreviousParams) ([]ArticleLevel, error) {
+	rows, err := q.db.Query(ctx, listArticleLevelsPrevious, arg.CursorID, arg.Search, arg.LimitCount)
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +321,12 @@ SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions,
 FROM article_types
 WHERE deleted_at IS NULL
   AND ($1::uuid IS NULL OR id < $1::uuid)
-  AND ($2::text IS NULL OR name ILIKE '%' || $2::text || '%')
+  AND (
+    $2::text IS NULL
+    OR name ILIKE '%' || $2::text || '%'
+    OR key ILIKE '%' || $2::text || '%'
+    OR description ILIKE '%' || $2::text || '%'
+  )
 ORDER BY id DESC
 LIMIT $3::int
 `
@@ -229,6 +339,58 @@ type ListArticleTypesParams struct {
 
 func (q *Queries) ListArticleTypes(ctx context.Context, arg ListArticleTypesParams) ([]ArticleType, error) {
 	rows, err := q.db.Query(ctx, listArticleTypes, arg.CursorID, arg.Search, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ArticleType{}
+	for rows.Next() {
+		var i ArticleType
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Name,
+			&i.Description,
+			&i.OwnerCanEdit,
+			&i.OwnerCanManagePermissions,
+			&i.RequiresPublication,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArticleTypesPrevious = `-- name: ListArticleTypesPrevious :many
+SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at
+FROM article_types
+WHERE deleted_at IS NULL
+  AND id > $1::uuid
+  AND (
+    $2::text IS NULL
+    OR name ILIKE '%' || $2::text || '%'
+    OR key ILIKE '%' || $2::text || '%'
+    OR description ILIKE '%' || $2::text || '%'
+  )
+ORDER BY id ASC
+LIMIT $3::int
+`
+
+type ListArticleTypesPreviousParams struct {
+	CursorID   uuid.UUID   `json:"cursor_id"`
+	Search     pgtype.Text `json:"search"`
+	LimitCount int32       `json:"limit_count"`
+}
+
+func (q *Queries) ListArticleTypesPrevious(ctx context.Context, arg ListArticleTypesPreviousParams) ([]ArticleType, error) {
+	rows, err := q.db.Query(ctx, listArticleTypesPrevious, arg.CursorID, arg.Search, arg.LimitCount)
 	if err != nil {
 		return nil, err
 	}

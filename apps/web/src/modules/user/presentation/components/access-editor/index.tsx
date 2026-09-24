@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
+import { Checkbox } from '@/components/atoms/checkbox'
 import { InputText } from '@/components/atoms/input-text'
 import { Text } from '@/components/atoms/text'
 import { Title } from '@/components/atoms/title'
@@ -18,7 +19,7 @@ import styles from '@/modules/user/presentation/components/access-editor/access-
 import {
   catalogLimit,
   useCatalogMinHeight,
-} from '@/modules/user/presentation/hooks/use-catalog-min-height'
+} from '@/shared/ui/catalog-min-height'
 
 export function AccessEditor({
   capabilities,
@@ -131,9 +132,13 @@ export function AccessEditor({
           style={{ minHeight: roleLayout.minHeight }}
         >
           {roles.data?.roles.map((role) => (
-            <label key={role.id} className={styles.role}>
-              <input
-                type='checkbox'
+            <label
+              key={role.id}
+              className={styles.role}
+              htmlFor={`access-role-${role.id}`}
+            >
+              <Checkbox
+                id={`access-role-${role.id}`}
                 checked={roleIds.has(role.id)}
                 disabled={disabled}
                 onChange={(event) =>

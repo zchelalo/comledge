@@ -75,29 +75,41 @@ WHERE g.article_id = $1
 ORDER BY g.role_id, p.key;
 
 -- name: ListUserArticleTypePermissions :many
-SELECT g.user_id, g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
+SELECT g.user_id, concat_ws(' ', u.first_name, u.second_name, u.first_last_name, u.second_last_name) AS principal_name,
+       u.email AS principal_detail, (u.deleted_at IS NOT NULL)::boolean AS principal_inactive,
+       g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
 FROM user_article_type_permissions g
+JOIN users u ON u.id = g.user_id
 JOIN permissions p ON p.id = g.permission_id
 WHERE g.article_type_id = $1
 ORDER BY g.user_id, p.key;
 
 -- name: ListRoleArticleTypePermissions :many
-SELECT g.role_id, g.permission_id, p.key AS permission_key, g.effect, g.created_at, g.updated_at
+SELECT g.role_id, r.name AS principal_name, r.key AS principal_detail,
+       (r.deleted_at IS NOT NULL)::boolean AS principal_inactive,
+       g.permission_id, p.key AS permission_key, g.effect, g.created_at, g.updated_at
 FROM role_article_type_permissions g
+JOIN roles r ON r.id = g.role_id
 JOIN permissions p ON p.id = g.permission_id
 WHERE g.article_type_id = $1
 ORDER BY g.role_id, p.key;
 
 -- name: ListUserArticleLevelPermissions :many
-SELECT g.user_id, g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
+SELECT g.user_id, concat_ws(' ', u.first_name, u.second_name, u.first_last_name, u.second_last_name) AS principal_name,
+       u.email AS principal_detail, (u.deleted_at IS NOT NULL)::boolean AS principal_inactive,
+       g.permission_id, p.key AS permission_key, g.effect, g.granted_by, g.created_at, g.updated_at
 FROM user_article_level_permissions g
+JOIN users u ON u.id = g.user_id
 JOIN permissions p ON p.id = g.permission_id
 WHERE g.article_level_id = $1
 ORDER BY g.user_id, p.key;
 
 -- name: ListRoleArticleLevelPermissions :many
-SELECT g.role_id, g.permission_id, p.key AS permission_key, g.effect, g.created_at, g.updated_at
+SELECT g.role_id, r.name AS principal_name, r.key AS principal_detail,
+       (r.deleted_at IS NOT NULL)::boolean AS principal_inactive,
+       g.permission_id, p.key AS permission_key, g.effect, g.created_at, g.updated_at
 FROM role_article_level_permissions g
+JOIN roles r ON r.id = g.role_id
 JOIN permissions p ON p.id = g.permission_id
 WHERE g.article_level_id = $1
 ORDER BY g.role_id, p.key;

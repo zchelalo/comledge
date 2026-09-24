@@ -1,0 +1,15 @@
+meta {
+  name: Get article type by key
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/article-types/guide
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

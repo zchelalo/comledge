@@ -54,12 +54,6 @@
   padding: var(--spacing-3) 0;
 }
 
-.role input {
-  accent-color: var(--color-primary);
-  height: 1.1rem;
-  width: 1.1rem;
-}
-
 .role > span {
   display: grid;
   gap: var(--spacing-1);
@@ -76,11 +70,6 @@
 
 .permission > :last-child {
   flex: 0 0 9rem;
-}
-
-.role input:focus-visible {
-  outline: 2px solid var(--color-ring);
-  outline-offset: 2px;
 }
 
 .pagination {

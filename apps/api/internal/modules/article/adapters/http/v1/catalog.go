@@ -1,15 +1,26 @@
 package v1
 
 import (
+	"errors"
 	"net/http"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createlevel"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createtype"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletelevel"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletetype"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getlevel"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getlevelbykey"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/gettype"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/gettypebykey"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listlevels"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listtypes"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/updatelevel"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/updatetype"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/pkg/meta"
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
 )
 
@@ -27,6 +38,144 @@ type levelBody struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	SortOrder   int    `json:"sort_order"`
+}
+
+func (handler *Handler) ListTypesHandler(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	pageSize, ok := limit(w, r, handler.defaultLimit)
+	if !ok {
+		return
+	}
+	result, err := handler.ListTypes.Execute(
+		r.Context(),
+		listtypes.Command{
+			ActorID: actorID,
+			Search:  r.URL.Query().Get("search"),
+			Cursor:  r.URL.Query().Get("cursor"),
+			Limit:   pageSize,
+		},
+	)
+	if err != nil {
+		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+		return
+	}
+	items := make([]typeResponse, 0, len(result.Types))
+	for _, item := range result.Types {
+		items = append(items, toType(item))
+	}
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"article_types": items},
+		meta.New(result.NextCursor, result.PrevCursor, pageSize),
+		middleware.RequestIDFrom(r.Context()),
+	)
+}
+
+func (handler *Handler) GetTypeHandler(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	raw := r.PathValue("id")
+	var result domain.ArticleType
+	var err error
+	if id, parseErr := uuid.Parse(raw); parseErr == nil {
+		result, err = handler.GetType.Execute(r.Context(), gettype.Command{ActorID: actorID, TypeID: id})
+		if err != nil && !errors.Is(err, ports.ErrArticleTypeNotFound) {
+			response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+			return
+		}
+	}
+	if err != nil || result.ID().UUID() == uuid.Nil() {
+		result, err = handler.GetTypeByKey.Execute(
+			r.Context(),
+			gettypebykey.Command{ActorID: actorID, Key: raw},
+		)
+	}
+	if err != nil {
+		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+		return
+	}
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"article_type": toType(result)},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
+}
+
+func (handler *Handler) ListLevelsHandler(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	pageSize, ok := limit(w, r, handler.defaultLimit)
+	if !ok {
+		return
+	}
+	result, err := handler.ListLevels.Execute(
+		r.Context(),
+		listlevels.Command{
+			ActorID: actorID,
+			Search:  r.URL.Query().Get("search"),
+			Cursor:  r.URL.Query().Get("cursor"),
+			Limit:   pageSize,
+		},
+	)
+	if err != nil {
+		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+		return
+	}
+	items := make([]levelResponse, 0, len(result.Levels))
+	for _, item := range result.Levels {
+		items = append(items, toLevel(item))
+	}
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"article_levels": items},
+		meta.New(result.NextCursor, result.PrevCursor, pageSize),
+		middleware.RequestIDFrom(r.Context()),
+	)
+}
+
+func (handler *Handler) GetLevelHandler(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	raw := r.PathValue("id")
+	var result domain.ArticleLevel
+	var err error
+	if id, parseErr := uuid.Parse(raw); parseErr == nil {
+		result, err = handler.GetLevel.Execute(r.Context(), getlevel.Command{ActorID: actorID, LevelID: id})
+		if err != nil && !errors.Is(err, ports.ErrArticleLevelNotFound) {
+			response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+			return
+		}
+	}
+	if err != nil || result.ID().UUID() == uuid.Nil() {
+		result, err = handler.GetLevelByKey.Execute(
+			r.Context(),
+			getlevelbykey.Command{ActorID: actorID, Key: raw},
+		)
+	}
+	if err != nil {
+		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+		return
+	}
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		map[string]any{"article_level": toLevel(result)},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) CreateTypeHandler(w http.ResponseWriter, r *http.Request) {

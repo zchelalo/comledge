@@ -72,8 +72,12 @@ every API operation still performs its own authorization check.
 
 Users may read and update their own profile without `user.manage`. Self-service
 updates cannot change email unless the actor also has `user.manage`. Reading or
-updating another user's profile and listing/searching users require
-`user.manage`.
+updating another user's profile requires `user.manage`.
+
+Administrators with `article_type.manage` or `article_level.manage` may list and
+search active users, roles, and the permission catalog needed to configure the
+matching contextual ACL. This read access does not allow inactive-user listing,
+individual profile reads, or any user, role, or global-grant mutation.
 
 User administrators with `user.manage` may also read the role and permission
 catalogs needed to assign access to users. Mutating role definitions still

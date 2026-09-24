@@ -44,6 +44,8 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		actor,
 		permissions.UserManage,
 		permissions.RoleManage,
+		permissions.ArticleTypeManage,
+		permissions.ArticleLevelManage,
 	); err != nil {
 		return Result{}, err
 	}

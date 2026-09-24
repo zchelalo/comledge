@@ -8,6 +8,8 @@ var (
 	ErrInvalidSectionID        = errors.New("invalid section id")
 	ErrInvalidArticleTypeID    = errors.New("invalid article type id")
 	ErrInvalidArticleLevelID   = errors.New("invalid article level id")
+	ErrInvalidCatalogKey       = errors.New("invalid catalog key")
+	ErrInvalidCatalogName      = errors.New("invalid catalog name")
 	ErrInvalidPermissionID     = errors.New("invalid permission id")
 	ErrInvalidUserID           = errors.New("invalid user id")
 	ErrInvalidRoleID           = errors.New("invalid role id")

@@ -58,6 +58,8 @@ func (router *Router) Register(mux *http.ServeMux) {
 		auth(http.HandlerFunc(h.RemoveArticleRolePermission)),
 	)
 	mux.Handle("POST /article-types", auth(http.HandlerFunc(h.CreateTypeHandler)))
+	mux.Handle("GET /article-types", auth(http.HandlerFunc(h.ListTypesHandler)))
+	mux.Handle("GET /article-types/{id}", auth(http.HandlerFunc(h.GetTypeHandler)))
 	mux.Handle("PATCH /article-types/{id}", auth(http.HandlerFunc(h.UpdateTypeHandler)))
 	mux.Handle("DELETE /article-types/{id}", auth(http.HandlerFunc(h.DeleteTypeHandler)))
 	mux.Handle("GET /article-types/{id}/permissions", auth(http.HandlerFunc(h.ListArticleTypeACLHandler)))
@@ -86,6 +88,8 @@ func (router *Router) Register(mux *http.ServeMux) {
 		auth(http.HandlerFunc(h.RemoveRoleTypePermissionHandler)),
 	)
 	mux.Handle("POST /article-levels", auth(http.HandlerFunc(h.CreateLevelHandler)))
+	mux.Handle("GET /article-levels", auth(http.HandlerFunc(h.ListLevelsHandler)))
+	mux.Handle("GET /article-levels/{id}", auth(http.HandlerFunc(h.GetLevelHandler)))
 	mux.Handle("PATCH /article-levels/{id}", auth(http.HandlerFunc(h.UpdateLevelHandler)))
 	mux.Handle("DELETE /article-levels/{id}", auth(http.HandlerFunc(h.DeleteLevelHandler)))
 	mux.Handle("GET /article-levels/{id}/permissions", auth(http.HandlerFunc(h.ListArticleLevelACLHandler)))

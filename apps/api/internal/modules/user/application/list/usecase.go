@@ -46,7 +46,13 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		log.Warn("invalid user actor", zap.String("stage", "validate_input"))
 		return Result{}, err
 	}
-	if err = uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
+	if err = uc.authorizer.CheckAny(
+		ctx,
+		actor,
+		permissions.UserManage,
+		permissions.ArticleTypeManage,
+		permissions.ArticleLevelManage,
+	); err != nil {
 		log.Warn(
 			"user listing denied",
 			zap.String("stage", "authorize"),
@@ -60,6 +66,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	}
 	if status != "active" && status != "inactive" {
 		return Result{}, ErrInvalidStatus
+	}
+	if status == "inactive" {
+		if err = uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
+			return Result{}, err
+		}
 	}
 	users, next, prev, err := uc.users.List(
 		ctx,

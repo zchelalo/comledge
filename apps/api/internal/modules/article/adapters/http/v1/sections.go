@@ -1,14 +1,20 @@
 package v1
 
 import (
+	"errors"
 	"net/http"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createsection"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletesection"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsection"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsectionbyslug"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listallsections"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listsections"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/updatesection"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/meta"
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
 )
@@ -30,6 +36,41 @@ func (handler *Handler) ListSectionsHandler(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
+	scope := r.URL.Query().Get("scope")
+	if scope != "" && scope != "all" {
+		response.WriteError(
+			w,
+			http.StatusBadRequest,
+			response.APIError{Code: "invalid_argument", Message: "invalid section scope"},
+			middleware.RequestIDFrom(r.Context()),
+		)
+		return
+	}
+	if scope == "all" {
+		result, err := handler.ListAllSections.Execute(
+			r.Context(),
+			listallsections.Command{
+				ActorID: actorID,
+				Search:  r.URL.Query().Get("search"),
+				Cursor:  r.URL.Query().Get("cursor"),
+				Limit:   pageSize,
+			},
+		)
+		if err != nil {
+			response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+			return
+		}
+		writeSections(
+			w,
+			r,
+			result.Sections,
+			nil,
+			result.NextCursor,
+			result.PrevCursor,
+			pageSize,
+		)
+		return
+	}
 	parentID, ok := optionalID(w, r, r.URL.Query().Get("parent_id"))
 	if !ok {
 		return
@@ -48,15 +89,39 @@ func (handler *Handler) ListSectionsHandler(w http.ResponseWriter, r *http.Reque
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
 	}
-	items := make([]sectionResponse, 0, len(result.Sections))
-	for _, item := range result.Sections {
+	writeSections(
+		w,
+		r,
+		result.Sections,
+		result.HasChildren,
+		result.NextCursor,
+		result.PrevCursor,
+		pageSize,
+	)
+}
+
+func writeSections(
+	w http.ResponseWriter,
+	r *http.Request,
+	sections []domain.Section,
+	hasChildren []bool,
+	nextCursor string,
+	prevCursor string,
+	pageSize int32,
+) {
+	items := make([]any, 0, len(sections))
+	for index, item := range sections {
+		if index < len(hasChildren) {
+			items = append(items, toSectionWithChildren(item, hasChildren[index]))
+			continue
+		}
 		items = append(items, toSection(item))
 	}
 	response.WriteJSON(
 		w,
 		200,
 		map[string]any{"sections": items},
-		meta.New(result.NextCursor, result.PrevCursor, pageSize),
+		meta.New(nextCursor, prevCursor, pageSize),
 		middleware.RequestIDFrom(r.Context()),
 	)
 }
@@ -101,11 +166,31 @@ func (handler *Handler) GetSectionHandler(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	id, ok := pathID(w, r, "id")
-	if !ok {
-		return
+	raw := r.PathValue("id")
+	var result domain.Section
+	var err error
+	if id, parseErr := uuid.Parse(raw); parseErr == nil {
+		result, err = handler.GetSection.Execute(
+			r.Context(),
+			getsection.Command{
+				ActorID:   actorID,
+				SectionID: id,
+			},
+		)
+		if err != nil && !errors.Is(err, ports.ErrSectionNotFound) {
+			response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+			return
+		}
 	}
-	result, err := handler.GetSection.Execute(r.Context(), getsection.Command{ActorID: actorID, SectionID: id})
+	if err != nil || result.ID().UUID() == uuid.Nil() {
+		result, err = handler.GetSectionBySlug.Execute(
+			r.Context(),
+			getsectionbyslug.Command{
+				ActorID: actorID,
+				Slug:    raw,
+			},
+		)
+	}
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return

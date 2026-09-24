@@ -3,6 +3,7 @@ package updatetype
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
@@ -11,6 +12,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
 )
@@ -75,6 +77,26 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	if err := uc.authorizer.CheckGlobal(ctx, actor, permissions.ArticleTypeManage); err != nil {
 		return err
 	}
+	key, err := domain.ValidateCatalogKey(cmd.Key)
+	if err != nil {
+		return apperror.Wrap(
+			"article.UpdateType",
+			apperror.InvalidArgument,
+			"invalid_article_type_key",
+			"article type key must be URL-safe and cannot be new",
+			err,
+		)
+	}
+	name, err := domain.ValidateCatalogName(cmd.Name)
+	if err != nil {
+		return apperror.Wrap(
+			"article.UpdateType",
+			apperror.InvalidArgument,
+			"invalid_article_type_name",
+			"article type name is invalid",
+			err,
+		)
+	}
 
 	now := uc.clock.Now()
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
@@ -89,9 +111,9 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		}
 
 		value.Change(
-			cmd.Key,
-			cmd.Name,
-			cmd.Description,
+			key,
+			name,
+			strings.TrimSpace(cmd.Description),
 			cmd.OwnerCanEdit,
 			cmd.OwnerCanManagePermissions,
 			cmd.RequiresPublication,

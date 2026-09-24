@@ -13,7 +13,7 @@ import type { PermissionEffect } from '@/modules/user/domain/types'
 import {
   catalogLimit,
   useCatalogMinHeight,
-} from '@/modules/user/presentation/hooks/use-catalog-min-height'
+} from '@/shared/ui/catalog-min-height'
 import styles from './role-permission-editor.module.css'
 
 export function RolePermissionEditor({

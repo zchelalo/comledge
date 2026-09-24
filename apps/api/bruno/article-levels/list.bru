@@ -1,0 +1,15 @@
+meta {
+  name: List article levels
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/article-levels?limit=10&cursor={{cursor}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

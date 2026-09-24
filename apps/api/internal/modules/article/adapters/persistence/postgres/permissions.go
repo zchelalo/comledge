@@ -100,13 +100,16 @@ func (r *PermissionRepository) ListUserTypePermissions(
 		result = append(
 			result,
 			ports.ACLGrant{
-				PrincipalID:   row.UserID,
-				PermissionID:  row.PermissionID,
-				PermissionKey: row.PermissionKey,
-				Effect:        row.Effect,
-				GrantedBy:     &grantedBy,
-				CreatedAt:     row.CreatedAt.Time,
-				UpdatedAt:     row.UpdatedAt.Time,
+				PrincipalID:       row.UserID,
+				PrincipalName:     row.PrincipalName,
+				PrincipalDetail:   row.PrincipalDetail,
+				PrincipalInactive: row.PrincipalInactive,
+				PermissionID:      row.PermissionID,
+				PermissionKey:     row.PermissionKey,
+				Effect:            row.Effect,
+				GrantedBy:         &grantedBy,
+				CreatedAt:         row.CreatedAt.Time,
+				UpdatedAt:         row.UpdatedAt.Time,
 			},
 		)
 	}
@@ -126,12 +129,15 @@ func (r *PermissionRepository) ListRoleTypePermissions(
 		result = append(
 			result,
 			ports.ACLGrant{
-				PrincipalID:   row.RoleID,
-				PermissionID:  row.PermissionID,
-				PermissionKey: row.PermissionKey,
-				Effect:        row.Effect,
-				CreatedAt:     row.CreatedAt.Time,
-				UpdatedAt:     row.UpdatedAt.Time,
+				PrincipalID:       row.RoleID,
+				PrincipalName:     row.PrincipalName,
+				PrincipalDetail:   row.PrincipalDetail,
+				PrincipalInactive: row.PrincipalInactive,
+				PermissionID:      row.PermissionID,
+				PermissionKey:     row.PermissionKey,
+				Effect:            row.Effect,
+				CreatedAt:         row.CreatedAt.Time,
+				UpdatedAt:         row.UpdatedAt.Time,
 			},
 		)
 	}
@@ -152,13 +158,16 @@ func (r *PermissionRepository) ListUserLevelPermissions(
 		result = append(
 			result,
 			ports.ACLGrant{
-				PrincipalID:   row.UserID,
-				PermissionID:  row.PermissionID,
-				PermissionKey: row.PermissionKey,
-				Effect:        row.Effect,
-				GrantedBy:     &grantedBy,
-				CreatedAt:     row.CreatedAt.Time,
-				UpdatedAt:     row.UpdatedAt.Time,
+				PrincipalID:       row.UserID,
+				PrincipalName:     row.PrincipalName,
+				PrincipalDetail:   row.PrincipalDetail,
+				PrincipalInactive: row.PrincipalInactive,
+				PermissionID:      row.PermissionID,
+				PermissionKey:     row.PermissionKey,
+				Effect:            row.Effect,
+				GrantedBy:         &grantedBy,
+				CreatedAt:         row.CreatedAt.Time,
+				UpdatedAt:         row.UpdatedAt.Time,
 			},
 		)
 	}
@@ -178,12 +187,15 @@ func (r *PermissionRepository) ListRoleLevelPermissions(
 		result = append(
 			result,
 			ports.ACLGrant{
-				PrincipalID:   row.RoleID,
-				PermissionID:  row.PermissionID,
-				PermissionKey: row.PermissionKey,
-				Effect:        row.Effect,
-				CreatedAt:     row.CreatedAt.Time,
-				UpdatedAt:     row.UpdatedAt.Time,
+				PrincipalID:       row.RoleID,
+				PrincipalName:     row.PrincipalName,
+				PrincipalDetail:   row.PrincipalDetail,
+				PrincipalInactive: row.PrincipalInactive,
+				PermissionID:      row.PermissionID,
+				PermissionKey:     row.PermissionKey,
+				Effect:            row.Effect,
+				CreatedAt:         row.CreatedAt.Time,
+				UpdatedAt:         row.UpdatedAt.Time,
 			},
 		)
 	}

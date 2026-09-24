@@ -94,8 +94,39 @@ func (q *Queries) GetSectionByIDForUpdate(ctx context.Context, id uuid.UUID) (Se
 	return i, err
 }
 
-const listSectionChildren = `-- name: ListSectionChildren :many
+const getSectionBySlug = `-- name: GetSectionBySlug :one
 SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at
+FROM sections
+WHERE slug = $1
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) GetSectionBySlug(ctx context.Context, slug string) (Section, error) {
+	row := q.db.QueryRow(ctx, getSectionBySlug, slug)
+	var i Section
+	err := row.Scan(
+		&i.ID,
+		&i.ParentID,
+		&i.Name,
+		&i.Slug,
+		&i.Description,
+		&i.SortOrder,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const listSectionChildren = `-- name: ListSectionChildren :many
+SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at,
+  EXISTS (
+    SELECT 1
+    FROM sections AS child
+    WHERE child.parent_id = sections.id
+      AND child.deleted_at IS NULL
+  ) AS has_children
 FROM sections
 WHERE deleted_at IS NULL
   AND parent_id IS NOT DISTINCT FROM $1::uuid
@@ -114,9 +145,156 @@ type ListSectionChildrenParams struct {
 	LimitCount      int32       `json:"limit_count"`
 }
 
-func (q *Queries) ListSectionChildren(ctx context.Context, arg ListSectionChildrenParams) ([]Section, error) {
+type ListSectionChildrenRow struct {
+	ID          uuid.UUID          `json:"id"`
+	ParentID    *uuid.UUID         `json:"parent_id"`
+	Name        string             `json:"name"`
+	Slug        string             `json:"slug"`
+	Description pgtype.Text        `json:"description"`
+	SortOrder   int32              `json:"sort_order"`
+	CreatedBy   uuid.UUID          `json:"created_by"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+	HasChildren bool               `json:"has_children"`
+}
+
+func (q *Queries) ListSectionChildren(ctx context.Context, arg ListSectionChildrenParams) ([]ListSectionChildrenRow, error) {
 	rows, err := q.db.Query(ctx, listSectionChildren,
 		arg.ParentID,
+		arg.CursorSortOrder,
+		arg.CursorID,
+		arg.Search,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSectionChildrenRow{}
+	for rows.Next() {
+		var i ListSectionChildrenRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Name,
+			&i.Slug,
+			&i.Description,
+			&i.SortOrder,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.HasChildren,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSectionChildrenPrevious = `-- name: ListSectionChildrenPrevious :many
+SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at,
+  EXISTS (
+    SELECT 1
+    FROM sections AS child
+    WHERE child.parent_id = sections.id
+      AND child.deleted_at IS NULL
+  ) AS has_children
+FROM sections
+WHERE deleted_at IS NULL
+  AND parent_id IS NOT DISTINCT FROM $1::uuid
+  AND (sort_order < $2::int
+    OR (sort_order = $2::int AND id > $3::uuid))
+  AND ($4::text IS NULL OR name ILIKE '%' || $4::text || '%' OR slug ILIKE '%' || $4::text || '%')
+ORDER BY sort_order DESC, id ASC
+LIMIT $5::int
+`
+
+type ListSectionChildrenPreviousParams struct {
+	ParentID        *uuid.UUID  `json:"parent_id"`
+	CursorSortOrder int32       `json:"cursor_sort_order"`
+	CursorID        uuid.UUID   `json:"cursor_id"`
+	Search          pgtype.Text `json:"search"`
+	LimitCount      int32       `json:"limit_count"`
+}
+
+type ListSectionChildrenPreviousRow struct {
+	ID          uuid.UUID          `json:"id"`
+	ParentID    *uuid.UUID         `json:"parent_id"`
+	Name        string             `json:"name"`
+	Slug        string             `json:"slug"`
+	Description pgtype.Text        `json:"description"`
+	SortOrder   int32              `json:"sort_order"`
+	CreatedBy   uuid.UUID          `json:"created_by"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+	HasChildren bool               `json:"has_children"`
+}
+
+func (q *Queries) ListSectionChildrenPrevious(ctx context.Context, arg ListSectionChildrenPreviousParams) ([]ListSectionChildrenPreviousRow, error) {
+	rows, err := q.db.Query(ctx, listSectionChildrenPrevious,
+		arg.ParentID,
+		arg.CursorSortOrder,
+		arg.CursorID,
+		arg.Search,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSectionChildrenPreviousRow{}
+	for rows.Next() {
+		var i ListSectionChildrenPreviousRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Name,
+			&i.Slug,
+			&i.Description,
+			&i.SortOrder,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.HasChildren,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSections = `-- name: ListSections :many
+SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at
+FROM sections
+WHERE deleted_at IS NULL
+  AND ($1::int IS NULL OR sort_order > $1::int
+    OR (sort_order = $1::int AND id < $2::uuid))
+  AND ($3::text IS NULL OR name ILIKE '%' || $3::text || '%' OR slug ILIKE '%' || $3::text || '%')
+ORDER BY sort_order, id DESC
+LIMIT $4::int
+`
+
+type ListSectionsParams struct {
+	CursorSortOrder pgtype.Int4 `json:"cursor_sort_order"`
+	CursorID        *uuid.UUID  `json:"cursor_id"`
+	Search          pgtype.Text `json:"search"`
+	LimitCount      int32       `json:"limit_count"`
+}
+
+func (q *Queries) ListSections(ctx context.Context, arg ListSectionsParams) ([]Section, error) {
+	rows, err := q.db.Query(ctx, listSections,
 		arg.CursorSortOrder,
 		arg.CursorID,
 		arg.Search,
@@ -151,29 +329,26 @@ func (q *Queries) ListSectionChildren(ctx context.Context, arg ListSectionChildr
 	return items, nil
 }
 
-const listSectionChildrenPrevious = `-- name: ListSectionChildrenPrevious :many
+const listSectionsPrevious = `-- name: ListSectionsPrevious :many
 SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at
 FROM sections
 WHERE deleted_at IS NULL
-  AND parent_id IS NOT DISTINCT FROM $1::uuid
-  AND (sort_order < $2::int
-    OR (sort_order = $2::int AND id > $3::uuid))
-  AND ($4::text IS NULL OR name ILIKE '%' || $4::text || '%' OR slug ILIKE '%' || $4::text || '%')
+  AND (sort_order < $1::int
+    OR (sort_order = $1::int AND id > $2::uuid))
+  AND ($3::text IS NULL OR name ILIKE '%' || $3::text || '%' OR slug ILIKE '%' || $3::text || '%')
 ORDER BY sort_order DESC, id ASC
-LIMIT $5::int
+LIMIT $4::int
 `
 
-type ListSectionChildrenPreviousParams struct {
-	ParentID        *uuid.UUID  `json:"parent_id"`
+type ListSectionsPreviousParams struct {
 	CursorSortOrder int32       `json:"cursor_sort_order"`
 	CursorID        uuid.UUID   `json:"cursor_id"`
 	Search          pgtype.Text `json:"search"`
 	LimitCount      int32       `json:"limit_count"`
 }
 
-func (q *Queries) ListSectionChildrenPrevious(ctx context.Context, arg ListSectionChildrenPreviousParams) ([]Section, error) {
-	rows, err := q.db.Query(ctx, listSectionChildrenPrevious,
-		arg.ParentID,
+func (q *Queries) ListSectionsPrevious(ctx context.Context, arg ListSectionsPreviousParams) ([]Section, error) {
+	rows, err := q.db.Query(ctx, listSectionsPrevious,
 		arg.CursorSortOrder,
 		arg.CursorID,
 		arg.Search,

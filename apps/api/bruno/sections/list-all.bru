@@ -1,0 +1,15 @@
+meta {
+  name: List all sections
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/sections?scope=all&limit=20&search={{search}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

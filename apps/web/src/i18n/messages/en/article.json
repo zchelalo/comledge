@@ -1,0 +1,243 @@
+{
+  "form": {
+    "validation": "Review the marked fields before continuing."
+  },
+  "catalogAcl": {
+    "title": "Contextual access",
+    "description": "Assign specific rules to users and roles. A denial at this scope overrides less specific permissions.",
+    "users": {
+      "title": "Users",
+      "description": "Choose a person to configure their access.",
+      "search": "Search users"
+    },
+    "roles": {
+      "title": "Roles",
+      "description": "Choose a role to configure its access.",
+      "search": "Search roles"
+    },
+    "permissions": {
+      "title": "Permissions",
+      "description": "Set allow, deny, or leave the rule unset.",
+      "selectPrincipal": "Select a user or role to edit permissions.",
+      "search": "Search permissions",
+      "pagination": "Permission pages"
+    },
+    "allow": "Allow",
+    "deny": "Deny",
+    "unset": "Unset",
+    "inactive": "Inactive",
+    "previous": "Previous",
+    "next": "Next",
+    "pagination": "Principal pages",
+    "updated": "Access was updated.",
+    "updateFailed": "Access could not be updated.",
+    "partialFailure": "The catalog was created, but some permissions could not be saved. Review access on this screen."
+  },
+  "articleTypes": {
+    "list": {
+      "title": "Article types",
+      "description": "Define knowledge classes and their editorial behavior.",
+      "searchPlaceholder": "Search by name, key, or description",
+      "searchLabel": "Search article types",
+      "empty": "No matching article types",
+      "pageSizeLabel": "Per page"
+    },
+    "create": {
+      "title": "Create article type",
+      "description": "Define its identity, behavior, and access rules."
+    },
+    "edit": {
+      "description": "Definition of type {{key}}",
+      "loading": "Loading article type…"
+    },
+    "form": {
+      "title": "Type definition",
+      "help": "Update the identity and editorial behavior.",
+      "key": "Key",
+      "name": "Name",
+      "description": "Description",
+      "behavior": "Behavior",
+      "ownerCanEdit": "Owner can edit",
+      "ownerCanEditHelp": "Allow the owner to modify content.",
+      "ownerCanManagePermissions": "Owner can manage permissions",
+      "ownerCanManagePermissionsHelp": "Allow the owner to adjust article access.",
+      "requiresPublication": "Requires publication",
+      "requiresPublicationHelp": "Content must complete the publication workflow."
+    },
+    "table": { "name": "Name", "key": "Key", "created": "Created" },
+    "security": {
+      "title": "Danger zone",
+      "description": "Deletion is audited and may fail while the type is still in use."
+    },
+    "actions": {
+      "open": "Open actions for {{name}}",
+      "create": "Create type",
+      "edit": "Edit",
+      "delete": "Delete",
+      "retry": "Retry",
+      "previous": "Previous",
+      "next": "Next",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "back": "Back to types"
+    },
+    "confirm": {
+      "delete": {
+        "title": "Delete article type",
+        "description": "{{name}} will no longer be available. This cannot be undone from this screen.",
+        "namePrompt": "Type the type name to confirm.",
+        "nameLabel": "Type name to confirm deletion"
+      }
+    },
+    "feedback": {
+      "created": "The article type was created.",
+      "updated": "The article type was updated.",
+      "deleted": "The article type was deleted.",
+      "loadFailed": "The article type could not be loaded.",
+      "requestFailed": "The operation could not be completed.",
+      "conflict": "The key or name is already in use, or articles still reference it.",
+      "notFound": "The article type was not found.",
+      "invalid": "The article type data is invalid."
+    }
+  },
+  "articleLevels": {
+    "list": {
+      "title": "Article levels",
+      "description": "Order the depth or difficulty levels of knowledge.",
+      "searchPlaceholder": "Search by name, key, or description",
+      "searchLabel": "Search article levels",
+      "empty": "No matching article levels",
+      "pageSizeLabel": "Per page"
+    },
+    "create": {
+      "title": "Create article level",
+      "description": "Define its identity, order, and access rules."
+    },
+    "edit": {
+      "description": "Definition of level {{key}}",
+      "loading": "Loading article level…"
+    },
+    "form": {
+      "title": "Level definition",
+      "help": "Update the identity and position of this level.",
+      "key": "Key",
+      "name": "Name",
+      "description": "Description",
+      "sortOrder": "Order"
+    },
+    "table": {
+      "name": "Name",
+      "key": "Key",
+      "sortOrder": "Order",
+      "created": "Created"
+    },
+    "security": {
+      "title": "Danger zone",
+      "description": "Deletion is audited and may fail while the level is still in use."
+    },
+    "actions": {
+      "open": "Open actions for {{name}}",
+      "create": "Create level",
+      "edit": "Edit",
+      "delete": "Delete",
+      "retry": "Retry",
+      "previous": "Previous",
+      "next": "Next",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "back": "Back to levels"
+    },
+    "confirm": {
+      "delete": {
+        "title": "Delete article level",
+        "description": "{{name}} will no longer be available. This cannot be undone from this screen.",
+        "namePrompt": "Type the level name to confirm.",
+        "nameLabel": "Level name to confirm deletion"
+      }
+    },
+    "feedback": {
+      "created": "The article level was created.",
+      "updated": "The article level was updated.",
+      "deleted": "The article level was deleted.",
+      "loadFailed": "The article level could not be loaded.",
+      "requestFailed": "The operation could not be completed.",
+      "conflict": "The key or name is already in use, or articles still reference it.",
+      "notFound": "The article level was not found.",
+      "invalid": "The article level data is invalid."
+    }
+  },
+  "sections": {
+    "list": {
+      "title": "Sections",
+      "description": "Organize knowledge navigation in a hierarchy of sections.",
+      "searchPlaceholder": "Search by name or slug",
+      "searchLabel": "Search sections",
+      "searchSummary": "Results include every level of the hierarchy.",
+      "empty": "No matching sections",
+      "pageSizeLabel": "Per page"
+    },
+    "create": {
+      "title": "Create section",
+      "description": "Define a root section or place it within another section."
+    },
+    "edit": {
+      "description": "Definition of section {{slug}}",
+      "loading": "Loading section…"
+    },
+    "form": {
+      "title": "Section definition",
+      "name": "Name",
+      "slug": "Slug",
+      "description": "Description",
+      "descriptionHelp": "Update the identity, position, and parent section.",
+      "sortOrder": "Order",
+      "parent": "Parent section",
+      "noParent": "No parent section"
+    },
+    "table": {
+      "name": "Name",
+      "slug": "Slug",
+      "sortOrder": "Order",
+      "created": "Created"
+    },
+    "security": {
+      "title": "Danger zone",
+      "description": "Deleting a section is audited and cannot be undone from this screen."
+    },
+    "actions": {
+      "open": "Open actions for {{name}}",
+      "create": "Create section",
+      "createChild": "Create subsection",
+      "edit": "Edit",
+      "delete": "Delete",
+      "retry": "Retry",
+      "previous": "Previous",
+      "next": "Next",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "back": "Back to sections",
+      "expand": "Expand {{name}}",
+      "collapse": "Collapse {{name}}",
+      "showMore": "Show more"
+    },
+    "confirm": {
+      "delete": {
+        "title": "Delete section",
+        "description": "{{name}} will disappear from navigation. This cannot be undone from this screen.",
+        "namePrompt": "Type the section name to confirm.",
+        "nameLabel": "Section name to confirm deletion"
+      }
+    },
+    "feedback": {
+      "updated": "The section was updated.",
+      "deleted": "The section was deleted.",
+      "loadFailed": "The section could not be loaded.",
+      "requestFailed": "The operation could not be completed.",
+      "conflict": "That slug already belongs to an active section.",
+      "notFound": "The section was not found.",
+      "cycle": "The selected parent section would create a cycle.",
+      "selfParent": "A section cannot be its own parent.",
+      "invalid": "The section data is invalid."
+    }
+  }
+}

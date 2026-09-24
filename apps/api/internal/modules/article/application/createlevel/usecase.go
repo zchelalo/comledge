@@ -2,6 +2,7 @@ package createlevel
 
 import (
 	"context"
+	"strings"
 	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
@@ -11,6 +12,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
 )
@@ -66,9 +68,29 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.ArticleLeve
 	if err != nil {
 		return domain.ArticleLevel{}, err
 	}
+	key, err := domain.ValidateCatalogKey(cmd.Key)
+	if err != nil {
+		return domain.ArticleLevel{}, apperror.Wrap(
+			"article.CreateLevel",
+			apperror.InvalidArgument,
+			"invalid_article_level_key",
+			"article level key must be URL-safe and cannot be new",
+			err,
+		)
+	}
+	name, err := domain.ValidateCatalogName(cmd.Name)
+	if err != nil {
+		return domain.ArticleLevel{}, apperror.Wrap(
+			"article.CreateLevel",
+			apperror.InvalidArgument,
+			"invalid_article_level_name",
+			"article level name is invalid",
+			err,
+		)
+	}
 
 	now := uc.clock.Now()
-	value := domain.NewArticleLevel(id, cmd.Key, cmd.Name, cmd.Description, cmd.SortOrder, now)
+	value := domain.NewArticleLevel(id, key, name, strings.TrimSpace(cmd.Description), cmd.SortOrder, now)
 
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		if err := uc.catalog.CreateArticleLevel(ctx, value); err != nil {

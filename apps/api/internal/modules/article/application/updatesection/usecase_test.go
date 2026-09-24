@@ -17,14 +17,27 @@ func (store *sectionLockStore) ByID(context.Context, domain.SectionID) (domain.S
 	return domain.Section{}, nil
 }
 
+func (store *sectionLockStore) BySlug(context.Context, domain.Slug) (domain.Section, error) {
+	return domain.Section{}, nil
+}
+
+func (store *sectionLockStore) List(
+	context.Context,
+	string,
+	string,
+	int32,
+) ([]domain.Section, string, string, error) {
+	return nil, "", "", nil
+}
+
 func (store *sectionLockStore) ListChildren(
 	context.Context,
 	*domain.SectionID,
 	string,
 	string,
 	int32,
-) ([]domain.Section, string, string, error) {
-	return nil, "", "", nil
+) ([]domain.Section, []bool, string, string, error) {
+	return nil, nil, "", "", nil
 }
 
 func (store *sectionLockStore) Update(context.Context, domain.Section) error { return nil }

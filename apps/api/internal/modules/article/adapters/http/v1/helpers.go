@@ -290,6 +290,11 @@ type sectionResponse struct {
 	UpdatedAt   string  `json:"updated_at"`
 }
 
+type sectionListResponse struct {
+	sectionResponse
+	HasChildren bool `json:"has_children"`
+}
+
 func toSection(value domain.Section) sectionResponse {
 	return sectionResponse{
 		ID:          value.ID().String(),
@@ -301,5 +306,12 @@ func toSection(value domain.Section) sectionResponse {
 		CreatedBy:   value.CreatedBy().String(),
 		CreatedAt:   value.CreatedAt().UTC().Format(time.RFC3339),
 		UpdatedAt:   value.UpdatedAt().UTC().Format(time.RFC3339),
+	}
+}
+
+func toSectionWithChildren(value domain.Section, hasChildren bool) sectionListResponse {
+	return sectionListResponse{
+		sectionResponse: toSection(value),
+		HasChildren:     hasChildren,
 	}
 }

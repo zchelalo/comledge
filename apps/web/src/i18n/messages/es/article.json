@@ -1,0 +1,243 @@
+{
+  "form": {
+    "validation": "Revisa los campos marcados antes de continuar."
+  },
+  "catalogAcl": {
+    "title": "Acceso contextual",
+    "description": "Asigna reglas específicas a usuarios y roles. Una denegación en este alcance prevalece sobre permisos menos específicos.",
+    "users": {
+      "title": "Usuarios",
+      "description": "Elige una persona para configurar su acceso.",
+      "search": "Buscar usuarios"
+    },
+    "roles": {
+      "title": "Roles",
+      "description": "Elige un rol para configurar su acceso.",
+      "search": "Buscar roles"
+    },
+    "permissions": {
+      "title": "Permisos",
+      "description": "Define allow, deny o deja la regla sin establecer.",
+      "selectPrincipal": "Selecciona un usuario o rol para editar sus permisos.",
+      "search": "Buscar permisos",
+      "pagination": "Páginas de permisos"
+    },
+    "allow": "Permitir",
+    "deny": "Denegar",
+    "unset": "Sin establecer",
+    "inactive": "Inactivo",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "pagination": "Páginas de principales",
+    "updated": "El acceso fue actualizado.",
+    "updateFailed": "No se pudo actualizar el acceso.",
+    "partialFailure": "El catálogo fue creado, pero algunos permisos no pudieron guardarse. Revisa el acceso en esta pantalla."
+  },
+  "articleTypes": {
+    "list": {
+      "title": "Tipos de artículo",
+      "description": "Define las clases de conocimiento y su comportamiento editorial.",
+      "searchPlaceholder": "Buscar por nombre, clave o descripción",
+      "searchLabel": "Buscar tipos de artículo",
+      "empty": "No hay tipos de artículo que coincidan",
+      "pageSizeLabel": "Por página"
+    },
+    "create": {
+      "title": "Crear tipo de artículo",
+      "description": "Define su identidad, comportamiento y reglas de acceso."
+    },
+    "edit": {
+      "description": "Definición del tipo {{key}}",
+      "loading": "Cargando tipo de artículo…"
+    },
+    "form": {
+      "title": "Definición del tipo",
+      "help": "Actualiza la identidad y el comportamiento editorial.",
+      "key": "Clave",
+      "name": "Nombre",
+      "description": "Descripción",
+      "behavior": "Comportamiento",
+      "ownerCanEdit": "El propietario puede editar",
+      "ownerCanEditHelp": "Permite que el propietario modifique el contenido.",
+      "ownerCanManagePermissions": "El propietario puede gestionar permisos",
+      "ownerCanManagePermissionsHelp": "Permite que el propietario ajuste el acceso del artículo.",
+      "requiresPublication": "Requiere publicación",
+      "requiresPublicationHelp": "El contenido debe completar el flujo de publicación."
+    },
+    "table": { "name": "Nombre", "key": "Clave", "created": "Creado" },
+    "security": {
+      "title": "Zona de peligro",
+      "description": "Eliminar el tipo queda auditado y puede fallar si todavía está en uso."
+    },
+    "actions": {
+      "open": "Abrir acciones de {{name}}",
+      "create": "Crear tipo",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "retry": "Reintentar",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "cancel": "Cancelar",
+      "save": "Guardar cambios",
+      "back": "Volver a tipos"
+    },
+    "confirm": {
+      "delete": {
+        "title": "Eliminar tipo de artículo",
+        "description": "{{name}} dejará de estar disponible. Esta acción no puede deshacerse desde esta pantalla.",
+        "namePrompt": "Escribe el nombre del tipo para confirmar.",
+        "nameLabel": "Nombre del tipo para confirmar la eliminación"
+      }
+    },
+    "feedback": {
+      "created": "El tipo de artículo fue creado.",
+      "updated": "El tipo de artículo fue actualizado.",
+      "deleted": "El tipo de artículo fue eliminado.",
+      "loadFailed": "No se pudo cargar el tipo de artículo.",
+      "requestFailed": "No se pudo completar la operación.",
+      "conflict": "La clave o el nombre ya están en uso, o existen artículos asociados.",
+      "notFound": "No se encontró el tipo de artículo.",
+      "invalid": "Los datos del tipo no son válidos."
+    }
+  },
+  "articleLevels": {
+    "list": {
+      "title": "Niveles de artículo",
+      "description": "Ordena los niveles de profundidad o dificultad del conocimiento.",
+      "searchPlaceholder": "Buscar por nombre, clave o descripción",
+      "searchLabel": "Buscar niveles de artículo",
+      "empty": "No hay niveles de artículo que coincidan",
+      "pageSizeLabel": "Por página"
+    },
+    "create": {
+      "title": "Crear nivel de artículo",
+      "description": "Define su identidad, orden y reglas de acceso."
+    },
+    "edit": {
+      "description": "Definición del nivel {{key}}",
+      "loading": "Cargando nivel de artículo…"
+    },
+    "form": {
+      "title": "Definición del nivel",
+      "help": "Actualiza la identidad y la posición del nivel.",
+      "key": "Clave",
+      "name": "Nombre",
+      "description": "Descripción",
+      "sortOrder": "Orden"
+    },
+    "table": {
+      "name": "Nombre",
+      "key": "Clave",
+      "sortOrder": "Orden",
+      "created": "Creado"
+    },
+    "security": {
+      "title": "Zona de peligro",
+      "description": "Eliminar el nivel queda auditado y puede fallar si todavía está en uso."
+    },
+    "actions": {
+      "open": "Abrir acciones de {{name}}",
+      "create": "Crear nivel",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "retry": "Reintentar",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "cancel": "Cancelar",
+      "save": "Guardar cambios",
+      "back": "Volver a niveles"
+    },
+    "confirm": {
+      "delete": {
+        "title": "Eliminar nivel de artículo",
+        "description": "{{name}} dejará de estar disponible. Esta acción no puede deshacerse desde esta pantalla.",
+        "namePrompt": "Escribe el nombre del nivel para confirmar.",
+        "nameLabel": "Nombre del nivel para confirmar la eliminación"
+      }
+    },
+    "feedback": {
+      "created": "El nivel de artículo fue creado.",
+      "updated": "El nivel de artículo fue actualizado.",
+      "deleted": "El nivel de artículo fue eliminado.",
+      "loadFailed": "No se pudo cargar el nivel de artículo.",
+      "requestFailed": "No se pudo completar la operación.",
+      "conflict": "La clave o el nombre ya están en uso, o existen artículos asociados.",
+      "notFound": "No se encontró el nivel de artículo.",
+      "invalid": "Los datos del nivel no son válidos."
+    }
+  },
+  "sections": {
+    "list": {
+      "title": "Secciones",
+      "description": "Organiza la navegación del conocimiento en una jerarquía de secciones.",
+      "searchPlaceholder": "Buscar por nombre o slug",
+      "searchLabel": "Buscar secciones",
+      "searchSummary": "Los resultados incluyen todos los niveles de la jerarquía.",
+      "empty": "No hay secciones que coincidan",
+      "pageSizeLabel": "Por página"
+    },
+    "create": {
+      "title": "Crear sección",
+      "description": "Define una sección raíz o ubícala dentro de otra sección."
+    },
+    "edit": {
+      "description": "Definición de la sección {{slug}}",
+      "loading": "Cargando sección…"
+    },
+    "form": {
+      "title": "Definición de la sección",
+      "name": "Nombre",
+      "slug": "Slug",
+      "description": "Descripción",
+      "descriptionHelp": "Actualiza la identidad, posición y sección superior.",
+      "sortOrder": "Orden",
+      "parent": "Sección superior",
+      "noParent": "Sin sección superior"
+    },
+    "table": {
+      "name": "Nombre",
+      "slug": "Slug",
+      "sortOrder": "Orden",
+      "created": "Creada"
+    },
+    "security": {
+      "title": "Zona de peligro",
+      "description": "Eliminar una sección queda auditado y no puede deshacerse desde esta pantalla."
+    },
+    "actions": {
+      "open": "Abrir acciones de {{name}}",
+      "create": "Crear sección",
+      "createChild": "Crear subsección",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "retry": "Reintentar",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "cancel": "Cancelar",
+      "save": "Guardar cambios",
+      "back": "Volver a secciones",
+      "expand": "Expandir {{name}}",
+      "collapse": "Contraer {{name}}",
+      "showMore": "Mostrar más"
+    },
+    "confirm": {
+      "delete": {
+        "title": "Eliminar sección",
+        "description": "{{name}} desaparecerá de la navegación. Esto no puede deshacerse desde esta pantalla.",
+        "namePrompt": "Escribe el nombre de la sección para confirmar.",
+        "nameLabel": "Nombre de la sección para confirmar la eliminación"
+      }
+    },
+    "feedback": {
+      "updated": "La sección fue actualizada.",
+      "deleted": "La sección fue eliminada.",
+      "loadFailed": "No se pudo cargar la sección.",
+      "requestFailed": "No se pudo completar la operación.",
+      "conflict": "Ese slug ya pertenece a una sección activa.",
+      "notFound": "No se encontró la sección.",
+      "cycle": "La sección superior elegida crearía un ciclo.",
+      "selfParent": "Una sección no puede ser su propia sección superior.",
+      "invalid": "Los datos de la sección no son válidos."
+    }
+  }
+}
