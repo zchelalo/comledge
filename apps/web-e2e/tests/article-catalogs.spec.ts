@@ -33,6 +33,28 @@ const articleLevel = {
   created_at: '2026-09-19T10:00:00Z',
   updated_at: '2026-09-19T10:00:00Z',
 }
+const articleTypePermission = {
+  id: '00000000-0000-7000-8000-000000000011',
+  key: 'article.view',
+  description: 'View articles',
+  scopes: ['article_type'],
+  created_at: '2026-09-19T10:00:00Z',
+  updated_at: '2026-09-19T10:00:00Z',
+}
+const globalPermissions = [
+  'article_level.manage',
+  'article_type.manage',
+  'section.manage',
+  'role.manage',
+  'user.manage',
+].map((key, index) => ({
+  id: `00000000-0000-7000-8000-0000000000${String(index + 22).padStart(2, '0')}`,
+  key,
+  description: key,
+  scopes: [],
+  created_at: '2026-09-19T10:00:00Z',
+  updated_at: '2026-09-19T10:00:00Z',
+}))
 
 async function mockApi(page: Page) {
   await page.route('**/api/v1/**', async (route) => {
@@ -81,7 +103,18 @@ async function mockApi(page: Page) {
       return
     }
     if (url.pathname === '/api/v1/permissions') {
-      await route.fulfill({ json: { data: { permissions: [] }, meta: {} } })
+      const limit = url.searchParams.get('limit')
+      await route.fulfill({
+        json: {
+          data: {
+            permissions:
+              limit === '100'
+                ? [...globalPermissions, articleTypePermission]
+                : globalPermissions,
+          },
+          meta: {},
+        },
+      })
       return
     }
     if (
@@ -120,6 +153,8 @@ test('article catalogs reuse the admin layout and type edit uses UUID', async ({
   await expect(
     page.getByRole('heading', { name: 'Acceso contextual' }),
   ).toBeVisible()
+  await page.getByRole('button', { name: 'Admin User' }).click()
+  await expect(page.getByText('View articles', { exact: true })).toBeVisible()
   const request = page.waitForRequest(
     (item) =>
       item.method() === 'PATCH' &&

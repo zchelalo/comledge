@@ -20,7 +20,8 @@
       "description": "Define allow, deny o deja la regla sin establecer.",
       "selectPrincipal": "Selecciona un usuario o rol para editar sus permisos.",
       "search": "Buscar permisos",
-      "pagination": "Páginas de permisos"
+      "pagination": "Páginas de permisos",
+      "empty": "No hay permisos para este alcance."
     },
     "allow": "Permitir",
     "deny": "Denegar",

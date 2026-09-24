@@ -20,7 +20,8 @@
       "description": "Set allow, deny, or leave the rule unset.",
       "selectPrincipal": "Select a user or role to edit permissions.",
       "search": "Search permissions",
-      "pagination": "Permission pages"
+      "pagination": "Permission pages",
+      "empty": "No permissions for this scope."
     },
     "allow": "Allow",
     "deny": "Deny",

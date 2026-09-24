@@ -38,6 +38,11 @@
   transition: opacity var(--transition-fast);
 }
 
+.empty {
+  color: var(--color-muted);
+  padding: var(--spacing-4) 0;
+}
+
 .isFetching {
   opacity: 0.65;
 }

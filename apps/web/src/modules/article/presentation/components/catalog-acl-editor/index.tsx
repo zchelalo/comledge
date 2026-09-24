@@ -58,7 +58,6 @@ export function CatalogACLEditor({
   const [roleCursor, setRoleCursor] = useState<string>()
   const [permissionInput, setPermissionInput] = useState('')
   const [permissionSearch, setPermissionSearch] = useState('')
-  const [permissionCursor, setPermissionCursor] = useState<string>()
   const [selected, setSelected] = useState<{
     id: string
     kind: PrincipalKind
@@ -83,11 +82,10 @@ export function CatalogACLEditor({
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const next = permissionInput.trim()
-      if (next !== permissionSearch) setPermissionCursor(undefined)
       setPermissionSearch(next)
     }, 300)
     return () => window.clearTimeout(timer)
-  }, [permissionInput, permissionSearch])
+  }, [permissionInput])
 
   const users = useCatalogUsersQuery({
     cursor: userCursor,
@@ -100,8 +98,7 @@ export function CatalogACLEditor({
     search: roleSearch || undefined,
   })
   const permissions = useCatalogPermissionsQuery({
-    cursor: permissionCursor,
-    limit: catalogLimit,
+    limit: 100,
     search: permissionSearch || undefined,
   })
   const acl = useCatalogACLQuery(kind, catalogId ?? '')
@@ -198,10 +195,11 @@ export function CatalogACLEditor({
     }
   }
 
-  const visiblePermissions = permissions.data?.permissions.filter(
-    (permission) =>
-      permission.key !== 'system.admin' && permission.scopes.includes(scope),
-  )
+  const visiblePermissions =
+    permissions.data?.permissions.filter(
+      (permission) =>
+        permission.key !== 'system.admin' && permission.scopes.includes(scope),
+    ) ?? []
 
   const principalSection = (
     principalKind: PrincipalKind,
@@ -342,62 +340,45 @@ export function CatalogACLEditor({
               placeholder={t('catalogAcl.permissions.search')}
               aria-label={t('catalogAcl.permissions.search')}
             />
-            <div className={styles.permissionList}>
-              {visiblePermissions?.map((permission) => (
-                <div key={permission.id} className={styles.permission}>
-                  <Text typographyWeight='medium'>
-                    {permission.description || permission.key}
-                  </Text>
-                  <Select
-                    aria-label={permission.description || permission.key}
-                    disabled={mutation.isPending}
-                    options={[
-                      { label: t('catalogAcl.unset'), value: 'unset' },
-                      { label: t('catalogAcl.allow'), value: 'allow' },
-                      { label: t('catalogAcl.deny'), value: 'deny' },
-                    ]}
-                    value={
-                      existingEffect(
-                        selected.kind,
-                        selected.id,
-                        permission.id,
-                      ) ?? 'unset'
-                    }
-                    onChange={(value) =>
-                      void change(
-                        permission.id,
-                        value as PermissionEffect | 'unset',
-                      )
-                    }
-                  />
-                </div>
-              ))}
-            </div>
-            <nav
-              className={styles.pagination}
-              aria-label={t('catalogAcl.permissions.pagination')}
-            >
-              <Button
-                appearance='outlined'
-                aria-label={t('catalogAcl.previous')}
-                disabled={!permissions.data?.meta.prev_cursor}
-                onClick={() =>
-                  setPermissionCursor(permissions.data?.meta.prev_cursor)
-                }
-              >
-                <ChevronLeft />
-              </Button>
-              <Button
-                appearance='outlined'
-                aria-label={t('catalogAcl.next')}
-                disabled={!permissions.data?.meta.next_cursor}
-                onClick={() =>
-                  setPermissionCursor(permissions.data?.meta.next_cursor)
-                }
-              >
-                <ChevronRight />
-              </Button>
-            </nav>
+            {!permissions.isLoading &&
+            !permissions.isError &&
+            visiblePermissions.length === 0 ? (
+              <Text className={styles.empty}>
+                {t('catalogAcl.permissions.empty')}
+              </Text>
+            ) : (
+              <div className={styles.permissionList}>
+                {visiblePermissions.map((permission) => (
+                  <div key={permission.id} className={styles.permission}>
+                    <Text typographyWeight='medium'>
+                      {permission.description || permission.key}
+                    </Text>
+                    <Select
+                      aria-label={permission.description || permission.key}
+                      disabled={mutation.isPending}
+                      options={[
+                        { label: t('catalogAcl.unset'), value: 'unset' },
+                        { label: t('catalogAcl.allow'), value: 'allow' },
+                        { label: t('catalogAcl.deny'), value: 'deny' },
+                      ]}
+                      value={
+                        existingEffect(
+                          selected.kind,
+                          selected.id,
+                          permission.id,
+                        ) ?? 'unset'
+                      }
+                      onChange={(value) =>
+                        void change(
+                          permission.id,
+                          value as PermissionEffect | 'unset',
+                        )
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </>
         ) : null}
       </section>
