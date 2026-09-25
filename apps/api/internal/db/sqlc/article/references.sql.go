@@ -8,6 +8,7 @@ package articledb
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"uuid"
 )
@@ -21,6 +22,280 @@ func (q *Queries) ArticlePermissionKeyByID(ctx context.Context, id uuid.UUID) (s
 	var key string
 	err := row.Scan(&key)
 	return key, err
+}
+
+const listArticleDirectoryPermissions = `-- name: ListArticleDirectoryPermissions :many
+SELECT id, key, description, created_at, updated_at
+FROM permissions
+WHERE ($1::uuid IS NULL OR id < $1::uuid)
+  AND ($2::text IS NULL OR key ILIKE '%' || $2::text || '%' OR description ILIKE '%' || $2::text || '%')
+ORDER BY id DESC
+LIMIT $3::int
+`
+
+type ListArticleDirectoryPermissionsParams struct {
+	CursorID   *uuid.UUID  `json:"cursor_id"`
+	Search     pgtype.Text `json:"search"`
+	LimitCount int32       `json:"limit_count"`
+}
+
+func (q *Queries) ListArticleDirectoryPermissions(ctx context.Context, arg ListArticleDirectoryPermissionsParams) ([]Permission, error) {
+	rows, err := q.db.Query(ctx, listArticleDirectoryPermissions, arg.CursorID, arg.Search, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Permission{}
+	for rows.Next() {
+		var i Permission
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Description,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArticleDirectoryPermissionsPrevious = `-- name: ListArticleDirectoryPermissionsPrevious :many
+SELECT id, key, description, created_at, updated_at
+FROM permissions
+WHERE id > $1::uuid
+  AND ($2::text IS NULL OR key ILIKE '%' || $2::text || '%' OR description ILIKE '%' || $2::text || '%')
+ORDER BY id ASC
+LIMIT $3::int
+`
+
+type ListArticleDirectoryPermissionsPreviousParams struct {
+	CursorID   uuid.UUID   `json:"cursor_id"`
+	Search     pgtype.Text `json:"search"`
+	LimitCount int32       `json:"limit_count"`
+}
+
+func (q *Queries) ListArticleDirectoryPermissionsPrevious(ctx context.Context, arg ListArticleDirectoryPermissionsPreviousParams) ([]Permission, error) {
+	rows, err := q.db.Query(ctx, listArticleDirectoryPermissionsPrevious, arg.CursorID, arg.Search, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Permission{}
+	for rows.Next() {
+		var i Permission
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Description,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArticleDirectoryRoles = `-- name: ListArticleDirectoryRoles :many
+SELECT id, key, name, description, created_at, updated_at
+FROM roles
+WHERE deleted_at IS NULL
+  AND ($1::uuid IS NULL OR id < $1::uuid)
+  AND ($2::text IS NULL OR name ILIKE '%' || $2::text || '%' OR key ILIKE '%' || $2::text || '%')
+ORDER BY id DESC
+LIMIT $3::int
+`
+
+type ListArticleDirectoryRolesParams struct {
+	CursorID   *uuid.UUID  `json:"cursor_id"`
+	Search     pgtype.Text `json:"search"`
+	LimitCount int32       `json:"limit_count"`
+}
+
+type ListArticleDirectoryRolesRow struct {
+	ID          uuid.UUID          `json:"id"`
+	Key         string             `json:"key"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListArticleDirectoryRoles(ctx context.Context, arg ListArticleDirectoryRolesParams) ([]ListArticleDirectoryRolesRow, error) {
+	rows, err := q.db.Query(ctx, listArticleDirectoryRoles, arg.CursorID, arg.Search, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListArticleDirectoryRolesRow{}
+	for rows.Next() {
+		var i ListArticleDirectoryRolesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Name,
+			&i.Description,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArticleDirectoryRolesPrevious = `-- name: ListArticleDirectoryRolesPrevious :many
+SELECT id, key, name, description, created_at, updated_at
+FROM roles
+WHERE deleted_at IS NULL
+  AND id > $1::uuid
+  AND ($2::text IS NULL OR name ILIKE '%' || $2::text || '%' OR key ILIKE '%' || $2::text || '%')
+ORDER BY id ASC
+LIMIT $3::int
+`
+
+type ListArticleDirectoryRolesPreviousParams struct {
+	CursorID   uuid.UUID   `json:"cursor_id"`
+	Search     pgtype.Text `json:"search"`
+	LimitCount int32       `json:"limit_count"`
+}
+
+type ListArticleDirectoryRolesPreviousRow struct {
+	ID          uuid.UUID          `json:"id"`
+	Key         string             `json:"key"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListArticleDirectoryRolesPrevious(ctx context.Context, arg ListArticleDirectoryRolesPreviousParams) ([]ListArticleDirectoryRolesPreviousRow, error) {
+	rows, err := q.db.Query(ctx, listArticleDirectoryRolesPrevious, arg.CursorID, arg.Search, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListArticleDirectoryRolesPreviousRow{}
+	for rows.Next() {
+		var i ListArticleDirectoryRolesPreviousRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Name,
+			&i.Description,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArticleDirectoryUsers = `-- name: ListArticleDirectoryUsers :many
+SELECT id, email,
+       COALESCE(NULLIF(TRIM(CONCAT_WS(' ', first_name, second_name, first_last_name, second_last_name)), ''), email) AS display_name
+FROM users
+WHERE deleted_at IS NULL
+  AND ($1::uuid IS NULL OR id < $1::uuid)
+  AND ($2::text IS NULL
+    OR email ILIKE '%' || $2::text || '%'
+    OR CONCAT_WS(' ', first_name, second_name, first_last_name, second_last_name) ILIKE '%' || $2::text || '%')
+ORDER BY id DESC
+LIMIT $3::int
+`
+
+type ListArticleDirectoryUsersParams struct {
+	CursorID   *uuid.UUID  `json:"cursor_id"`
+	Search     pgtype.Text `json:"search"`
+	LimitCount int32       `json:"limit_count"`
+}
+
+type ListArticleDirectoryUsersRow struct {
+	ID          uuid.UUID `json:"id"`
+	Email       string    `json:"email"`
+	DisplayName string    `json:"display_name"`
+}
+
+func (q *Queries) ListArticleDirectoryUsers(ctx context.Context, arg ListArticleDirectoryUsersParams) ([]ListArticleDirectoryUsersRow, error) {
+	rows, err := q.db.Query(ctx, listArticleDirectoryUsers, arg.CursorID, arg.Search, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListArticleDirectoryUsersRow{}
+	for rows.Next() {
+		var i ListArticleDirectoryUsersRow
+		if err := rows.Scan(&i.ID, &i.Email, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArticleDirectoryUsersPrevious = `-- name: ListArticleDirectoryUsersPrevious :many
+SELECT id, email,
+       COALESCE(NULLIF(TRIM(CONCAT_WS(' ', first_name, second_name, first_last_name, second_last_name)), ''), email) AS display_name
+FROM users
+WHERE deleted_at IS NULL
+  AND id > $1::uuid
+  AND ($2::text IS NULL OR email ILIKE '%' || $2::text || '%' OR CONCAT_WS(' ', first_name, second_name, first_last_name, second_last_name) ILIKE '%' || $2::text || '%')
+ORDER BY id ASC
+LIMIT $3::int
+`
+
+type ListArticleDirectoryUsersPreviousParams struct {
+	CursorID   uuid.UUID   `json:"cursor_id"`
+	Search     pgtype.Text `json:"search"`
+	LimitCount int32       `json:"limit_count"`
+}
+
+type ListArticleDirectoryUsersPreviousRow struct {
+	ID          uuid.UUID `json:"id"`
+	Email       string    `json:"email"`
+	DisplayName string    `json:"display_name"`
+}
+
+func (q *Queries) ListArticleDirectoryUsersPrevious(ctx context.Context, arg ListArticleDirectoryUsersPreviousParams) ([]ListArticleDirectoryUsersPreviousRow, error) {
+	rows, err := q.db.Query(ctx, listArticleDirectoryUsersPrevious, arg.CursorID, arg.Search, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListArticleDirectoryUsersPreviousRow{}
+	for rows.Next() {
+		var i ListArticleDirectoryUsersPreviousRow
+		if err := rows.Scan(&i.ID, &i.Email, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const loadArticleGlobalRules = `-- name: LoadArticleGlobalRules :many

@@ -11,6 +11,9 @@ import {
   requireSession,
 } from '@/app/router-guards'
 import { DashboardLayout } from '@/components/templates/dashboard-layout'
+import { ArticleWorkspace } from '@/modules/article/presentation/components/article-workspace'
+import { ArticleCreatePage } from '@/modules/article/presentation/pages/article-create-page'
+import { ArticleDetailPage } from '@/modules/article/presentation/pages/article-detail-page'
 import { ArticleLevelCreatePage } from '@/modules/article/presentation/pages/article-level-create-page'
 import { ArticleLevelEditPage } from '@/modules/article/presentation/pages/article-level-edit-page'
 import { ArticleLevelsPage } from '@/modules/article/presentation/pages/article-levels-page'
@@ -62,10 +65,50 @@ const homeRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
   path: '/',
 })
-const articlesRoute = createRoute({
-  component: ArticleListPage,
+const articlesWorkspaceRoute = createRoute({
+  component: ArticleWorkspace,
   getParentRoute: () => authenticatedRoute,
   path: '/articles',
+})
+const articlesRoute = createRoute({
+  component: ArticleListPage,
+  getParentRoute: () => articlesWorkspaceRoute,
+  path: '/',
+  validateSearch: (search) => {
+    const limit = Number(search.limit)
+    const uuid = (value: unknown) =>
+      typeof value === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        value,
+      )
+        ? value
+        : undefined
+    return {
+      articleLevelId: uuid(search.articleLevelId),
+      articleTypeId: uuid(search.articleTypeId),
+      collection:
+        search.collection === 'owned' ||
+        search.collection === 'continue' ||
+        search.collection === 'contributed'
+          ? search.collection
+          : undefined,
+      cursor: typeof search.cursor === 'string' ? search.cursor : undefined,
+      inContent: search.inContent === true || search.inContent === 'true',
+      limit: Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : 20,
+      q: typeof search.q === 'string' ? search.q : undefined,
+      sectionId: search.sectionId === 'none' ? 'none' : uuid(search.sectionId),
+    }
+  },
+})
+const articleCreateRoute = createRoute({
+  component: ArticleCreatePage,
+  getParentRoute: () => articlesWorkspaceRoute,
+  path: 'new',
+})
+const articleDetailRoute = createRoute({
+  component: ArticleDetailPage,
+  getParentRoute: () => articlesWorkspaceRoute,
+  path: '$articleSlug',
 })
 const usersRoute = createRoute({
   beforeLoad: () => requireCapability(Capability.UserManage),
@@ -214,7 +257,11 @@ const routeTree = rootRoute.addChildren([
   signInRoute,
   authenticatedRoute.addChildren([
     homeRoute,
-    articlesRoute,
+    articlesWorkspaceRoute.addChildren([
+      articlesRoute,
+      articleCreateRoute,
+      articleDetailRoute,
+    ]),
     usersRoute,
     userCreateRoute,
     userEditRoute,

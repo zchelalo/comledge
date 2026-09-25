@@ -18,6 +18,7 @@ type UseCase struct {
 	versions     ports.VersionStore
 	catalog      ports.CatalogStore
 	contributors ports.ContributorStore
+	sections     ports.SectionPathStore
 	authorizer   *authorize.Checker
 	clock        clock.Clock
 }
@@ -27,6 +28,7 @@ func New(
 	versions ports.VersionStore,
 	catalog ports.CatalogStore,
 	contributors ports.ContributorStore,
+	sections ports.SectionPathStore,
 	authorizer *authorize.Checker,
 	clock clock.Clock,
 ) *UseCase {
@@ -35,15 +37,22 @@ func New(
 		versions:     versions,
 		catalog:      catalog,
 		contributors: contributors,
+		sections:     sections,
 		authorizer:   authorizer,
 		clock:        clock,
 	}
 }
 
 type Result struct {
-	Article      domain.Article
-	Version      domain.Version
-	Contributors []domain.Contributor
+	Article           domain.Article
+	Version           domain.Version
+	Contributors      []domain.Contributor
+	ContributorLabels map[domain.UserID]string
+	OwnerLabel        string
+	ArticleType       domain.ArticleType
+	ArticleLevel      domain.ArticleLevel
+	SectionPath       []domain.Section
+	Capabilities      []string
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
@@ -53,16 +62,25 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		log.Warn("invalid article actor", zap.String("stage", "validate_input"))
 		return Result{}, err
 	}
-	articleID, err := domain.NewArticleID(cmd.ArticleID)
-	if err != nil {
-		log.Warn(
-			"invalid article id",
-			zap.String("stage", "validate_input"),
-			zap.String("actor_id", actor.String()),
-		)
-		return Result{}, err
+	var article domain.Article
+	if cmd.Slug != "" {
+		slug, slugErr := domain.NewSlug(cmd.Slug)
+		if slugErr != nil {
+			return Result{}, ports.ErrArticleNotFound
+		}
+		article, err = uc.articles.BySlug(ctx, slug)
+	} else {
+		articleID, idErr := domain.NewArticleID(cmd.ArticleID)
+		if idErr != nil {
+			log.Warn(
+				"invalid article id",
+				zap.String("stage", "validate_input"),
+				zap.String("actor_id", actor.String()),
+			)
+			return Result{}, idErr
+		}
+		article, err = uc.articles.ByID(ctx, articleID)
 	}
-	article, err := uc.articles.ByID(ctx, articleID)
 	if err != nil {
 		return Result{}, err
 	}
@@ -70,21 +88,29 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	if err := uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticleView); err != nil {
+	capabilities, err := uc.authorizer.EffectiveArticleCapabilities(
+		ctx,
+		actor,
+		article,
+		articleType,
+		[]string{
+			permissions.ArticleEdit,
+			permissions.ArticlePublish,
+			permissions.ArticleArchive,
+			permissions.ArticleDelete,
+			permissions.ArticleManagePermissions,
+			permissions.ArticleReassignOwner,
+			permissions.ArticleExport,
+		},
+	)
+	if err != nil {
 		return Result{}, err
 	}
 
 	versionID := article.PublishedVersionID()
 	if draftID := article.DraftVersionID(); draftID != nil {
-		if !articleType.RequiresPublication() {
+		if !articleType.RequiresPublication() || hasCapability(capabilities, permissions.ArticleEdit) {
 			versionID = draftID
-		} else {
-			err := uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticleEdit)
-			if err == nil {
-				versionID = draftID
-			} else if !errors.Is(err, authorize.ErrForbidden) {
-				return Result{}, err
-			}
 		}
 	}
 	if versionID == nil {
@@ -101,5 +127,54 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Article: article, Version: version, Contributors: contributors}, nil
+	userIDs := []domain.UserID{article.OwnerID()}
+	for _, contributor := range contributors {
+		userIDs = append(userIDs, contributor.UserID())
+	}
+	labels, err := uc.contributors.LabelsByUserIDs(ctx, userIDs)
+	if err != nil {
+		return Result{}, err
+	}
+	articleLevel, err := uc.catalog.ArticleLevelByID(ctx, article.ArticleLevelID())
+	if err != nil {
+		if errors.Is(err, ports.ErrArticleLevelNotFound) {
+			articleLevel = domain.NewArticleLevel(
+				article.ArticleLevelID(),
+				"",
+				"",
+				"",
+				0,
+				article.UpdatedAt(),
+			)
+		} else {
+			return Result{}, err
+		}
+	}
+	var sectionPath []domain.Section
+	if sectionID := article.SectionID(); sectionID != nil {
+		sectionPath, err = uc.sections.Path(ctx, *sectionID)
+		if err != nil {
+			return Result{}, err
+		}
+	}
+	return Result{
+		Article:           article,
+		Version:           version,
+		Contributors:      contributors,
+		ContributorLabels: labels,
+		OwnerLabel:        labels[article.OwnerID()],
+		ArticleType:       articleType,
+		ArticleLevel:      articleLevel,
+		SectionPath:       sectionPath,
+		Capabilities:      capabilities,
+	}, nil
+}
+
+func hasCapability(values []string, expected string) bool {
+	for _, value := range values {
+		if value == expected {
+			return true
+		}
+	}
+	return false
 }

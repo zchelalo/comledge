@@ -2,6 +2,7 @@ package create
 
 import (
 	"context"
+	"strings"
 	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
@@ -11,6 +12,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
@@ -71,7 +73,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		return Result{}, err
 	}
 
-	slug, err := domain.NewSlug(cmd.Slug)
+	slug, err := newArticleSlug(cmd.Slug)
 	if err != nil {
 		return Result{}, err
 	}
@@ -193,6 +195,30 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		zap.String("version_id", version.ID().String()),
 	)
 	return Result{Article: article, Version: version}, nil
+}
+
+func invalidSlug(err error) error {
+	return apperror.Wrap(
+		"article.Create",
+		apperror.InvalidArgument,
+		"invalid_slug",
+		"invalid article slug",
+		err,
+	)
+}
+
+func newArticleSlug(value string) (domain.Slug, error) {
+	slug, err := domain.NewSlug(value)
+	if err != nil {
+		return domain.Slug{}, invalidSlug(err)
+	}
+	if strings.EqualFold(slug.String(), "new") || strings.ContainsAny(slug.String(), "/?#") {
+		return domain.Slug{}, invalidSlug(domain.ErrInvalidSlug)
+	}
+	if _, parseErr := uuid.Parse(slug.String()); parseErr == nil {
+		return domain.Slug{}, invalidSlug(domain.ErrInvalidSlug)
+	}
+	return slug, nil
 }
 
 func ptrUUID(value uuid.UUID) *uuid.UUID { return &value }

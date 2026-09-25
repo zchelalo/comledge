@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/archive"
@@ -15,6 +16,7 @@ import (
 	articlelist "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/list"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/publish"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/reassignowner"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/meta"
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
@@ -37,18 +39,63 @@ type contentBody struct {
 }
 
 type articleListResponse struct {
-	ID                 string  `json:"id"`
-	Slug               string  `json:"slug"`
-	Title              string  `json:"title"`
-	ArticleTypeID      string  `json:"article_type_id"`
-	ArticleLevelID     string  `json:"article_level_id"`
-	SectionID          *string `json:"section_id,omitempty"`
-	CreatedBy          string  `json:"created_by"`
-	OwnerID            string  `json:"owner_id"`
-	PublishedVersionID *string `json:"published_version_id,omitempty"`
-	DraftVersionID     *string `json:"draft_version_id,omitempty"`
-	CreatedAt          string  `json:"created_at"`
-	UpdatedAt          string  `json:"updated_at"`
+	ID                 string                 `json:"id"`
+	Slug               string                 `json:"slug"`
+	Title              string                 `json:"title"`
+	ArticleTypeID      string                 `json:"article_type_id"`
+	ArticleLevelID     string                 `json:"article_level_id"`
+	SectionID          *string                `json:"section_id,omitempty"`
+	CreatedBy          string                 `json:"created_by"`
+	OwnerID            string                 `json:"owner_id"`
+	PublishedVersionID *string                `json:"published_version_id,omitempty"`
+	DraftVersionID     *string                `json:"draft_version_id,omitempty"`
+	CreatedAt          string                 `json:"created_at"`
+	UpdatedAt          string                 `json:"updated_at"`
+	ArticleType        optionResponse         `json:"article_type"`
+	ArticleLevel       optionResponse         `json:"article_level"`
+	Section            *sectionOptionResponse `json:"section,omitempty"`
+}
+
+type optionResponse struct {
+	ID   string `json:"id"`
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+type sectionOptionResponse struct {
+	ID   string `json:"id"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+}
+
+type contributorViewResponse struct {
+	UserID             string `json:"user_id"`
+	DisplayName        string `json:"display_name"`
+	FirstContributedAt string `json:"first_contributed_at"`
+	LastContributedAt  string `json:"last_contributed_at"`
+}
+
+func toContributorResponses(result get.Result) []contributorViewResponse {
+	items := make([]contributorViewResponse, 0, len(result.Contributors))
+	for _, contributor := range result.Contributors {
+		items = append(items, contributorViewResponse{
+			UserID:             contributor.UserID().String(),
+			DisplayName:        result.ContributorLabels[contributor.UserID()],
+			FirstContributedAt: contributor.FirstContributedAt().UTC().Format(time.RFC3339),
+			LastContributedAt:  contributor.LastContributedAt().UTC().Format(time.RFC3339),
+		})
+	}
+	return items
+}
+
+func toSectionPath(values []domain.Section) []sectionOptionResponse {
+	items := make([]sectionOptionResponse, 0, len(values))
+	for _, value := range values {
+		items = append(items, sectionOptionResponse{
+			ID: value.ID().String(), Slug: value.Slug().String(), Name: value.Name(),
+		})
+	}
+	return items
 }
 
 func (handler *Handler) ListArticles(w http.ResponseWriter, r *http.Request) {
@@ -64,9 +111,14 @@ func (handler *Handler) ListArticles(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	sectionID, ok := optionalID(w, r, r.URL.Query().Get("section_id"))
-	if !ok {
-		return
+	sectionValue := strings.TrimSpace(r.URL.Query().Get("section_id"))
+	sectionNone := sectionValue == "none"
+	var sectionID *uuid.UUID
+	if !sectionNone {
+		sectionID, ok = optionalID(w, r, sectionValue)
+		if !ok {
+			return
+		}
 	}
 	typeID, ok := optionalID(w, r, r.URL.Query().Get("article_type_id"))
 	if !ok {
@@ -82,6 +134,7 @@ func (handler *Handler) ListArticles(w http.ResponseWriter, r *http.Request) {
 		articlelist.Command{
 			ActorID:        actorID,
 			SectionID:      sectionID,
+			SectionNone:    sectionNone,
 			ArticleTypeID:  typeID,
 			ArticleLevelID: levelID,
 			Search:         r.URL.Query().Get("search"),
@@ -128,6 +181,14 @@ func parseInContent(w http.ResponseWriter, r *http.Request) (bool, bool) {
 
 func toArticleListItem(item ports.ArticleListItem) articleListResponse {
 	article := item.Article
+	var section *sectionOptionResponse
+	if item.Section != nil {
+		section = &sectionOptionResponse{
+			ID:   item.Section.ID().String(),
+			Slug: item.Section.Slug().String(),
+			Name: item.Section.Name(),
+		}
+	}
 	return articleListResponse{
 		ID:                 article.ID().String(),
 		Slug:               article.Slug().String(),
@@ -141,6 +202,13 @@ func toArticleListItem(item ports.ArticleListItem) articleListResponse {
 		DraftVersionID:     stringID(article.DraftVersionID()),
 		CreatedAt:          article.CreatedAt().UTC().Format(time.RFC3339),
 		UpdatedAt:          article.UpdatedAt().UTC().Format(time.RFC3339),
+		ArticleType: optionResponse{
+			ID: item.ArticleType.ID().String(), Key: item.ArticleType.Key(), Name: item.ArticleType.Name(),
+		},
+		ArticleLevel: optionResponse{
+			ID: item.ArticleLevel.ID().String(), Key: item.ArticleLevel.Key(), Name: item.ArticleLevel.Name(),
+		},
+		Section: section,
 	}
 }
 
@@ -200,11 +268,14 @@ func (handler *Handler) GetArticle(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	articleID, ok := pathID(w, r, "id")
-	if !ok {
-		return
+	raw := r.PathValue("id")
+	command := get.Command{ActorID: actorID}
+	if articleID, parseErr := uuid.Parse(raw); parseErr == nil {
+		command.ArticleID = articleID
+	} else {
+		command.Slug = raw
 	}
-	result, err := handler.Get.Execute(r.Context(), get.Command{ActorID: actorID, ArticleID: articleID})
+	result, err := handler.Get.Execute(r.Context(), command)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
@@ -215,7 +286,15 @@ func (handler *Handler) GetArticle(w http.ResponseWriter, r *http.Request) {
 		map[string]any{
 			"article":      toArticle(result.Article),
 			"version":      toVersion(result.Version),
-			"contributors": toContributors(result.Contributors),
+			"contributors": toContributorResponses(result),
+			"owner": map[string]any{
+				"user_id":      result.Article.OwnerID().String(),
+				"display_name": result.OwnerLabel,
+			},
+			"article_type":  toType(result.ArticleType),
+			"article_level": toLevel(result.ArticleLevel),
+			"section_path":  toSectionPath(result.SectionPath),
+			"capabilities":  result.Capabilities,
 		},
 		nil,
 		middleware.RequestIDFrom(r.Context()),

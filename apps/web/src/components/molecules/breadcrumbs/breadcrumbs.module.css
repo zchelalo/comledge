@@ -1,0 +1,47 @@
+.root {
+  color: var(--color-muted);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.root ol {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-1);
+  list-style: none;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.root li {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-1);
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.root svg {
+  flex: 0 0 auto;
+  height: 0.9rem;
+  width: 0.9rem;
+}
+
+.root a,
+.root span {
+  color: inherit;
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.root a:hover {
+  color: var(--color-foreground);
+}
+
+.root a:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

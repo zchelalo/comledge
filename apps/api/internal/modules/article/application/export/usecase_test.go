@@ -99,7 +99,7 @@ func (value *exporter) Export(
 ) (ports.ExportedFile, error) {
 	value.called = true
 	value.options = options
-	return ports.ExportedFile{Data: []byte("export"), Filename: "article.md", ContentType: "text/markdown"}, nil
+	return ports.ExportedFile{Data: []byte("export"), Filename: "article.txt", ContentType: "text/plain"}, nil
 }
 
 type contributorStore struct {
@@ -161,7 +161,7 @@ func TestExecuteExportsEffectiveDraftAndAudits(t *testing.T) {
 		Command{
 			ActorID:   uuid.NewV7(),
 			ArticleID: article.ID().UUID(),
-			Format:    domain.ExportFormatMarkdown,
+			Format:    domain.ExportFormatPDF,
 			Language:  "es-MX,es;q=0.9",
 			Timezone:  "America/Mexico_City",
 		},
@@ -267,7 +267,7 @@ func TestExecuteUsesPublishedVersionUnlessActorCanEdit(t *testing.T) {
 				Command{
 					ActorID:   uuid.NewV7(),
 					ArticleID: article.ID().UUID(),
-					Format:    domain.ExportFormatMarkdown,
+					Format:    domain.ExportFormatPlainText,
 				},
 			)
 			if err != nil {

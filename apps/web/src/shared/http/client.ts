@@ -98,3 +98,23 @@ export async function apiRequest<TData, TMeta = undefined>(
 
   return envelope
 }
+
+export async function apiResponse(options: RequestOptions) {
+  const response = await fetchWithAuth(options, false)
+  if (!response.ok) {
+    let envelope: ApiEnvelope<unknown> = {}
+    try {
+      envelope = (await response.json()) as ApiEnvelope<unknown>
+    } catch {
+      // Binary endpoints may be proxied by a non-JSON gateway response.
+    }
+    throw new ApiError({
+      code: envelope.error?.code ?? 'unknown_error',
+      details: envelope.error?.details,
+      message: envelope.error?.message ?? 'Unexpected API error',
+      requestId: envelope.request_id,
+      status: response.status,
+    })
+  }
+  return response
+}

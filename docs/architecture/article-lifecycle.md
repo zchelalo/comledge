@@ -44,6 +44,12 @@ effective version.
   article.
 - Contributors are derived from content creation, editing, and publication, not
   from current ACL grants. Removing a permission does not remove prior credit.
+- The article slug, type, level, and section are selected at creation and are
+  not changed by the current content-editing flow. Browser reads use the slug;
+  mutations continue to use the immutable article ID.
+- Article discovery treats sections as the navigation hierarchy. Omitting the
+  section filter lists every visible article; `section_id=none` lists visible
+  articles that have no section.
 
 ## Article collections
 
@@ -59,17 +65,18 @@ collections preserve the normal article-ID ordering.
 
 ## Exports
 
-Article exports require both `article.view` and `article.export` and use the same
-effective version as article reads. Markdown and PDF are generated from TipTap
-`content_json`; plain text uses `content_text`. PDF generation is native Go and
+PDF and plain-text exports require both `article.view` and `article.export` and
+use the same effective version as article reads. PDF is generated from TipTap
+`content_json`; plain text uses `content_text`. Markdown is serialized in the
+web client from the document currently shown in the editor and is not a server
+export format. PDF generation is native Go and
 does not use HTML, a browser, external processes, or temporary files. TipTap
 image nodes identify internal attachments with `attrs.file_id`; available PNG
 and JPEG files are embedded directly, while GIF and WebP files are converted to
 PNG for PDF output. Missing, corrupt, PDF, or unsupported image references
-become labeled placeholders. Markdown represents internal attachments as
-`file:<id>` links.
+become labeled placeholders.
 
-PDF and Markdown metadata use `Accept-Language` (`en` or `es`, default `en`) and
+PDF metadata uses `Accept-Language` (`en` or `es`, default `en`) and
 the IANA timezone from `X-Timezone` (default `UTC`). Contributor credits use the
 structured display name, falling back to email for incomplete profiles. If a
 valid TipTap document has no visible blocks, export

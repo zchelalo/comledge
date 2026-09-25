@@ -240,5 +240,122 @@
       "selfParent": "A section cannot be its own parent.",
       "invalid": "The section data is invalid."
     }
+  },
+  "articles": {
+    "list": {
+      "title": "Articles",
+      "description": "Find, organize, and maintain your team's knowledge.",
+      "search": "Search by title",
+      "empty": "No matching articles",
+      "pageSize": "{{count}} per page"
+    },
+    "create": {
+      "title": "Create article",
+      "description": "Choose its classification and begin a new draft."
+    },
+    "detail": { "description": "{{type}} · {{level}} · {{status}}" },
+    "table": {
+      "title": "Title",
+      "type": "Type",
+      "level": "Level",
+      "section": "Section",
+      "status": "Status",
+      "updated": "Updated"
+    },
+    "filters": {
+      "all": "All",
+      "collection": "Collection",
+      "type": "Article type",
+      "level": "Article level",
+      "section": "Section",
+      "inContent": "Also search article content"
+    },
+    "collections": {
+      "owned": "My articles",
+      "continue": "Continue",
+      "contributed": "Contributions"
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "form": {
+      "title": "Title",
+      "slug": "Slug",
+      "type": "Type",
+      "level": "Level",
+      "section": "Section",
+      "select": "Select an option",
+      "noSection": "No section",
+      "content": "Article content"
+    },
+    "actions": {
+      "create": "Create article",
+      "save": "Save draft",
+      "publish": "Publish",
+      "archive": "Archive",
+      "delete": "Delete",
+      "reassignOwner": "Change owner",
+      "saveOwner": "Save owner",
+      "more": "More actions",
+      "cancel": "Cancel",
+      "retry": "Retry",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "confirm": {
+      "archive": {
+        "title": "Archive article",
+        "description": "{{title}} will no longer appear in normal lists."
+      },
+      "delete": {
+        "title": "Delete article",
+        "description": "Type the title to delete {{title}}.",
+        "label": "Title to confirm deletion"
+      }
+    },
+    "owner": {
+      "title": "Change owner",
+      "description": "Select the person currently responsible for the article.",
+      "label": "New owner"
+    },
+    "feedback": {
+      "loading": "Loading article…",
+      "loadFailed": "Articles could not be loaded.",
+      "notFound": "The article was not found.",
+      "requestFailed": "The operation could not be completed.",
+      "created": "The article was created.",
+      "updated": "The draft was saved.",
+      "published": "The article was published.",
+      "archived": "The article was archived.",
+      "deleted": "The article was deleted.",
+      "ownerUpdated": "The owner was updated.",
+      "conflict": "That slug already belongs to an active article.",
+      "invalid": "The article data is invalid.",
+      "forbidden": "You do not have permission to perform this operation."
+    },
+    "breadcrumbs": "Article path",
+    "workspace": {
+      "sections": "Sections",
+      "close": "Close navigation",
+      "navigation": "Knowledge navigation",
+      "knowledge": "Knowledge",
+      "description": "Sections and articles",
+      "creating": "You are creating a new article.",
+      "more": "Show more",
+      "searchResults": "Search results",
+      "searchContent": "Search content",
+      "welcome": "Explore knowledge",
+      "library": "Library",
+      "indexDescription": "Choose a section or article to quickly find the answer you need.",
+      "emptyHint": "Try another section or create the first article for this topic."
+    },
+    "export": {
+      "title": "Export article",
+      "markdown": "Markdown",
+      "plain_text": "Text",
+      "pdf": "PDF"
+    }
   }
 }

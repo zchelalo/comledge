@@ -24,3 +24,7 @@ type SectionStore interface {
 	) ([]domain.Section, []bool, string, string, error)
 	Update(ctx context.Context, section domain.Section) error
 }
+
+type SectionPathStore interface {
+	Path(ctx context.Context, id domain.SectionID) ([]domain.Section, error)
+}

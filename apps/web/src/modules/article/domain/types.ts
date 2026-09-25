@@ -122,3 +122,109 @@ export type ArticleLevelInput = {
   description: string
   sort_order: number
 }
+
+const articleOptionSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+})
+
+const sectionOptionSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+})
+
+export const articleListItemSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  title: z.string(),
+  article_type_id: z.string(),
+  article_level_id: z.string(),
+  section_id: z.string().nullable().optional(),
+  created_by: z.string(),
+  owner_id: z.string(),
+  published_version_id: z.string().nullable().optional(),
+  draft_version_id: z.string().nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  article_type: articleOptionSchema,
+  article_level: articleOptionSchema,
+  section: sectionOptionSchema.nullable().optional(),
+})
+
+export const articleSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  article_type_id: z.string(),
+  article_level_id: z.string(),
+  section_id: z.string().nullable().optional(),
+  created_by: z.string(),
+  owner_id: z.string(),
+  published_version_id: z.string().nullable().optional(),
+  draft_version_id: z.string().nullable().optional(),
+  sort_order: z.number().int(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  archived_at: z.string().nullable().optional(),
+})
+
+export const articleVersionSchema = z.object({
+  id: z.string(),
+  article_id: z.string(),
+  version_number: z.number().int(),
+  title: z.string(),
+  content_json: z.unknown(),
+  content_text: z.string(),
+  status: z.enum(['draft', 'published', 'archived']),
+  created_by: z.string(),
+  last_updated_by: z.string(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  published_at: z.string().nullable().optional(),
+  archived_at: z.string().nullable().optional(),
+})
+
+export const articleDetailSchema = z.object({
+  article: articleSchema,
+  version: articleVersionSchema,
+  article_type: articleTypeSchema,
+  article_level: articleLevelSchema,
+  section_path: z.array(sectionOptionSchema),
+  capabilities: z.array(z.string()),
+  owner: z.object({ user_id: z.string(), display_name: z.string() }),
+  contributors: z.array(
+    z.object({
+      user_id: z.string(),
+      display_name: z.string(),
+      first_contributed_at: z.string(),
+      last_contributed_at: z.string(),
+    }),
+  ),
+})
+
+export type ArticleListItem = z.infer<typeof articleListItemSchema>
+export type ArticleDetail = z.infer<typeof articleDetailSchema>
+export type ArticleInput = {
+  slug: string
+  article_type_id: string
+  article_level_id: string
+  section_id: string | null
+  title: string
+  content_json: unknown
+  content_text: string
+}
+
+export type ArticleListOptions = {
+  cursor?: string
+  limit: number
+  search?: string
+  inContent?: boolean
+  sectionId?: string
+  articleTypeId?: string
+  articleLevelId?: string
+  collection?: 'owned' | 'continue' | 'contributed'
+}
+
+export type ArticleExportFormat = 'markdown' | 'pdf' | 'plain_text'
+export type ServerArticleExportFormat = Exclude<ArticleExportFormat, 'markdown'>

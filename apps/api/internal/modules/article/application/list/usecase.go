@@ -194,12 +194,13 @@ func articleQuery(cmd Command) (ports.ArticleListQuery, string, error) {
 		return ports.ArticleListQuery{}, "", err
 	}
 	query := ports.ArticleListQuery{
-		ActorID:    actor,
-		Collection: collection,
-		Search:     cmd.Search,
-		InContent:  cmd.InContent,
-		Cursor:     cmd.Cursor,
-		Limit:      scanLimit(cmd.Limit),
+		ActorID:     actor,
+		Collection:  collection,
+		Search:      cmd.Search,
+		InContent:   cmd.InContent,
+		Cursor:      cmd.Cursor,
+		Limit:       scanLimit(cmd.Limit),
+		SectionNone: cmd.SectionNone,
 	}
 	if cmd.SectionID != nil {
 		id, err := domain.NewSectionID(*cmd.SectionID)

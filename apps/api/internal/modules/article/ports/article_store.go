@@ -9,6 +9,7 @@ import (
 type ArticleStore interface {
 	Create(ctx context.Context, article domain.Article) error
 	ByID(ctx context.Context, id domain.ArticleID) (domain.Article, error)
+	BySlug(ctx context.Context, slug domain.Slug) (domain.Article, error)
 	ByIDForUpdate(ctx context.Context, id domain.ArticleID) (domain.Article, error)
 	List(ctx context.Context, query ArticleListQuery) (ArticleListResult, error)
 	Update(ctx context.Context, article domain.Article) error
@@ -16,6 +17,7 @@ type ArticleStore interface {
 
 type ArticleListQuery struct {
 	SectionID      *domain.SectionID
+	SectionNone    bool
 	ArticleTypeID  *domain.ArticleTypeID
 	ArticleLevelID *domain.ArticleLevelID
 	OwnerID        *domain.UserID
@@ -40,7 +42,9 @@ type ArticleListResult struct {
 }
 
 type ArticleListItem struct {
-	Article     domain.Article
-	ArticleType domain.ArticleType
-	Title       string
+	Article      domain.Article
+	ArticleType  domain.ArticleType
+	ArticleLevel domain.ArticleLevel
+	Section      *domain.Section
+	Title        string
 }

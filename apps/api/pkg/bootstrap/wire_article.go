@@ -33,8 +33,10 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticleacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticlelevelacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticletypeacl"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectory"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listfiles"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listlevels"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listoptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listsections"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listtypes"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/markabandoned"
@@ -79,11 +81,19 @@ func wireArticle(
 	roleReferences := articlepg.NewRoleReferenceRepository(deps.db)
 	files := articlepg.NewFileRepository(deps.db)
 	contributors := articlepg.NewContributorRepository(deps.db)
+	directory := articlepg.NewDirectoryRepository(deps.db)
 	authorizer := articleauthorize.NewChecker(articlepg.NewAuthorizationReader(deps.db))
 	audit := contribute.New(NewArticleAuditAppender(newAuditStore(deps), deps.ids), contributors)
 	exporter := exportadapter.NewWithFiles(files, deps.storage, cfg.StorageMaxUploadBytes)
 
 	useCases := articlehttp.UseCases{
+		ListOptions: listoptions.New(catalog, sections),
+		ListDirectory: listdirectory.New(
+			articles,
+			catalog,
+			directory,
+			authorizer,
+		),
 		Create: create.New(
 			articles,
 			versions,
@@ -95,7 +105,15 @@ func wireArticle(
 			deps.ids,
 			deps.clock,
 		),
-		Get: articleget.New(articles, versions, catalog, contributors, authorizer, deps.clock),
+		Get: articleget.New(
+			articles,
+			versions,
+			catalog,
+			contributors,
+			sections,
+			authorizer,
+			deps.clock,
+		),
 		Edit: edit.New(
 			articles,
 			versions,

@@ -14,7 +14,7 @@ import type {
   PermissionEffect,
 } from '@/modules/article/domain/types'
 
-type CatalogKind = 'article-types' | 'article-levels'
+type CatalogKind = 'article-types' | 'article-levels' | 'articles'
 type PrincipalKind = 'users' | 'roles'
 
 export const articleTypesQueryKey = ['article', 'types'] as const
@@ -110,27 +110,39 @@ export function useDeleteArticleLevelMutation() {
   })
 }
 
-export function useCatalogUsersQuery(options: CatalogListOptions) {
+export function useCatalogUsersQuery(
+  options: CatalogListOptions,
+  articleId?: string,
+) {
   return useQuery({
     placeholderData: keepPreviousData,
-    queryFn: ({ signal }) => articleApi.catalogUsers(options, signal),
-    queryKey: ['article', 'acl-users', options] as const,
+    queryFn: ({ signal }) =>
+      articleApi.catalogUsers(options, signal, articleId),
+    queryKey: ['article', 'acl-users', articleId, options] as const,
   })
 }
 
-export function useCatalogRolesQuery(options: CatalogListOptions) {
+export function useCatalogRolesQuery(
+  options: CatalogListOptions,
+  articleId?: string,
+) {
   return useQuery({
     placeholderData: keepPreviousData,
-    queryFn: ({ signal }) => articleApi.catalogRoles(options, signal),
-    queryKey: ['article', 'acl-roles', options] as const,
+    queryFn: ({ signal }) =>
+      articleApi.catalogRoles(options, signal, articleId),
+    queryKey: ['article', 'acl-roles', articleId, options] as const,
   })
 }
 
-export function useCatalogPermissionsQuery(options: CatalogListOptions) {
+export function useCatalogPermissionsQuery(
+  options: CatalogListOptions,
+  articleId?: string,
+) {
   return useQuery({
     placeholderData: keepPreviousData,
-    queryFn: ({ signal }) => articleApi.catalogPermissions(options, signal),
-    queryKey: ['article', 'acl-permissions', options] as const,
+    queryFn: ({ signal }) =>
+      articleApi.catalogPermissions(options, signal, articleId),
+    queryKey: ['article', 'acl-permissions', articleId, options] as const,
   })
 }
 

@@ -84,6 +84,38 @@ func TestCheckVisibleArticleRequiresOperationPermission(t *testing.T) {
 	}
 }
 
+func TestEffectiveArticleCapabilitiesLoadsRulesOnceAndPreservesViewGate(t *testing.T) {
+	actorID, _ := domain.NewUserID(uuid.NewV7())
+	articleID, _ := domain.NewArticleID(uuid.NewV7())
+	typeID, _ := domain.NewArticleTypeID(uuid.NewV7())
+	levelID, _ := domain.NewArticleLevelID(uuid.NewV7())
+	slug, _ := domain.NewSlug("article")
+	article := domain.NewArticle(articleID, slug, typeID, levelID, nil, actorID, actorID, now())
+	articleType := domain.NewArticleType(typeID, "guide", "Guide", "", true, false, false, now())
+	reader := &staticReader{actor: Actor{Global: []Rule{
+		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
+		{Permission: permissions.ArticlePublish, Effect: enums.PermissionEffectAllow},
+	}}}
+	checker := NewChecker(reader)
+
+	capabilities, err := checker.EffectiveArticleCapabilities(
+		context.Background(),
+		actorID,
+		article,
+		articleType,
+		[]string{permissions.ArticleEdit, permissions.ArticlePublish, permissions.ArticleDelete},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(capabilities) != 2 || capabilities[0] != permissions.ArticleEdit || capabilities[1] != permissions.ArticlePublish {
+		t.Fatalf("capabilities = %v", capabilities)
+	}
+	if reader.loads != 1 {
+		t.Fatalf("reader loads = %d, want 1", reader.loads)
+	}
+}
+
 func TestCandidateScopesUseGlobalBypassWhenEffectiveGlobalRuleAllows(t *testing.T) {
 	checker := NewChecker(&staticReader{})
 	actor := Actor{

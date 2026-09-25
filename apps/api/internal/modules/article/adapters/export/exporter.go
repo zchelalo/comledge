@@ -62,7 +62,7 @@ func (exporter *Exporter) Export(
 			Filename:    filename + ".txt",
 			ContentType: "text/plain; charset=utf-8",
 		}, nil
-	case domain.ExportFormatMarkdown, domain.ExportFormatPDF:
+	case domain.ExportFormatPDF:
 		blocks, err := parseTipTap(version.ContentJSON())
 		if err != nil {
 			return ports.ExportedFile{}, ErrInvalidContentJSON.Because(err)
@@ -92,13 +92,6 @@ func (exporter *Exporter) Export(
 				Label: labels.contributors,
 				Value: strings.Join(options.Contributors, ", "),
 			})
-		}
-		if format == domain.ExportFormatMarkdown {
-			return ports.ExportedFile{
-				Data:        sharedpdf.RenderMarkdown(document),
-				Filename:    filename + ".md",
-				ContentType: "text/markdown; charset=utf-8",
-			}, nil
 		}
 		exporter.loadImages(ctx, article.ID(), blocks)
 		data, err := exporter.pdf.Render(ctx, document)

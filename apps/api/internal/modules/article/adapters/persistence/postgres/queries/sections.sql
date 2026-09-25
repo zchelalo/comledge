@@ -82,3 +82,21 @@ SET parent_id = $2,
     updated_at = $7,
     deleted_at = $8
 WHERE id = $1;
+-- name: GetSectionPath :many
+WITH RECURSIVE path AS (
+  SELECT sections.id, sections.parent_id, sections.name, sections.slug, sections.description,
+         sections.sort_order, sections.created_by, sections.created_at, sections.updated_at,
+         sections.deleted_at, 0 AS depth, ARRAY[sections.id] AS visited
+  FROM sections
+  WHERE sections.id = $1 AND sections.deleted_at IS NULL
+  UNION ALL
+  SELECT parent.id, parent.parent_id, parent.name, parent.slug, parent.description, parent.sort_order,
+         parent.created_by, parent.created_at, parent.updated_at, parent.deleted_at, path.depth + 1,
+         path.visited || parent.id
+  FROM sections parent
+  JOIN path ON parent.id = path.parent_id
+  WHERE parent.deleted_at IS NULL AND path.depth < 31 AND NOT parent.id = ANY(path.visited)
+)
+SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at
+FROM path
+ORDER BY depth DESC;

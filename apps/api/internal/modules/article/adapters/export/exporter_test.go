@@ -32,16 +32,6 @@ func TestExporterRendersAllFormats(t *testing.T) {
 		t.Fatalf("plain export = %#v", plain)
 	}
 
-	markdown, err := exporter.Export(context.Background(), article, version, domain.ExportFormatMarkdown, options)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Contains(markdown.Data, []byte("# Exportación")) ||
-		!bytes.Contains(markdown.Data, []byte("**contenido**")) ||
-		markdown.Filename != "export-test.md" {
-		t.Fatalf("markdown = %s", markdown.Data)
-	}
-
 	pdf, err := exporter.Export(context.Background(), article, version, domain.ExportFormatPDF, options)
 	if err != nil {
 		t.Fatal(err)
@@ -49,44 +39,6 @@ func TestExporterRendersAllFormats(t *testing.T) {
 	if !bytes.HasPrefix(pdf.Data, []byte("%PDF")) || pdf.Filename != "export-test.pdf" ||
 		pdf.ContentType != "application/pdf" {
 		t.Fatalf("invalid PDF export")
-	}
-}
-
-func TestExporterLocalizesMetadataAndFallsBackToContentText(t *testing.T) {
-	article, version := exportFixtureWithContent(
-		t,
-		json.RawMessage(`{"type":"doc","content":[]}`),
-		"Updated content",
-	)
-	exporter := New()
-	location, err := time.LoadLocation("America/Mexico_City")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	markdown, err := exporter.Export(
-		context.Background(),
-		article,
-		version,
-		domain.ExportFormatMarkdown,
-		ports.ExportOptions{
-			Language:     "es",
-			Location:     location,
-			Contributors: []string{"alice@example.com", "bob@example.com"},
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, expected := range []string{
-		"**Versión:**",
-		"**Actualizado:** " + version.UpdatedAt().In(location).Format("02/01/2006 15:04 MST"),
-		"**Contribuidores:** alice@example.com, bob@example.com",
-		"Updated content",
-	} {
-		if !bytes.Contains(markdown.Data, []byte(expected)) {
-			t.Fatalf("markdown missing %q:\n%s", expected, markdown.Data)
-		}
 	}
 }
 

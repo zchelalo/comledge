@@ -79,6 +79,14 @@ search active users, roles, and the permission catalog needed to configure the
 matching contextual ACL. This read access does not allow inactive-user listing,
 individual profile reads, or any user, role, or global-grant mutation.
 
+Authenticated users may list the active article type, article level, and section
+labels exposed by `/article-options/*`. These are navigation metadata and do not
+grant access to any article or expose catalog ACLs. An actor with effective
+`article.manage_permissions` on one visible article may list the active users,
+roles, and article-scoped permission definitions through that article's
+directory endpoints. This contextual directory access does not grant profile,
+role-management, or global-directory access.
+
 User administrators with `user.manage` may also read the role and permission
 catalogs needed to assign access to users. Mutating role definitions still
 requires `role.manage`. Creating, restoring, deactivating, rotating credentials,

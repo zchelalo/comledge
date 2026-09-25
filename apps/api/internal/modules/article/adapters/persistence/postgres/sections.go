@@ -46,6 +46,7 @@ type sectionQueries interface {
 	GetSectionByID(context.Context, uuid.UUID) (articledb.Section, error)
 	GetSectionBySlug(context.Context, string) (articledb.Section, error)
 	GetSectionByIDForUpdate(context.Context, uuid.UUID) (articledb.Section, error)
+	GetSectionPath(context.Context, uuid.UUID) ([]articledb.GetSectionPathRow, error)
 	ListSections(context.Context, articledb.ListSectionsParams) ([]articledb.Section, error)
 	ListSectionsPrevious(
 		context.Context,
@@ -69,6 +70,26 @@ func NewSectionRepository(db articledb.DBTX) *SectionRepository {
 }
 
 var _ ports.SectionStore = (*SectionRepository)(nil)
+
+func (r *SectionRepository) Path(c context.Context, id domain.SectionID) ([]domain.Section, error) {
+	rows, err := r.q.GetSectionPath(c, id.UUID())
+	if err != nil {
+		return nil, pgerrors.Map("article.SectionRepository.Path", err)
+	}
+	result := make([]domain.Section, 0, len(rows))
+	for _, row := range rows {
+		value, mappingErr := sectionFrom(articledb.Section{
+			ID: row.ID, ParentID: row.ParentID, Name: row.Name, Slug: row.Slug,
+			Description: row.Description, SortOrder: row.SortOrder, CreatedBy: row.CreatedBy,
+			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt,
+		})
+		if mappingErr != nil {
+			return nil, apperror.ErrMapping.At("article.SectionRepository.Path").Because(mappingErr)
+		}
+		result = append(result, value)
+	}
+	return result, nil
+}
 
 func (r *SectionRepository) Create(c context.Context, s domain.Section) error {
 	e := r.q.CreateSection(

@@ -24,7 +24,7 @@ import { toast } from '@/shared/utils/toast'
 import styles from './catalog-acl-editor.module.css'
 
 type PrincipalKind = 'users' | 'roles'
-type CatalogKind = 'article-types' | 'article-levels'
+type CatalogKind = 'article-types' | 'article-levels' | 'articles'
 
 export type CatalogACLDraft = Record<
   PrincipalKind,
@@ -47,7 +47,7 @@ export function CatalogACLEditor({
   draft: CatalogACLDraft
   kind: CatalogKind
   onDraftChange: (draft: CatalogACLDraft) => void
-  scope: 'article_type' | 'article_level'
+  scope: 'article_type' | 'article_level' | 'article'
 }) {
   const { t } = useTranslation(Namespace.Article)
   const [userInput, setUserInput] = useState('')
@@ -58,6 +58,7 @@ export function CatalogACLEditor({
   const [roleCursor, setRoleCursor] = useState<string>()
   const [permissionInput, setPermissionInput] = useState('')
   const [permissionSearch, setPermissionSearch] = useState('')
+  const [permissionCursor, setPermissionCursor] = useState<string>()
   const [selected, setSelected] = useState<{
     id: string
     kind: PrincipalKind
@@ -82,25 +83,38 @@ export function CatalogACLEditor({
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const next = permissionInput.trim()
+      if (next !== permissionSearch) setPermissionCursor(undefined)
       setPermissionSearch(next)
     }, 300)
     return () => window.clearTimeout(timer)
-  }, [permissionInput])
+  }, [permissionInput, permissionSearch])
 
-  const users = useCatalogUsersQuery({
-    cursor: userCursor,
-    limit: catalogLimit,
-    search: userSearch || undefined,
-  })
-  const roles = useCatalogRolesQuery({
-    cursor: roleCursor,
-    limit: catalogLimit,
-    search: roleSearch || undefined,
-  })
-  const permissions = useCatalogPermissionsQuery({
-    limit: 100,
-    search: permissionSearch || undefined,
-  })
+  const directoryArticleId = kind === 'articles' ? catalogId : undefined
+  const principalLimit = kind === 'articles' ? 100 : catalogLimit
+  const users = useCatalogUsersQuery(
+    {
+      cursor: userCursor,
+      limit: principalLimit,
+      search: userSearch || undefined,
+    },
+    directoryArticleId,
+  )
+  const roles = useCatalogRolesQuery(
+    {
+      cursor: roleCursor,
+      limit: principalLimit,
+      search: roleSearch || undefined,
+    },
+    directoryArticleId,
+  )
+  const permissions = useCatalogPermissionsQuery(
+    {
+      cursor: permissionCursor,
+      limit: 100,
+      search: permissionSearch || undefined,
+    },
+    directoryArticleId,
+  )
   const acl = useCatalogACLQuery(kind, catalogId ?? '')
   const mutation = useCatalogPermissionMutation(kind, catalogId ?? '')
   const userLayout = useCatalogMinHeight(
@@ -379,6 +393,31 @@ export function CatalogACLEditor({
                 ))}
               </div>
             )}
+            <nav
+              className={styles.pagination}
+              aria-label={t('catalogAcl.pagination')}
+            >
+              <Button
+                appearance='outlined'
+                aria-label={t('catalogAcl.previous')}
+                disabled={!permissions.data?.meta.prev_cursor}
+                onClick={() =>
+                  setPermissionCursor(permissions.data?.meta.prev_cursor)
+                }
+              >
+                <ChevronLeft />
+              </Button>
+              <Button
+                appearance='outlined'
+                aria-label={t('catalogAcl.next')}
+                disabled={!permissions.data?.meta.next_cursor}
+                onClick={() =>
+                  setPermissionCursor(permissions.data?.meta.next_cursor)
+                }
+              >
+                <ChevronRight />
+              </Button>
+            </nav>
           </>
         ) : null}
       </section>

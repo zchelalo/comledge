@@ -225,6 +225,65 @@ func (c *Checker) CheckVisibleArticleWithActor(
 	return checkArticle(ctx, actor, actorID, article, articleType, permission)
 }
 
+func (c *Checker) EffectiveArticleCapabilities(
+	ctx context.Context,
+	actorID domain.UserID,
+	article domain.Article,
+	articleType domain.ArticleType,
+	keys []string,
+) ([]string, error) {
+	actor, err := c.reader.ArticleRules(
+		ctx,
+		actorID,
+		article.ID(),
+		article.ArticleTypeID(),
+		article.ArticleLevelID(),
+	)
+	if err != nil {
+		return nil, err
+	}
+	if !articleAllowed(actor, actorID, article, articleType, permissions.ArticleView) {
+		return nil, ports.ErrArticleNotFound
+	}
+	result := make([]string, 0, len(keys))
+	for _, key := range keys {
+		if articleAllowed(actor, actorID, article, articleType, key) {
+			result = append(result, key)
+		}
+	}
+	return result, nil
+}
+
+func articleAllowed(
+	actor Actor,
+	actorID domain.UserID,
+	article domain.Article,
+	articleType domain.ArticleType,
+	permission string,
+) bool {
+	if isSystemAdmin(actor, permission) {
+		return true
+	}
+	if decision := decisionForRules(actor.ArticleUser[article.ID()], permission); decision != "" {
+		return decision == enums.PermissionEffectAllow
+	}
+	if decision := decideArticleRoles(actor, article.ID(), permission); decision != "" {
+		return decision == enums.PermissionEffectAllow
+	}
+	if article.OwnerID() == actorID && ownerAllows(articleType, permission) {
+		return true
+	}
+	if decision := decideTypeAndLevel(
+		actor,
+		article.ArticleTypeID(),
+		article.ArticleLevelID(),
+		permission,
+	); decision != "" {
+		return decision == enums.PermissionEffectAllow
+	}
+	return decideGlobal(actor, permission) == enums.PermissionEffectAllow
+}
+
 func checkArticle(
 	ctx context.Context,
 	actor Actor,

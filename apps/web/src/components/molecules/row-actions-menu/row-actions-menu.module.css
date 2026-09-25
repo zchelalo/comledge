@@ -66,3 +66,15 @@
 .menu a:hover {
   background: var(--color-surface);
 }
+
+.menu button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.menu button svg,
+.menu a svg {
+  flex: 0 0 auto;
+  height: var(--icon-size-sm);
+  width: var(--icon-size-sm);
+}

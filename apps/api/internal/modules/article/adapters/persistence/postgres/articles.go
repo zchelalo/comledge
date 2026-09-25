@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
@@ -18,6 +19,7 @@ import (
 type articleQueries interface {
 	CreateArticle(context.Context, articledb.CreateArticleParams) error
 	GetArticleByID(context.Context, uuid.UUID) (articledb.Article, error)
+	GetArticleBySlug(context.Context, string) (articledb.Article, error)
 	GetArticleByIDForUpdate(context.Context, uuid.UUID) (articledb.Article, error)
 	ListArticles(context.Context, articledb.ListArticlesParams) ([]articledb.ListArticlesRow, error)
 	ListArticlesPrevious(
@@ -30,9 +32,11 @@ type articleQueries interface {
 type ArticleRepository struct{ q articleQueries }
 
 type articleListRow struct {
-	article     articledb.Article
-	articleType articledb.ArticleType
-	title       string
+	article      articledb.Article
+	articleType  articledb.ArticleType
+	articleLevel articledb.ArticleLevel
+	section      *articledb.Section
+	title        string
 }
 
 func NewArticleRepository(db articledb.DBTX) *ArticleRepository {
@@ -96,6 +100,21 @@ func (r *ArticleRepository) ByID(c context.Context, id domain.ArticleID) (domain
 		return domain.Article{}, apperror.ErrMapping.At("article.ArticleRepository.ByID").Because(e)
 	}
 	return x, nil
+}
+
+func (r *ArticleRepository) BySlug(c context.Context, slug domain.Slug) (domain.Article, error) {
+	v, err := r.q.GetArticleBySlug(c, slug.String())
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Article{}, ports.ErrArticleNotFound
+	}
+	if err != nil {
+		return domain.Article{}, pgerrors.Map("article.ArticleRepository.BySlug", err)
+	}
+	article, err := articleFrom(v)
+	if err != nil {
+		return domain.Article{}, apperror.ErrMapping.At("article.ArticleRepository.BySlug").Because(err)
+	}
+	return article, nil
 }
 
 func (r *ArticleRepository) ByIDForUpdate(c context.Context, id domain.ArticleID) (domain.Article, error) {
@@ -164,9 +183,11 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 		rows = make([]articleListRow, 0, len(previous))
 		for _, row := range previous {
 			rows = append(rows, articleListRow{
-				article:     articleFromPreviousRow(row),
-				articleType: articleTypeFromPreviousRow(row),
-				title:       row.Title,
+				article:      articleFromPreviousRow(row),
+				articleType:  articleTypeFromPreviousRow(row),
+				articleLevel: articleLevelFromPreviousRow(row),
+				section:      articleSectionFromPreviousRow(row),
+				title:        row.Title,
 			})
 		}
 	} else {
@@ -180,9 +201,11 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 		rows = make([]articleListRow, 0, len(forward))
 		for _, row := range forward {
 			rows = append(rows, articleListRow{
-				article:     articleFromListRow(row),
-				articleType: articleTypeFromListRow(row),
-				title:       row.Title,
+				article:      articleFromListRow(row),
+				articleType:  articleTypeFromListRow(row),
+				articleLevel: articleLevelFromListRow(row),
+				section:      articleSectionFromListRow(row),
+				title:        row.Title,
 			})
 		}
 	}
@@ -205,10 +228,24 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 		if err != nil {
 			return ports.ArticleListResult{}, apperror.ErrMapping.At("article.ArticleRepository.List.type").Because(err)
 		}
+		articleLevel, err := levelFrom(row.articleLevel)
+		if err != nil {
+			return ports.ArticleListResult{}, apperror.ErrMapping.At("article.ArticleRepository.List.level").Because(err)
+		}
+		var section *domain.Section
+		if row.section != nil {
+			value, sectionErr := sectionFrom(*row.section)
+			if sectionErr != nil {
+				return ports.ArticleListResult{}, apperror.ErrMapping.At("article.ArticleRepository.List.section").Because(sectionErr)
+			}
+			section = &value
+		}
 		items = append(items, ports.ArticleListItem{
-			Article:     article,
-			ArticleType: articleType,
-			Title:       row.title,
+			Article:      article,
+			ArticleType:  articleType,
+			ArticleLevel: articleLevel,
+			Section:      section,
+			Title:        row.title,
 		})
 	}
 	return ports.ArticleListResult{Items: items, NextCursor: next, PrevCursor: prev}, nil
@@ -259,6 +296,7 @@ func reverseArticleRows(rows []articleListRow) {
 func articleFilters(q ports.ArticleListQuery) articledb.ListArticlesParams {
 	return articledb.ListArticlesParams{
 		SectionID:      sectionUUID(q.SectionID),
+		SectionNone:    q.SectionNone,
 		ArticleTypeID:  articleTypeUUID(q.ArticleTypeID),
 		ArticleLevelID: articleLevelUUID(q.ArticleLevelID),
 		OwnerID:        userUUID(q.OwnerID),
@@ -339,6 +377,46 @@ func articleTypeFromPreviousRow(row articledb.ListArticlesPreviousRow) articledb
 		RequiresPublication:       row.TypeRequiresPublication,
 		CreatedAt:                 row.TypeCreatedAt,
 		UpdatedAt:                 row.TypeUpdatedAt,
+	}
+}
+
+func articleLevelFromListRow(row articledb.ListArticlesRow) articledb.ArticleLevel {
+	return articledb.ArticleLevel{
+		ID: row.ArticleLevelID, Key: row.LevelKey, Name: row.LevelName,
+		Description: pgtype.Text{String: row.LevelDescription, Valid: true}, SortOrder: row.LevelSortOrder,
+		CreatedAt: row.LevelCreatedAt, UpdatedAt: row.LevelUpdatedAt,
+	}
+}
+
+func articleLevelFromPreviousRow(row articledb.ListArticlesPreviousRow) articledb.ArticleLevel {
+	return articledb.ArticleLevel{
+		ID: row.ArticleLevelID, Key: row.LevelKey, Name: row.LevelName,
+		Description: pgtype.Text{String: row.LevelDescription, Valid: true}, SortOrder: row.LevelSortOrder,
+		CreatedAt: row.LevelCreatedAt, UpdatedAt: row.LevelUpdatedAt,
+	}
+}
+
+func articleSectionFromListRow(row articledb.ListArticlesRow) *articledb.Section {
+	if row.SectionID == nil || !row.SectionName.Valid || !row.SectionSlug.Valid || row.SectionCreatedBy == nil {
+		return nil
+	}
+	return &articledb.Section{
+		ID: *row.SectionID, ParentID: row.SectionParentID, Name: row.SectionName.String,
+		Slug: row.SectionSlug.String, Description: row.SectionDescription,
+		SortOrder: row.SectionSortOrder.Int32, CreatedBy: *row.SectionCreatedBy,
+		CreatedAt: row.SectionCreatedAt, UpdatedAt: row.SectionUpdatedAt,
+	}
+}
+
+func articleSectionFromPreviousRow(row articledb.ListArticlesPreviousRow) *articledb.Section {
+	if row.SectionID == nil || !row.SectionName.Valid || !row.SectionSlug.Valid || row.SectionCreatedBy == nil {
+		return nil
+	}
+	return &articledb.Section{
+		ID: *row.SectionID, ParentID: row.SectionParentID, Name: row.SectionName.String,
+		Slug: row.SectionSlug.String, Description: row.SectionDescription,
+		SortOrder: row.SectionSortOrder.Int32, CreatedBy: *row.SectionCreatedBy,
+		CreatedAt: row.SectionCreatedAt, UpdatedAt: row.SectionUpdatedAt,
 	}
 }
 

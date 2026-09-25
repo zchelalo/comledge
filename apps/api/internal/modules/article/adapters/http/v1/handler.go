@@ -27,8 +27,10 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticleacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticlelevelacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticletypeacl"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectory"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listfiles"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listlevels"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listoptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listsections"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listtypes"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/publish"
@@ -94,6 +96,8 @@ type UseCases struct {
 	ListArticleTypeACL        *listarticletypeacl.UseCase
 	ListArticleLevelACL       *listarticlelevelacl.UseCase
 	List                      *articlelist.UseCase
+	ListOptions               *listoptions.UseCase
+	ListDirectory             *listdirectory.UseCase
 	SetUserPermission         *setuserpermission.UseCase
 	RemoveUserPermission      *removeuserpermission.UseCase
 	SetRolePermission         *setrolepermission.UseCase

@@ -1,0 +1,13 @@
+.dialogActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-3);
+}
+.dangerAction.dangerAction {
+  color: var(--color-danger);
+}
+.dialogActions {
+  justify-content: flex-end;
+  margin-top: var(--spacing-4);
+}

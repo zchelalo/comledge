@@ -5,14 +5,13 @@ import "errors"
 type ExportFormat string
 
 const (
-	ExportFormatMarkdown  ExportFormat = "markdown"
 	ExportFormatPDF       ExportFormat = "pdf"
 	ExportFormatPlainText ExportFormat = "plain_text"
 )
 
 func (format ExportFormat) Valid() bool {
 	switch format {
-	case ExportFormatMarkdown, ExportFormatPDF, ExportFormatPlainText:
+	case ExportFormatPDF, ExportFormatPlainText:
 		return true
 	default:
 		return false

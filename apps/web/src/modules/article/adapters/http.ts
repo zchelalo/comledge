@@ -1,7 +1,11 @@
 import {
+  type ArticleInput,
   type ArticleLevelInput,
+  type ArticleListOptions,
   type ArticleTypeInput,
+  articleDetailSchema,
   articleLevelSchema,
+  articleListItemSchema,
   articleTypeSchema,
   catalogACLSchema,
   catalogPermissionSchema,
@@ -9,9 +13,10 @@ import {
   catalogUserSchema,
   type PermissionEffect,
   type SectionInput,
+  type ServerArticleExportFormat,
   sectionSchema,
 } from '@/modules/article/domain/types'
-import { apiRequest } from '@/shared/http/client'
+import { apiRequest, apiResponse } from '@/shared/http/client'
 import type { CursorMeta } from '@/shared/http/types'
 
 export type SectionListOptions = {
@@ -28,7 +33,7 @@ export type CatalogListOptions = {
   search?: string
 }
 
-type CatalogKind = 'article-types' | 'article-levels'
+type CatalogKind = 'article-types' | 'article-levels' | 'articles'
 type PrincipalKind = 'users' | 'roles'
 
 function catalogSearch(options: CatalogListOptions) {
@@ -39,6 +44,149 @@ function catalogSearch(options: CatalogListOptions) {
 }
 
 export const articleApi = {
+  async articles(options: ArticleListOptions, signal?: AbortSignal) {
+    const search = new URLSearchParams({ limit: String(options.limit) })
+    if (options.cursor) search.set('cursor', options.cursor)
+    if (options.search) search.set('search', options.search)
+    if (options.inContent) search.set('in_content', 'true')
+    if (options.sectionId) search.set('section_id', options.sectionId)
+    if (options.articleTypeId)
+      search.set('article_type_id', options.articleTypeId)
+    if (options.articleLevelId)
+      search.set('article_level_id', options.articleLevelId)
+    if (options.collection) search.set('collection', options.collection)
+    const envelope = await apiRequest<{ articles: unknown }, CursorMeta>({
+      path: `/api/v1/articles?${search.toString()}`,
+      signal,
+    })
+    return {
+      articles: articleListItemSchema.array().parse(envelope.data?.articles),
+      meta: envelope.meta ?? {},
+    }
+  },
+  async getArticle(slugOrId: string, signal?: AbortSignal) {
+    const envelope = await apiRequest<Record<string, unknown>>({
+      path: `/api/v1/articles/${encodeURIComponent(slugOrId)}`,
+      signal,
+    })
+    return articleDetailSchema.parse(envelope.data)
+  },
+  async createArticle(input: ArticleInput) {
+    const envelope = await apiRequest<{ article: unknown; version: unknown }>({
+      body: input,
+      method: 'POST',
+      path: '/api/v1/articles',
+    })
+    return articleDetailSchema.shape.article.parse(envelope.data?.article)
+  },
+  async updateArticle(
+    id: string,
+    input: Pick<ArticleInput, 'title' | 'content_json' | 'content_text'>,
+  ) {
+    await apiRequest({
+      body: input,
+      method: 'PATCH',
+      path: `/api/v1/articles/${id}`,
+    })
+  },
+  async publishArticle(id: string) {
+    await apiRequest({ method: 'POST', path: `/api/v1/articles/${id}/publish` })
+  },
+  async archiveArticle(id: string) {
+    await apiRequest({ method: 'POST', path: `/api/v1/articles/${id}/archive` })
+  },
+  async deleteArticle(id: string) {
+    await apiRequest({ method: 'DELETE', path: `/api/v1/articles/${id}` })
+  },
+  async reassignArticleOwner(id: string, ownerId: string) {
+    await apiRequest({
+      body: { owner_id: ownerId },
+      method: 'PATCH',
+      path: `/api/v1/articles/${id}/owner`,
+    })
+  },
+  async exportArticle(id: string, format: ServerArticleExportFormat) {
+    return apiResponse({
+      body: { format },
+      method: 'POST',
+      path: `/api/v1/articles/${id}/exports`,
+    })
+  },
+  async articleOptionTypes(options: CatalogListOptions, signal?: AbortSignal) {
+    const articleTypes: Array<ReturnType<typeof articleTypeSchema.parse>> = []
+    let cursor = options.cursor
+    let lastMeta: CursorMeta = {}
+    let hasNext = true
+    while (hasNext) {
+      const search = catalogSearch({ ...options, cursor })
+      const envelope = await apiRequest<{ article_types: unknown }, CursorMeta>(
+        { path: `/api/v1/article-options/types?${search.toString()}`, signal },
+      )
+      articleTypes.push(
+        ...articleTypeSchema.array().parse(envelope.data?.article_types),
+      )
+      lastMeta = envelope.meta ?? {}
+      const next = lastMeta.next_cursor
+      if (!next || next === cursor) hasNext = false
+      if (!hasNext) break
+      cursor = next
+    }
+    return {
+      articleTypes,
+      meta: lastMeta,
+    }
+  },
+  async articleOptionLevels(options: CatalogListOptions, signal?: AbortSignal) {
+    const articleLevels: Array<ReturnType<typeof articleLevelSchema.parse>> = []
+    let cursor = options.cursor
+    let lastMeta: CursorMeta = {}
+    let hasNext = true
+    while (hasNext) {
+      const search = catalogSearch({ ...options, cursor })
+      const envelope = await apiRequest<
+        { article_levels: unknown },
+        CursorMeta
+      >({ path: `/api/v1/article-options/levels?${search.toString()}`, signal })
+      articleLevels.push(
+        ...articleLevelSchema.array().parse(envelope.data?.article_levels),
+      )
+      lastMeta = envelope.meta ?? {}
+      const next = lastMeta.next_cursor
+      if (!next || next === cursor) hasNext = false
+      if (!hasNext) break
+      cursor = next
+    }
+    return {
+      articleLevels,
+      meta: lastMeta,
+    }
+  },
+  async articleOptionSections(
+    options: CatalogListOptions,
+    signal?: AbortSignal,
+  ) {
+    const sections: Array<ReturnType<typeof sectionSchema.parse>> = []
+    let cursor = options.cursor
+    let lastMeta: CursorMeta = {}
+    let hasNext = true
+    while (hasNext) {
+      const search = catalogSearch({ ...options, cursor })
+      const envelope = await apiRequest<{ sections: unknown }, CursorMeta>({
+        path: `/api/v1/article-options/sections?${search.toString()}`,
+        signal,
+      })
+      sections.push(...sectionSchema.array().parse(envelope.data?.sections))
+      lastMeta = envelope.meta ?? {}
+      const next = lastMeta.next_cursor
+      if (!next || next === cursor) hasNext = false
+      if (!hasNext) break
+      cursor = next
+    }
+    return {
+      sections,
+      meta: lastMeta,
+    }
+  },
   async sections(options: SectionListOptions, signal?: AbortSignal) {
     const search = new URLSearchParams({ limit: String(options.limit) })
     if (options.cursor) search.set('cursor', options.cursor)
@@ -153,11 +301,17 @@ export const articleApi = {
   async deleteArticleLevel(id: string) {
     await apiRequest({ method: 'DELETE', path: `/api/v1/article-levels/${id}` })
   },
-  async catalogUsers(options: CatalogListOptions, signal?: AbortSignal) {
+  async catalogUsers(
+    options: CatalogListOptions,
+    signal?: AbortSignal,
+    articleId?: string,
+  ) {
     const search = catalogSearch(options)
     search.set('status', 'active')
     const envelope = await apiRequest<{ users: unknown }, CursorMeta>({
-      path: `/api/v1/users?${search.toString()}`,
+      path: articleId
+        ? `/api/v1/articles/${articleId}/directory/users?${search.toString()}`
+        : `/api/v1/users?${search.toString()}`,
       signal,
     })
     return {
@@ -165,9 +319,15 @@ export const articleApi = {
       users: catalogUserSchema.array().parse(envelope.data?.users),
     }
   },
-  async catalogRoles(options: CatalogListOptions, signal?: AbortSignal) {
+  async catalogRoles(
+    options: CatalogListOptions,
+    signal?: AbortSignal,
+    articleId?: string,
+  ) {
     const envelope = await apiRequest<{ roles: unknown }, CursorMeta>({
-      path: `/api/v1/roles?${catalogSearch(options).toString()}`,
+      path: articleId
+        ? `/api/v1/articles/${articleId}/directory/roles?${catalogSearch(options).toString()}`
+        : `/api/v1/roles?${catalogSearch(options).toString()}`,
       signal,
     })
     return {
@@ -175,9 +335,15 @@ export const articleApi = {
       roles: catalogRoleSchema.array().parse(envelope.data?.roles),
     }
   },
-  async catalogPermissions(options: CatalogListOptions, signal?: AbortSignal) {
+  async catalogPermissions(
+    options: CatalogListOptions,
+    signal?: AbortSignal,
+    articleId?: string,
+  ) {
     const envelope = await apiRequest<{ permissions: unknown }, CursorMeta>({
-      path: `/api/v1/permissions?${catalogSearch(options).toString()}`,
+      path: articleId
+        ? `/api/v1/articles/${articleId}/directory/permissions?${catalogSearch(options).toString()}`
+        : `/api/v1/permissions?${catalogSearch(options).toString()}`,
       signal,
     })
     return {

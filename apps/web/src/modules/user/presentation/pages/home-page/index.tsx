@@ -1,7 +1,9 @@
+import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Text } from '@/components/atoms/text'
 import { Title } from '@/components/atoms/title'
 import { Namespace } from '@/i18n/namespace'
+import { useArticlesQuery } from '@/modules/article/application/articles'
 import { useCurrentUserQuery } from '@/modules/user/application/current-user'
 import type { User } from '@/modules/user/domain/types'
 import styles from '@/modules/user/presentation/pages/home-page/home-page.module.css'
@@ -20,14 +22,17 @@ export function HomePage() {
     {
       description: t('continueArticlesDescription'),
       title: t('continueArticles'),
+      collection: 'continue' as const,
     },
     {
       description: t('myArticlesDescription'),
       title: t('myArticles'),
+      collection: 'owned' as const,
     },
     {
       description: t('contributedArticlesDescription'),
       title: t('contributedArticles'),
+      collection: 'contributed' as const,
     },
   ]
 
@@ -56,16 +61,60 @@ export function HomePage() {
                 {collection.description}
               </Text>
             </div>
-            <div className={styles.emptyState}>
-              <span className={styles.emptyMarker} aria-hidden='true' />
-              <Text typographyWeight='medium'>{t('articlesEmpty')}</Text>
-              <Text className={styles.emptyHint} typographySize='small'>
-                {t('articlesEmptyHint')}
-              </Text>
-            </div>
+            <ArticleCollection collection={collection.collection} />
           </section>
         ))}
       </div>
     </main>
+  )
+}
+
+function ArticleCollection({
+  collection,
+}: {
+  collection: 'owned' | 'continue' | 'contributed'
+}) {
+  const { t } = useTranslation(Namespace.Common)
+  const query = useArticlesQuery({ collection, limit: 5 })
+  if (query.isLoading) return <Text>{t('loading')}</Text>
+  if (query.isError) return <Text role='alert'>{t('articlesLoadFailed')}</Text>
+  if (!query.data?.articles.length)
+    return (
+      <div className={styles.emptyState}>
+        <span className={styles.emptyMarker} aria-hidden='true' />
+        <Text typographyWeight='medium'>{t('articlesEmpty')}</Text>
+        <Text className={styles.emptyHint} typographySize='small'>
+          {t('articlesEmptyHint')}
+        </Text>
+      </div>
+    )
+  return (
+    <div className={styles.articleList}>
+      {query.data.articles.map((article) => (
+        <Link
+          key={article.id}
+          to='/articles/$articleSlug'
+          params={{ articleSlug: article.slug }}
+        >
+          {article.title}
+        </Link>
+      ))}
+      <Link
+        className={styles.viewAll}
+        to='/articles'
+        search={{
+          articleLevelId: undefined,
+          articleTypeId: undefined,
+          collection,
+          cursor: undefined,
+          inContent: false,
+          limit: 20,
+          q: undefined,
+          sectionId: undefined,
+        }}
+      >
+        {t('viewAllArticles')}
+      </Link>
+    </div>
   )
 }

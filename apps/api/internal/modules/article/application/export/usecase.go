@@ -16,7 +16,7 @@ import (
 var ErrInvalidExportFormat = apperror.New(
 	apperror.InvalidArgument,
 	"invalid_export_format",
-	"format must be markdown, plain_text, or pdf",
+	"format must be plain_text or pdf",
 )
 
 type UseCase struct {

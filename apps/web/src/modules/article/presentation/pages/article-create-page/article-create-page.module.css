@@ -1,0 +1,13 @@
+.root {
+  margin: 0 auto;
+  max-width: 64rem;
+  padding: clamp(2rem, 6vw, 5rem);
+}
+.content {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+@media (max-width: 768px) {
+  .root {
+    padding: var(--spacing-6) var(--spacing-4);
+  }
+}

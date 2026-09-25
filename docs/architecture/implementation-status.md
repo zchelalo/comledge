@@ -10,13 +10,13 @@ implemented.
 | Permission catalog | Yes | Partial | No | Partial (list) |
 | Global role/user permissions | Yes | Partial | Partial (authorize, assign, remove) | Yes |
 | Article type/level ACL | Yes | Yes | Yes | Yes, including web management |
-| Article-specific ACL | Yes | Partial | Partial (article grants) | Yes |
-| Article/version lifecycle | Yes | Partial | Partial (create, publish, authorize) | Yes |
-| Article exports (Markdown, text, PDF) | N/A | N/A | Yes | Partial (HTTP) |
+| Article-specific ACL | Yes | Yes | Yes | Yes |
+| Article/version lifecycle | Yes | Partial | Partial (create, publish, authorize) | Yes (list, create, read/edit, publish, archive, delete) |
+| Article exports (Markdown, text, PDF) | N/A | N/A | Yes | Yes (Markdown in web; text/PDF over HTTP) |
 | Article files and object storage | Yes | Yes | Yes | Partial (HTTP) |
 | Article collections and contributor credits | Yes | Yes | Yes | Partial (HTTP) |
 | Sections and catalog lists | Yes | Yes | Yes | Sections, types, and levels complete |
-| Search and cursor pagination | Partial | Partial | Partial (ACL-filtered article search) | Partial (articles) |
+| Search and cursor pagination | Partial | Partial | Partial (ACL-filtered article search) | Yes (articles and administration catalogs) |
 | Audit append/list | Yes | Partial | Partial (list by entity) | Yes |
 | Workflows and task states | No | No | No | No |
 | Custom fields | No | No | No | No |

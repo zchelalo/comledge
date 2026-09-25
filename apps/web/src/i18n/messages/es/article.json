@@ -240,5 +240,122 @@
       "selfParent": "Una sección no puede ser su propia sección superior.",
       "invalid": "Los datos de la sección no son válidos."
     }
+  },
+  "articles": {
+    "list": {
+      "title": "Artículos",
+      "description": "Encuentra, organiza y mantiene el conocimiento de tu equipo.",
+      "search": "Buscar por título",
+      "empty": "No hay artículos que coincidan",
+      "pageSize": "{{count}} por página"
+    },
+    "create": {
+      "title": "Crear artículo",
+      "description": "Define su clasificación y comienza un nuevo borrador."
+    },
+    "detail": { "description": "{{type}} · {{level}} · {{status}}" },
+    "table": {
+      "title": "Título",
+      "type": "Tipo",
+      "level": "Nivel",
+      "section": "Sección",
+      "status": "Estado",
+      "updated": "Actualizado"
+    },
+    "filters": {
+      "all": "Todos",
+      "collection": "Colección",
+      "type": "Tipo de artículo",
+      "level": "Nivel de artículo",
+      "section": "Sección",
+      "inContent": "Buscar también en el contenido"
+    },
+    "collections": {
+      "owned": "Mis artículos",
+      "continue": "Continuar",
+      "contributed": "Contribuciones"
+    },
+    "status": {
+      "draft": "Borrador",
+      "published": "Publicado",
+      "archived": "Archivado"
+    },
+    "form": {
+      "title": "Título",
+      "slug": "Slug",
+      "type": "Tipo",
+      "level": "Nivel",
+      "section": "Sección",
+      "select": "Selecciona una opción",
+      "noSection": "Sin sección",
+      "content": "Contenido del artículo"
+    },
+    "actions": {
+      "create": "Crear artículo",
+      "save": "Guardar borrador",
+      "publish": "Publicar",
+      "archive": "Archivar",
+      "delete": "Eliminar",
+      "reassignOwner": "Cambiar propietario",
+      "saveOwner": "Guardar propietario",
+      "more": "Más acciones",
+      "cancel": "Cancelar",
+      "retry": "Reintentar",
+      "previous": "Anterior",
+      "next": "Siguiente"
+    },
+    "confirm": {
+      "archive": {
+        "title": "Archivar artículo",
+        "description": "{{title}} dejará de aparecer en las listas normales."
+      },
+      "delete": {
+        "title": "Eliminar artículo",
+        "description": "Escribe el título para eliminar {{title}}.",
+        "label": "Título para confirmar la eliminación"
+      }
+    },
+    "owner": {
+      "title": "Cambiar propietario",
+      "description": "Selecciona a la persona responsable actual del artículo.",
+      "label": "Nuevo propietario"
+    },
+    "feedback": {
+      "loading": "Cargando artículo…",
+      "loadFailed": "No se pudieron cargar los artículos.",
+      "notFound": "No se encontró el artículo.",
+      "requestFailed": "No se pudo completar la operación.",
+      "created": "El artículo fue creado.",
+      "updated": "El borrador fue guardado.",
+      "published": "El artículo fue publicado.",
+      "archived": "El artículo fue archivado.",
+      "deleted": "El artículo fue eliminado.",
+      "ownerUpdated": "El propietario fue actualizado.",
+      "conflict": "Ese slug ya pertenece a un artículo activo.",
+      "invalid": "Los datos del artículo no son válidos.",
+      "forbidden": "No tienes permiso para realizar esta operación."
+    },
+    "breadcrumbs": "Ruta del artículo",
+    "workspace": {
+      "sections": "Secciones",
+      "close": "Cerrar navegación",
+      "navigation": "Navegación del conocimiento",
+      "knowledge": "Conocimiento",
+      "description": "Secciones y artículos",
+      "creating": "Estás creando un artículo nuevo.",
+      "more": "Mostrar más",
+      "searchResults": "Resultados de búsqueda",
+      "searchContent": "Buscar en el contenido",
+      "welcome": "Explorar el conocimiento",
+      "library": "Biblioteca",
+      "indexDescription": "Selecciona una sección o un artículo para encontrar rápidamente la respuesta que necesitas.",
+      "emptyHint": "Prueba otra sección o crea el primer artículo de este tema."
+    },
+    "export": {
+      "title": "Exportar artículo",
+      "markdown": "Markdown",
+      "plain_text": "Texto",
+      "pdf": "PDF"
+    }
   }
 }

@@ -119,6 +119,70 @@ func (q *Queries) GetSectionBySlug(ctx context.Context, slug string) (Section, e
 	return i, err
 }
 
+const getSectionPath = `-- name: GetSectionPath :many
+WITH RECURSIVE path AS (
+  SELECT sections.id, sections.parent_id, sections.name, sections.slug, sections.description,
+         sections.sort_order, sections.created_by, sections.created_at, sections.updated_at,
+         sections.deleted_at, 0 AS depth, ARRAY[sections.id] AS visited
+  FROM sections
+  WHERE sections.id = $1 AND sections.deleted_at IS NULL
+  UNION ALL
+  SELECT parent.id, parent.parent_id, parent.name, parent.slug, parent.description, parent.sort_order,
+         parent.created_by, parent.created_at, parent.updated_at, parent.deleted_at, path.depth + 1,
+         path.visited || parent.id
+  FROM sections parent
+  JOIN path ON parent.id = path.parent_id
+  WHERE parent.deleted_at IS NULL AND path.depth < 31 AND NOT parent.id = ANY(path.visited)
+)
+SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at
+FROM path
+ORDER BY depth DESC
+`
+
+type GetSectionPathRow struct {
+	ID          uuid.UUID          `json:"id"`
+	ParentID    *uuid.UUID         `json:"parent_id"`
+	Name        string             `json:"name"`
+	Slug        string             `json:"slug"`
+	Description pgtype.Text        `json:"description"`
+	SortOrder   int32              `json:"sort_order"`
+	CreatedBy   uuid.UUID          `json:"created_by"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) GetSectionPath(ctx context.Context, id uuid.UUID) ([]GetSectionPathRow, error) {
+	rows, err := q.db.Query(ctx, getSectionPath, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetSectionPathRow{}
+	for rows.Next() {
+		var i GetSectionPathRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Name,
+			&i.Slug,
+			&i.Description,
+			&i.SortOrder,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSectionChildren = `-- name: ListSectionChildren :many
 SELECT id, parent_id, name, slug, description, sort_order, created_by, created_at, updated_at, deleted_at,
   EXISTS (
