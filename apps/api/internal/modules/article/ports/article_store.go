@@ -23,6 +23,7 @@ type ArticleListQuery struct {
 	OwnerID        *domain.UserID
 	ActorID        domain.UserID
 	Collection     domain.ArticleCollection
+	Sort           string
 	Search         string
 	InContent      bool
 	AllowAllView   bool

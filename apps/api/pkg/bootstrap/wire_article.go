@@ -131,6 +131,7 @@ func wireArticle(
 			authorizer,
 			audit,
 			deps.transactions,
+			deps.ids,
 			deps.clock,
 		),
 		Archive: archive.New(

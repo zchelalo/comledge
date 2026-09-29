@@ -173,6 +173,7 @@ export const articleVersionSchema = z.object({
   id: z.string(),
   article_id: z.string(),
   version_number: z.number().int(),
+  revision: z.number().int(),
   title: z.string(),
   content_json: z.unknown(),
   content_text: z.string(),
@@ -205,14 +206,27 @@ export const articleDetailSchema = z.object({
 
 export type ArticleListItem = z.infer<typeof articleListItemSchema>
 export type ArticleDetail = z.infer<typeof articleDetailSchema>
-export type ArticleInput = {
+export type ArticleVersion = z.infer<typeof articleVersionSchema>
+export type ArticleMutationResult = {
+  article: z.infer<typeof articleSchema>
+  version: ArticleVersion
+}
+export type ArticleContentInput = {
+  title: string
+  content_json: unknown
+  content_text: string
+}
+
+export type ArticleContentBase = {
+  versionId?: string
+  revision?: number
+}
+
+export type ArticleInput = ArticleContentInput & {
   slug: string
   article_type_id: string
   article_level_id: string
   section_id: string | null
-  title: string
-  content_json: unknown
-  content_text: string
 }
 
 export type ArticleListOptions = {
@@ -224,6 +238,7 @@ export type ArticleListOptions = {
   articleTypeId?: string
   articleLevelId?: string
   collection?: 'owned' | 'continue' | 'contributed'
+  sort?: 'updated'
 }
 
 export type ArticleExportFormat = 'markdown' | 'pdf' | 'plain_text'

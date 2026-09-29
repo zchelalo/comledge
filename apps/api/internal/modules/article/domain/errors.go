@@ -20,5 +20,6 @@ var (
 	ErrInvalidVersionNumber    = errors.New("invalid version number")
 	ErrInvalidArticleFileID    = errors.New("invalid article file id")
 	ErrVersionNotPublishable   = errors.New("version is not publishable")
+	ErrVersionConflict         = errors.New("article version changed since it was loaded")
 	ErrArticleArchived         = errors.New("article is archived")
 )

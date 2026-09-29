@@ -114,10 +114,13 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		}
 	}
 	if versionID == nil {
-		return Result{}, ports.ErrVersionNotFound
+		return Result{}, ports.ErrArticleNotFound
 	}
 	version, err := uc.versions.ByID(ctx, *versionID)
 	if err != nil {
+		if errors.Is(err, ports.ErrVersionNotFound) {
+			return Result{}, ports.ErrArticleNotFound
+		}
 		return Result{}, err
 	}
 	if version.ArticleID() != article.ID() {

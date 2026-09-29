@@ -2,13 +2,17 @@ package publish
 
 import (
 	"context"
+	"errors"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
+	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
+	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
 )
@@ -21,6 +25,7 @@ type UseCase struct {
 	audit        ports.AuditAppender
 	transactions tx.Manager
 	clock        clock.Clock
+	ids          idgen.Generator
 }
 
 func New(
@@ -30,6 +35,7 @@ func New(
 	authorizer *authorize.Checker,
 	audit ports.AuditAppender,
 	transactions tx.Manager,
+	ids idgen.Generator,
 	clock clock.Clock,
 ) *UseCase {
 	return &UseCase{
@@ -39,6 +45,7 @@ func New(
 		authorizer:   authorizer,
 		audit:        audit,
 		transactions: transactions,
+		ids:          ids,
 		clock:        clock,
 	}
 }
@@ -87,29 +94,91 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		if err = uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticlePublish); err != nil {
 			return err
 		}
-
-		if article.DraftVersionID() == nil {
-			log.Warn(
-				"article has no draft to publish",
-				zap.String("stage", "load_draft"),
-				zap.String("article_id", article.ID().String()),
-			)
-			return domain.ErrVersionNotPublishable
-		}
-
-		version, err := uc.versions.ByIDForUpdate(ctx, *article.DraftVersionID())
-		if err != nil {
-			return err
+		if cmd.HasContent {
+			if err = uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticleEdit); err != nil {
+				return err
+			}
+			if cmd.BaseVersionID == nil || cmd.BaseRevision == nil {
+				return errVersionPreconditionRequired
+			}
+			current := article.DraftOrPublishedVersionID()
+			if current == nil || current.UUID() != *cmd.BaseVersionID {
+				return publishVersionConflict()
+			}
 		}
 
 		now := uc.clock.Now()
+		var version domain.Version
+		created := false
+		if article.DraftVersionID() == nil {
+			if !cmd.HasContent {
+				log.Warn("article has no draft to publish", zap.String("stage", "load_draft"), zap.String("article_id", article.ID().String()))
+				return publishConflict(domain.ErrVersionNotPublishable)
+			}
+			publishedID := article.PublishedVersionID()
+			if publishedID == nil {
+				return publishVersionConflict()
+			}
+			published, lockErr := uc.versions.ByIDForUpdate(ctx, *publishedID)
+			if lockErr != nil {
+				return lockErr
+			}
+			if published.Revision() != *cmd.BaseRevision {
+				return publishVersionConflict()
+			}
+			title, titleErr := domain.NewTitle(cmd.Title)
+			if titleErr != nil {
+				return titleErr
+			}
+			versionID, idErr := domain.NewVersionID(uc.ids.NewUUID())
+			if idErr != nil {
+				return idErr
+			}
+			number, numberErr := uc.versions.NextVersionNumber(ctx, articleID)
+			if numberErr != nil {
+				return numberErr
+			}
+			version, err = domain.NewVersion(versionID, articleID, number, title, cmd.ContentJSON, cmd.ContentText, enums.ArticleVersionStatusDraft, actor, actor, now)
+			if err != nil {
+				return err
+			}
+			created = true
+		} else {
+			version, err = uc.versions.ByIDForUpdate(ctx, *article.DraftVersionID())
+			if err != nil {
+				return err
+			}
+			if cmd.HasContent && cmd.BaseRevision != nil && version.Revision() != *cmd.BaseRevision {
+				return publishVersionConflict()
+			}
+			if cmd.HasContent {
+				title, titleErr := domain.NewTitle(cmd.Title)
+				if titleErr != nil {
+					return titleErr
+				}
+				if err = version.UpdateContent(title, cmd.ContentJSON, cmd.ContentText, actor, now); err != nil {
+					return err
+				}
+			}
+		}
 		if err = version.Publish(now); err != nil {
+			if errors.Is(err, domain.ErrVersionNotPublishable) {
+				return publishConflict(err)
+			}
 			return err
 		}
 		if err = article.PublishVersion(version, now); err != nil {
+			if errors.Is(err, domain.ErrVersionNotPublishable) {
+				return publishConflict(err)
+			}
 			return err
 		}
-		if err = uc.versions.Update(ctx, version); err != nil {
+		if created {
+			err = uc.versions.Create(ctx, version)
+		} else {
+			err = uc.versions.Update(ctx, version)
+		}
+		if err != nil {
 			log.Error(
 				"failed to update published version",
 				zap.String("stage", "update_version"),
@@ -157,3 +226,29 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	}
 	return result, err
 }
+
+func publishConflict(cause error) error {
+	return apperror.Wrap(
+		"article.Publish",
+		apperror.Conflict,
+		"version_not_publishable",
+		"article draft has no publishable content",
+		cause,
+	)
+}
+
+func publishVersionConflict() error {
+	return apperror.Wrap(
+		"article.Publish",
+		apperror.Conflict,
+		"version_conflict",
+		"article version changed since it was loaded",
+		domain.ErrVersionConflict,
+	)
+}
+
+var errVersionPreconditionRequired = apperror.New(
+	apperror.InvalidArgument,
+	"version_precondition_required",
+	"base_version_id and base_revision are required to update content",
+)

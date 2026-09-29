@@ -15,7 +15,22 @@ For `requires_publication=true`:
 6. Archiving makes a version historical and immutable.
 
 Before the first publication, authorized editors may see the draft, while normal
-readers cannot see content that has not been published.
+readers cannot see content that has not been published. Publishing with content
+is an edit as well as a publication, so it requires `article.edit` in addition to
+`article.publish`; an actor that may only publish promotes the existing draft
+without sending a body.
+
+Edits and content publication require the version they were loaded from as
+`base_version_id` **and** `base_revision`; a content request without both is
+rejected as invalid. The server compares the version id against the article's
+current draft, falling back to the published version, and the revision against
+that locked version — the draft, or the published version when no draft exists —
+returning `version_conflict` without writing when either differs. The revision
+advances on every content update and publication, so two edits to the same draft
+are distinguishable even though the version id does not change. Clients keep the
+base fixed while they have unsaved changes and refresh instead of retrying, so a
+stale view can never overwrite a newer draft. Publishing without a body promotes
+the current draft and does not require the precondition.
 
 ## Optional publication
 
@@ -63,13 +78,21 @@ normal filters and `article.view` checks:
 The `continue` collection is ordered by most recent article update. Other
 collections preserve the normal article-ID ordering.
 
+The article workspace requests `sort=updated` for its recent landing page and
+section pages. This orders visible articles by `(updated_at, id)` descending
+with cursor pagination, without applying the `continue` collection's draft and
+editability filters. Section pages contain only articles assigned directly to
+that section; subsections are navigated separately.
+
 ## Exports
 
-PDF and plain-text exports require both `article.view` and `article.export` and
-use the same effective version as article reads. PDF is generated from TipTap
-`content_json`; plain text uses `content_text`. Markdown is serialized in the
-web client from the document currently shown in the editor and is not a server
-export format. PDF generation is native Go and
+Every export format requires both `article.view` and `article.export`. Markdown,
+PDF, and plain text use the same effective version as article reads. PDF is
+generated from TipTap `content_json`; plain text uses `content_text`. Markdown is
+serialized in the web client from the document currently shown in the editor and
+is not a server export format, but the web client still hides it without the
+`article.export` capability so the UI matches the authorization model. PDF
+generation is native Go and
 does not use HTML, a browser, external processes, or temporary files. TipTap
 image nodes identify internal attachments with `attrs.file_id`; available PNG
 and JPEG files are embedded directly, while GIF and WebP files are converted to

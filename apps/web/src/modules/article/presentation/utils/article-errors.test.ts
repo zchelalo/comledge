@@ -23,6 +23,33 @@ describe('articleErrorMessageKey', () => {
         new ApiError({ status: 400, code: 'invalid_slug', message: 'invalid' }),
       ),
     ).toBe('articles.feedback.invalid')
+    expect(
+      articleErrorMessageKey(
+        new ApiError({
+          status: 409,
+          code: 'version_not_publishable',
+          message: 'empty',
+        }),
+      ),
+    ).toBe('articles.feedback.emptyPublish')
+    expect(
+      articleErrorMessageKey(
+        new ApiError({
+          status: 409,
+          code: 'publish_not_confirmed',
+          message: 'mismatch',
+        }),
+      ),
+    ).toBe('articles.feedback.notConfirmed')
+    expect(
+      articleErrorMessageKey(
+        new ApiError({
+          status: 409,
+          code: 'version_conflict',
+          message: 'stale',
+        }),
+      ),
+    ).toBe('articles.feedback.versionConflict')
   })
 
   it('falls back for unknown errors', () => {

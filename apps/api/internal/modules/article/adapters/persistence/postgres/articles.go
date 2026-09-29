@@ -145,7 +145,7 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 			return ports.ArticleListResult{}, err
 		}
 		direction, cursorID = cursor.Direction, cursor.ID
-		if q.Collection == domain.ArticleCollectionContinue && cursor.UpdatedAt == nil {
+		if (q.Collection == domain.ArticleCollectionContinue || q.Sort == "updated") && cursor.UpdatedAt == nil {
 			return ports.ArticleListResult{}, apperror.ErrInvalidCursor
 		}
 		filtersCursorUpdatedAt = cursor.UpdatedAt
@@ -159,10 +159,12 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 			c,
 			articledb.ListArticlesPreviousParams{
 				SectionID:       filters.SectionID,
+				SectionNone:     filters.SectionNone,
 				ArticleTypeID:   filters.ArticleTypeID,
 				ArticleLevelID:  filters.ArticleLevelID,
 				OwnerID:         filters.OwnerID,
 				Collection:      filters.Collection,
+				Sort:            filters.Sort,
 				ActorID:         filters.ActorID,
 				CursorUpdatedAt: filters.CursorUpdatedAt,
 				CursorID:        cursorID,
@@ -217,7 +219,7 @@ func (r *ArticleRepository) List(c context.Context, q ports.ArticleListQuery) (p
 	if direction == "previous" {
 		reverseArticleRows(rows)
 	}
-	next, prev := articleCursors(rows, direction, more, q.Collection)
+	next, prev := articleCursors(rows, direction, more, q.Collection, q.Sort)
 	items := make([]ports.ArticleListItem, 0, len(rows))
 	for _, row := range rows {
 		article, err := articleFrom(row.article)
@@ -256,13 +258,14 @@ func articleCursors(
 	direction string,
 	more bool,
 	collection domain.ArticleCollection,
+	sort string,
 ) (string, string) {
 	if len(rows) == 0 {
 		return "", ""
 	}
 	next, prev := "", ""
-	firstTime := articleCursorTime(rows[0], collection)
-	lastTime := articleCursorTime(rows[len(rows)-1], collection)
+	firstTime := articleCursorTime(rows[0], collection, sort)
+	lastTime := articleCursorTime(rows[len(rows)-1], collection, sort)
 	if direction == "next" {
 		prev = encodeArticleCursor("previous", rows[0].article.ID, firstTime)
 		if more {
@@ -279,8 +282,8 @@ func articleCursors(
 	return next, prev
 }
 
-func articleCursorTime(row articleListRow, collection domain.ArticleCollection) *time.Time {
-	if collection != domain.ArticleCollectionContinue || !row.article.UpdatedAt.Valid {
+func articleCursorTime(row articleListRow, collection domain.ArticleCollection, sort string) *time.Time {
+	if (collection != domain.ArticleCollectionContinue && sort != "updated") || !row.article.UpdatedAt.Valid {
 		return nil
 	}
 	value := row.article.UpdatedAt.Time.UTC()
@@ -301,6 +304,7 @@ func articleFilters(q ports.ArticleListQuery) articledb.ListArticlesParams {
 		ArticleLevelID: articleLevelUUID(q.ArticleLevelID),
 		OwnerID:        userUUID(q.OwnerID),
 		Collection:     q.Collection.String(),
+		Sort:           q.Sort,
 		ActorID:        q.ActorID.UUID(),
 		Search:         searchText(q.Search),
 		InContent:      q.InContent,

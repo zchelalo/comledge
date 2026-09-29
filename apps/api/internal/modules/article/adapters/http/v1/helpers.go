@@ -156,6 +156,7 @@ type versionResponse struct {
 	ID            string          `json:"id"`
 	ArticleID     string          `json:"article_id"`
 	VersionNumber int             `json:"version_number"`
+	Revision      int64           `json:"revision"`
 	Title         string          `json:"title"`
 	ContentJSON   json.RawMessage `json:"content_json"`
 	ContentText   string          `json:"content_text"`
@@ -217,6 +218,7 @@ func toVersion(value domain.Version) versionResponse {
 		ID:            value.ID().String(),
 		ArticleID:     value.ArticleID().String(),
 		VersionNumber: value.Number(),
+		Revision:      value.Revision(),
 		Title:         value.Title().String(),
 		ContentJSON:   value.ContentJSON(),
 		ContentText:   value.ContentText(),

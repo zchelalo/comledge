@@ -241,6 +241,7 @@ type ArticleVersion struct {
 	UpdatedAt     pgtype.Timestamptz         `json:"updated_at"`
 	PublishedAt   pgtype.Timestamptz         `json:"published_at"`
 	ArchivedAt    pgtype.Timestamptz         `json:"archived_at"`
+	Revision      int64                      `json:"revision"`
 }
 
 type ArticleVersionLink struct {

@@ -9,6 +9,8 @@ import {
   type CatalogListOptions,
 } from '@/modules/article/adapters/http'
 import type {
+  ArticleContentBase,
+  ArticleContentInput,
   ArticleInput,
   ArticleListOptions,
   ServerArticleExportFormat,
@@ -87,9 +89,19 @@ export function useArticleOptions(
   return { levels, sections, types }
 }
 
+export function useArticleSectionOptions(
+  options: CatalogListOptions = { limit: 100 },
+) {
+  return useQuery({
+    queryFn: ({ signal }) => articleApi.articleOptionSections(options, signal),
+    queryKey: [...articleOptionsQueryKey, 'sections', options] as const,
+  })
+}
+
 function useInvalidateArticles() {
   const client = useQueryClient()
-  return () => client.invalidateQueries({ queryKey: articlesQueryKey })
+  return () =>
+    client.invalidateQueries({ queryKey: [...articlesQueryKey, 'list'] })
 }
 
 export function useCreateArticleMutation() {
@@ -103,9 +115,10 @@ export function useCreateArticleMutation() {
 export function useUpdateArticleMutation(id: string) {
   const invalidate = useInvalidateArticles()
   return useMutation({
-    mutationFn: (
-      input: Pick<ArticleInput, 'title' | 'content_json' | 'content_text'>,
-    ) => articleApi.updateArticle(id, input),
+    mutationFn: (variables: {
+      input: ArticleContentInput
+      base?: ArticleContentBase
+    }) => articleApi.updateArticle(id, variables.input, variables.base),
     onSuccess: invalidate,
   })
 }
@@ -113,7 +126,10 @@ export function useUpdateArticleMutation(id: string) {
 export function usePublishArticleMutation(id: string) {
   const invalidate = useInvalidateArticles()
   return useMutation({
-    mutationFn: () => articleApi.publishArticle(id),
+    mutationFn: (variables?: {
+      input?: ArticleContentInput
+      base?: ArticleContentBase
+    }) => articleApi.publishArticle(id, variables?.input, variables?.base),
     onSuccess: invalidate,
   })
 }

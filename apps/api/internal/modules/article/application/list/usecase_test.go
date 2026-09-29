@@ -175,6 +175,71 @@ func TestExecuteFiltersContinueCollectionByEditPermission(t *testing.T) {
 	}
 }
 
+func TestExecuteHidesUnpublishedRequiredArticlesFromReaders(t *testing.T) {
+	articleTypeID, _ := domain.NewArticleTypeID(uuid.NewV7())
+	articleLevelID, _ := domain.NewArticleLevelID(uuid.NewV7())
+	articleType := domain.NewArticleType(
+		articleTypeID,
+		"guide",
+		"Guide",
+		"",
+		false,
+		false,
+		true,
+		time.Now(),
+	)
+	article := newArticle(t, articleTypeID, articleLevelID)
+	store := &listStore{batches: []ports.ArticleListResult{{
+		Items: []ports.ArticleListItem{draftListItem(article, articleType, "Draft")},
+	}}}
+	useCase := New(store, authorize.NewChecker(authorizationReader{}))
+
+	result, err := useCase.Execute(context.Background(), Command{
+		ActorID: uuid.NewV7(),
+		Limit:   10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Items) != 0 {
+		t.Fatalf("items=%d, want 0", len(result.Items))
+	}
+}
+
+func TestExecuteShowsUnpublishedRequiredArticlesToEditors(t *testing.T) {
+	articleTypeID, _ := domain.NewArticleTypeID(uuid.NewV7())
+	articleLevelID, _ := domain.NewArticleLevelID(uuid.NewV7())
+	articleType := domain.NewArticleType(
+		articleTypeID,
+		"guide",
+		"Guide",
+		"",
+		false,
+		false,
+		true,
+		time.Now(),
+	)
+	article := newArticle(t, articleTypeID, articleLevelID)
+	store := &listStore{batches: []ports.ArticleListResult{{
+		Items: []ports.ArticleListItem{draftListItem(article, articleType, "Draft")},
+	}}}
+	useCase := New(
+		store,
+		authorize.NewChecker(authorizationReader{editable: true}),
+	)
+
+	result, err := useCase.Execute(context.Background(), Command{
+		ActorID: uuid.NewV7(),
+		Limit:   10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Items) != 1 {
+		t.Fatalf("items=%d, want 1", len(result.Items))
+	}
+}
+
 func TestExecutePassesOwnedAndContributedCollectionsToStore(t *testing.T) {
 	articleTypeID, _ := domain.NewArticleTypeID(uuid.NewV7())
 	articleLevelID, _ := domain.NewArticleLevelID(uuid.NewV7())
@@ -493,11 +558,36 @@ func listItem(
 	articleType domain.ArticleType,
 	title string,
 ) ports.ArticleListItem {
+	versionID, _ := domain.NewVersionID(uuid.NewV7())
+	article = domain.RehydrateArticle(
+		article.ID(),
+		article.Slug(),
+		article.ArticleTypeID(),
+		article.ArticleLevelID(),
+		article.SectionID(),
+		article.CreatedBy(),
+		article.OwnerID(),
+		&versionID,
+		article.DraftVersionID(),
+		article.SortOrder(),
+		article.CreatedAt(),
+		article.UpdatedAt(),
+		article.ArchivedAt(),
+		article.DeletedAt(),
+	)
 	return ports.ArticleListItem{
 		Article:     article,
 		ArticleType: articleType,
 		Title:       title,
 	}
+}
+
+func draftListItem(
+	article domain.Article,
+	articleType domain.ArticleType,
+	title string,
+) ports.ArticleListItem {
+	return ports.ArticleListItem{Article: article, ArticleType: articleType, Title: title}
 }
 
 func newArticle(t *testing.T, typeID domain.ArticleTypeID, levelID domain.ArticleLevelID) domain.Article {

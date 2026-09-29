@@ -5,7 +5,6 @@ import TableHeader from '@tiptap/extension-table-header'
 import TableRow from '@tiptap/extension-table-row'
 import TaskItem from '@tiptap/extension-task-item'
 import TaskList from '@tiptap/extension-task-list'
-import Underline from '@tiptap/extension-underline'
 import { Markdown } from '@tiptap/markdown'
 import { EditorContent, type JSONContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -26,7 +25,7 @@ import {
   Underline as UnderlineIcon,
   Undo2,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
@@ -50,6 +49,7 @@ export function RichTextEditor({
   label,
   onChange,
   onMarkdownChange,
+  variant = 'editor',
 }: {
   content?: JSONContent
   editable?: boolean
@@ -57,17 +57,18 @@ export function RichTextEditor({
   label: string
   onChange?: (value: { json: JSONContent; text: string }) => void
   onMarkdownChange?: (markdown: string) => void
+  variant?: 'editor' | 'reader'
 }) {
   const { t } = useTranslation(Namespace.Common)
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkHref, setLinkHref] = useState('')
+  const hydrated = useRef(false)
   const editor = useEditor({
     content,
     editable,
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
       Highlight,
-      Underline,
       TaskList,
       TaskItem.configure({ nested: false }),
       Table.configure({ resizable: true }),
@@ -79,6 +80,7 @@ export function RichTextEditor({
     immediatelyRender: false,
     onCreate: ({ editor: value }) => onMarkdownChange?.(value.getMarkdown()),
     onUpdate: ({ editor: value }) => {
+      if (!hydrated.current) return
       onChange?.({ json: value.getJSON(), text: value.getText() })
       onMarkdownChange?.(value.getMarkdown())
     },
@@ -93,6 +95,7 @@ export function RichTextEditor({
       editor.commands.setContent(content, { emitUpdate: false })
       onMarkdownChange?.(editor.getMarkdown())
     }
+    hydrated.current = true
   }, [content, editor, onMarkdownChange])
 
   if (!editor) return null
@@ -221,7 +224,10 @@ export function RichTextEditor({
     setLinkOpen(false)
   }
   return (
-    <section className={styles.root} aria-label={label}>
+    <section
+      className={`${styles.root} ${variant === 'reader' ? styles.reader : ''}`}
+      aria-label={label}
+    >
       {editable ? (
         <>
           <div className={styles.toolbar} role='toolbar' aria-label={label}>

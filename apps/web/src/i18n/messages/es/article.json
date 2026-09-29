@@ -17,7 +17,7 @@
     },
     "permissions": {
       "title": "Permisos",
-      "description": "Define allow, deny o deja la regla sin establecer.",
+      "description": "Elige permitir, denegar o deja la regla sin establecer.",
       "selectPrincipal": "Selecciona un usuario o rol para editar sus permisos.",
       "search": "Buscar permisos",
       "pagination": "Páginas de permisos",
@@ -328,6 +328,9 @@
       "created": "El artículo fue creado.",
       "updated": "El borrador fue guardado.",
       "published": "El artículo fue publicado.",
+      "emptyPublish": "Agrega contenido antes de publicar.",
+      "notConfirmed": "El cambio no se confirmó en el servidor. Vuelve a intentarlo.",
+      "versionConflict": "Otro usuario cambió el borrador. Recarga la página para ver la versión más reciente.",
       "archived": "El artículo fue archivado.",
       "deleted": "El artículo fue eliminado.",
       "ownerUpdated": "El propietario fue actualizado.",
@@ -347,6 +350,9 @@
       "searchResults": "Resultados de búsqueda",
       "searchContent": "Buscar en el contenido",
       "welcome": "Explorar el conocimiento",
+      "recent": "Artículos más recientes",
+      "subsections": "Subsecciones",
+      "pagination": "Paginación de artículos",
       "library": "Biblioteca",
       "indexDescription": "Selecciona una sección o un artículo para encontrar rápidamente la respuesta que necesitas.",
       "emptyHint": "Prueba otra sección o crea el primer artículo de este tema."

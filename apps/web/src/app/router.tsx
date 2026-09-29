@@ -94,7 +94,7 @@ const articlesRoute = createRoute({
           : undefined,
       cursor: typeof search.cursor === 'string' ? search.cursor : undefined,
       inContent: search.inContent === true || search.inContent === 'true',
-      limit: Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : 20,
+      limit: Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : 10,
       q: typeof search.q === 'string' ? search.q : undefined,
       sectionId: search.sectionId === 'none' ? 'none' : uuid(search.sectionId),
     }

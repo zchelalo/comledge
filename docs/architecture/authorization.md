@@ -33,6 +33,12 @@ error whether or not the article exists. After visibility is established, an act
 without the operation permission receives forbidden. Article mutation flows lock the
 article before this check and lock user or role targets only after authorization.
 
+Publishing an existing draft without a body requires only `article.publish`.
+Publishing with content additionally modifies the draft, so it requires both
+`article.publish` and `article.edit`, checked after visibility. A publish request
+body is all-or-nothing: it must carry `title`, `content_json`, and `content_text`
+together, and a partial body is rejected as invalid.
+
 ## Exceptional administrator
 
 `system.admin` is an application-controlled permission assigned directly to

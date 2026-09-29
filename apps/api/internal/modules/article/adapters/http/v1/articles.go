@@ -33,9 +33,11 @@ type articleBody struct {
 }
 
 type contentBody struct {
-	Title       string          `json:"title"`
-	ContentJSON json.RawMessage `json:"content_json"`
-	ContentText string          `json:"content_text"`
+	Title         string          `json:"title"`
+	ContentJSON   json.RawMessage `json:"content_json"`
+	ContentText   string          `json:"content_text"`
+	BaseVersionID *string         `json:"base_version_id"`
+	BaseRevision  *int64          `json:"base_revision"`
 }
 
 type articleListResponse struct {
@@ -140,6 +142,7 @@ func (handler *Handler) ListArticles(w http.ResponseWriter, r *http.Request) {
 			Search:         r.URL.Query().Get("search"),
 			InContent:      inContent,
 			Collection:     strings.TrimSpace(r.URL.Query().Get("collection")),
+			Sort:           strings.TrimSpace(r.URL.Query().Get("sort")),
 			Cursor:         r.URL.Query().Get("cursor"),
 			Limit:          pageSize,
 		},
@@ -314,14 +317,20 @@ func (handler *Handler) EditArticle(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
+	baseVersionID, ok := optionalBodyID(w, r, body.BaseVersionID)
+	if !ok {
+		return
+	}
 	result, err := handler.Edit.Execute(
 		r.Context(),
 		edit.Command{
-			ActorID:     actorID,
-			ArticleID:   articleID,
-			Title:       body.Title,
-			ContentJSON: body.ContentJSON,
-			ContentText: body.ContentText,
+			ActorID:       actorID,
+			ArticleID:     articleID,
+			Title:         body.Title,
+			ContentJSON:   body.ContentJSON,
+			ContentText:   body.ContentText,
+			BaseVersionID: baseVersionID,
+			BaseRevision:  body.BaseRevision,
 		},
 	)
 	if err != nil {
@@ -346,7 +355,53 @@ func (handler *Handler) PublishArticle(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	result, err := handler.Publish.Execute(r.Context(), publish.Command{ActorID: actorID, ArticleID: articleID})
+	var body struct {
+		Title         *string         `json:"title"`
+		ContentJSON   json.RawMessage `json:"content_json"`
+		ContentText   *string         `json:"content_text"`
+		BaseVersionID *string         `json:"base_version_id"`
+		BaseRevision  *int64          `json:"base_revision"`
+	}
+	if r.Body != nil && r.ContentLength != 0 {
+		if !decode(w, r, &body) {
+			return
+		}
+	}
+	hasTitle := body.Title != nil
+	hasContentJSON := body.ContentJSON != nil
+	hasContentText := body.ContentText != nil
+	hasContent, partial := publishBodyState(hasTitle, hasContentJSON, hasContentText)
+	if partial {
+		response.WriteError(
+			w,
+			400,
+			response.APIError{
+				Code:    "invalid_content",
+				Message: "publish content requires title, content_json, and content_text",
+			},
+			middleware.RequestIDFrom(r.Context()),
+		)
+		return
+	}
+	baseVersionID, ok := optionalBodyID(w, r, body.BaseVersionID)
+	if !ok {
+		return
+	}
+	command := publish.Command{
+		ActorID:       actorID,
+		ArticleID:     articleID,
+		HasContent:    hasContent,
+		BaseVersionID: baseVersionID,
+		BaseRevision:  body.BaseRevision,
+	}
+	if hasTitle {
+		command.Title = *body.Title
+	}
+	if hasContentText {
+		command.ContentText = *body.ContentText
+	}
+	command.ContentJSON = body.ContentJSON
+	result, err := handler.Publish.Execute(r.Context(), command)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
@@ -358,6 +413,19 @@ func (handler *Handler) PublishArticle(w http.ResponseWriter, r *http.Request) {
 		nil,
 		middleware.RequestIDFrom(r.Context()),
 	)
+}
+
+func optionalBodyID(w http.ResponseWriter, r *http.Request, raw *string) (*uuid.UUID, bool) {
+	if raw == nil {
+		return nil, true
+	}
+	return optionalID(w, r, *raw)
+}
+
+func publishBodyState(hasTitle, hasContentJSON, hasContentText bool) (hasContent, partial bool) {
+	hasContent = hasTitle || hasContentJSON || hasContentText
+	partial = hasContent && !(hasTitle && hasContentJSON && hasContentText)
+	return hasContent, partial
 }
 
 func (handler *Handler) ArchiveArticle(w http.ResponseWriter, r *http.Request) {

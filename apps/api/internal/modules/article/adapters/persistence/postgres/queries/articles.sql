@@ -82,6 +82,33 @@ WHERE a.deleted_at IS NULL
         AND arp.effect = 'allow'
         AND p.key = 'article.view'
     ))
+  AND (NOT t.requires_publication
+    OR a.published_version_id IS NOT NULL
+    OR sqlc.arg(allow_all_edit)::bool
+    OR (a.owner_id = sqlc.arg(actor_id)::uuid AND t.owner_can_edit)
+    OR a.article_type_id = ANY(sqlc.arg(edit_type_ids)::uuid[])
+    OR a.article_level_id = ANY(sqlc.arg(edit_level_ids)::uuid[])
+    OR EXISTS (
+      SELECT 1
+      FROM article_user_permissions aup
+      JOIN users u ON u.id = aup.user_id AND u.deleted_at IS NULL
+      JOIN permissions p ON p.id = aup.permission_id
+      WHERE aup.article_id = a.id
+        AND aup.user_id = sqlc.arg(actor_id)::uuid
+        AND aup.effect = 'allow'
+        AND p.key = 'article.edit'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM article_role_permissions arp
+      JOIN permissions p ON p.id = arp.permission_id
+      JOIN roles r ON r.id = arp.role_id AND r.deleted_at IS NULL
+      JOIN user_roles ur ON ur.role_id = r.id AND ur.user_id = sqlc.arg(actor_id)::uuid
+      JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
+      WHERE arp.article_id = a.id
+        AND arp.effect = 'allow'
+        AND p.key = 'article.edit'
+    ))
   AND (sqlc.arg(collection)::text <> 'continue'
     OR sqlc.arg(allow_all_edit)::bool
     OR (a.owner_id = sqlc.arg(actor_id)::uuid AND t.owner_can_edit)
@@ -109,13 +136,13 @@ WHERE a.deleted_at IS NULL
         AND p.key = 'article.edit'
     ))
   AND (sqlc.narg(cursor_id)::uuid IS NULL
-    OR (sqlc.arg(collection)::text = 'continue'
+    OR ((sqlc.arg(collection)::text = 'continue' OR sqlc.arg(sort)::text = 'updated')
       AND (a.updated_at, a.id) < (sqlc.narg(cursor_updated_at)::timestamptz, sqlc.narg(cursor_id)::uuid))
-    OR (sqlc.arg(collection)::text <> 'continue' AND a.id < sqlc.narg(cursor_id)::uuid))
+    OR (sqlc.arg(collection)::text <> 'continue' AND sqlc.arg(sort)::text <> 'updated' AND a.id < sqlc.narg(cursor_id)::uuid))
   AND (sqlc.narg(search)::text IS NULL
     OR COALESCE(v.title, '') ILIKE '%' || sqlc.narg(search)::text || '%'
     OR (sqlc.arg(in_content)::bool AND COALESCE(v.content_text, '') ILIKE '%' || sqlc.narg(search)::text || '%'))
-ORDER BY CASE WHEN sqlc.arg(collection)::text = 'continue' THEN a.updated_at END DESC,
+ORDER BY CASE WHEN sqlc.arg(collection)::text = 'continue' OR sqlc.arg(sort)::text = 'updated' THEN a.updated_at END DESC,
          a.id DESC
 LIMIT sqlc.arg(limit_count)::int;
 
@@ -178,6 +205,33 @@ WHERE a.deleted_at IS NULL
         AND arp.effect = 'allow'
         AND p.key = 'article.view'
     ))
+  AND (NOT t.requires_publication
+    OR a.published_version_id IS NOT NULL
+    OR sqlc.arg(allow_all_edit)::bool
+    OR (a.owner_id = sqlc.arg(actor_id)::uuid AND t.owner_can_edit)
+    OR a.article_type_id = ANY(sqlc.arg(edit_type_ids)::uuid[])
+    OR a.article_level_id = ANY(sqlc.arg(edit_level_ids)::uuid[])
+    OR EXISTS (
+      SELECT 1
+      FROM article_user_permissions aup
+      JOIN users u ON u.id = aup.user_id AND u.deleted_at IS NULL
+      JOIN permissions p ON p.id = aup.permission_id
+      WHERE aup.article_id = a.id
+        AND aup.user_id = sqlc.arg(actor_id)::uuid
+        AND aup.effect = 'allow'
+        AND p.key = 'article.edit'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM article_role_permissions arp
+      JOIN permissions p ON p.id = arp.permission_id
+      JOIN roles r ON r.id = arp.role_id AND r.deleted_at IS NULL
+      JOIN user_roles ur ON ur.role_id = r.id AND ur.user_id = sqlc.arg(actor_id)::uuid
+      JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
+      WHERE arp.article_id = a.id
+        AND arp.effect = 'allow'
+        AND p.key = 'article.edit'
+    ))
   AND (sqlc.arg(collection)::text <> 'continue'
     OR sqlc.arg(allow_all_edit)::bool
     OR (a.owner_id = sqlc.arg(actor_id)::uuid AND t.owner_can_edit)
@@ -204,13 +258,13 @@ WHERE a.deleted_at IS NULL
         AND arp.effect = 'allow'
         AND p.key = 'article.edit'
     ))
-  AND ((sqlc.arg(collection)::text = 'continue'
+  AND (((sqlc.arg(collection)::text = 'continue' OR sqlc.arg(sort)::text = 'updated')
       AND (a.updated_at, a.id) > (sqlc.narg(cursor_updated_at)::timestamptz, sqlc.arg(cursor_id)::uuid))
-    OR (sqlc.arg(collection)::text <> 'continue' AND a.id > sqlc.arg(cursor_id)::uuid))
+    OR (sqlc.arg(collection)::text <> 'continue' AND sqlc.arg(sort)::text <> 'updated' AND a.id > sqlc.arg(cursor_id)::uuid))
   AND (sqlc.narg(search)::text IS NULL
     OR COALESCE(v.title, '') ILIKE '%' || sqlc.narg(search)::text || '%'
     OR (sqlc.arg(in_content)::bool AND COALESCE(v.content_text, '') ILIKE '%' || sqlc.narg(search)::text || '%'))
-ORDER BY CASE WHEN sqlc.arg(collection)::text = 'continue' THEN a.updated_at END ASC,
+ORDER BY CASE WHEN sqlc.arg(collection)::text = 'continue' OR sqlc.arg(sort)::text = 'updated' THEN a.updated_at END ASC,
          a.id ASC
 LIMIT sqlc.arg(limit_count)::int;
 

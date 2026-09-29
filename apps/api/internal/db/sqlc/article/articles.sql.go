@@ -203,6 +203,33 @@ WHERE a.deleted_at IS NULL
         AND arp.effect = 'allow'
         AND p.key = 'article.view'
     ))
+  AND (NOT t.requires_publication
+    OR a.published_version_id IS NOT NULL
+    OR $11::bool
+    OR (a.owner_id = $7::uuid AND t.owner_can_edit)
+    OR a.article_type_id = ANY($12::uuid[])
+    OR a.article_level_id = ANY($13::uuid[])
+    OR EXISTS (
+      SELECT 1
+      FROM article_user_permissions aup
+      JOIN users u ON u.id = aup.user_id AND u.deleted_at IS NULL
+      JOIN permissions p ON p.id = aup.permission_id
+      WHERE aup.article_id = a.id
+        AND aup.user_id = $7::uuid
+        AND aup.effect = 'allow'
+        AND p.key = 'article.edit'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM article_role_permissions arp
+      JOIN permissions p ON p.id = arp.permission_id
+      JOIN roles r ON r.id = arp.role_id AND r.deleted_at IS NULL
+      JOIN user_roles ur ON ur.role_id = r.id AND ur.user_id = $7::uuid
+      JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
+      WHERE arp.article_id = a.id
+        AND arp.effect = 'allow'
+        AND p.key = 'article.edit'
+    ))
   AND ($1::text <> 'continue'
     OR $11::bool
     OR (a.owner_id = $7::uuid AND t.owner_can_edit)
@@ -230,15 +257,15 @@ WHERE a.deleted_at IS NULL
         AND p.key = 'article.edit'
     ))
   AND ($14::uuid IS NULL
-    OR ($1::text = 'continue'
-      AND (a.updated_at, a.id) < ($15::timestamptz, $14::uuid))
-    OR ($1::text <> 'continue' AND a.id < $14::uuid))
-  AND ($16::text IS NULL
-    OR COALESCE(v.title, '') ILIKE '%' || $16::text || '%'
-    OR ($17::bool AND COALESCE(v.content_text, '') ILIKE '%' || $16::text || '%'))
-ORDER BY CASE WHEN $1::text = 'continue' THEN a.updated_at END DESC,
+    OR (($1::text = 'continue' OR $15::text = 'updated')
+      AND (a.updated_at, a.id) < ($16::timestamptz, $14::uuid))
+    OR ($1::text <> 'continue' AND $15::text <> 'updated' AND a.id < $14::uuid))
+  AND ($17::text IS NULL
+    OR COALESCE(v.title, '') ILIKE '%' || $17::text || '%'
+    OR ($18::bool AND COALESCE(v.content_text, '') ILIKE '%' || $17::text || '%'))
+ORDER BY CASE WHEN $1::text = 'continue' OR $15::text = 'updated' THEN a.updated_at END DESC,
          a.id DESC
-LIMIT $18::int
+LIMIT $19::int
 `
 
 type ListArticlesParams struct {
@@ -256,6 +283,7 @@ type ListArticlesParams struct {
 	EditTypeIds     []uuid.UUID        `json:"edit_type_ids"`
 	EditLevelIds    []uuid.UUID        `json:"edit_level_ids"`
 	CursorID        *uuid.UUID         `json:"cursor_id"`
+	Sort            string             `json:"sort"`
 	CursorUpdatedAt pgtype.Timestamptz `json:"cursor_updated_at"`
 	Search          pgtype.Text        `json:"search"`
 	InContent       bool               `json:"in_content"`
@@ -318,6 +346,7 @@ func (q *Queries) ListArticles(ctx context.Context, arg ListArticlesParams) ([]L
 		arg.EditTypeIds,
 		arg.EditLevelIds,
 		arg.CursorID,
+		arg.Sort,
 		arg.CursorUpdatedAt,
 		arg.Search,
 		arg.InContent,
@@ -438,6 +467,33 @@ WHERE a.deleted_at IS NULL
         AND arp.effect = 'allow'
         AND p.key = 'article.view'
     ))
+  AND (NOT t.requires_publication
+    OR a.published_version_id IS NOT NULL
+    OR $11::bool
+    OR (a.owner_id = $7::uuid AND t.owner_can_edit)
+    OR a.article_type_id = ANY($12::uuid[])
+    OR a.article_level_id = ANY($13::uuid[])
+    OR EXISTS (
+      SELECT 1
+      FROM article_user_permissions aup
+      JOIN users u ON u.id = aup.user_id AND u.deleted_at IS NULL
+      JOIN permissions p ON p.id = aup.permission_id
+      WHERE aup.article_id = a.id
+        AND aup.user_id = $7::uuid
+        AND aup.effect = 'allow'
+        AND p.key = 'article.edit'
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM article_role_permissions arp
+      JOIN permissions p ON p.id = arp.permission_id
+      JOIN roles r ON r.id = arp.role_id AND r.deleted_at IS NULL
+      JOIN user_roles ur ON ur.role_id = r.id AND ur.user_id = $7::uuid
+      JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
+      WHERE arp.article_id = a.id
+        AND arp.effect = 'allow'
+        AND p.key = 'article.edit'
+    ))
   AND ($1::text <> 'continue'
     OR $11::bool
     OR (a.owner_id = $7::uuid AND t.owner_can_edit)
@@ -464,15 +520,15 @@ WHERE a.deleted_at IS NULL
         AND arp.effect = 'allow'
         AND p.key = 'article.edit'
     ))
-  AND (($1::text = 'continue'
-      AND (a.updated_at, a.id) > ($14::timestamptz, $15::uuid))
-    OR ($1::text <> 'continue' AND a.id > $15::uuid))
-  AND ($16::text IS NULL
-    OR COALESCE(v.title, '') ILIKE '%' || $16::text || '%'
-    OR ($17::bool AND COALESCE(v.content_text, '') ILIKE '%' || $16::text || '%'))
-ORDER BY CASE WHEN $1::text = 'continue' THEN a.updated_at END ASC,
+  AND ((($1::text = 'continue' OR $14::text = 'updated')
+      AND (a.updated_at, a.id) > ($15::timestamptz, $16::uuid))
+    OR ($1::text <> 'continue' AND $14::text <> 'updated' AND a.id > $16::uuid))
+  AND ($17::text IS NULL
+    OR COALESCE(v.title, '') ILIKE '%' || $17::text || '%'
+    OR ($18::bool AND COALESCE(v.content_text, '') ILIKE '%' || $17::text || '%'))
+ORDER BY CASE WHEN $1::text = 'continue' OR $14::text = 'updated' THEN a.updated_at END ASC,
          a.id ASC
-LIMIT $18::int
+LIMIT $19::int
 `
 
 type ListArticlesPreviousParams struct {
@@ -489,6 +545,7 @@ type ListArticlesPreviousParams struct {
 	AllowAllEdit    bool               `json:"allow_all_edit"`
 	EditTypeIds     []uuid.UUID        `json:"edit_type_ids"`
 	EditLevelIds    []uuid.UUID        `json:"edit_level_ids"`
+	Sort            string             `json:"sort"`
 	CursorUpdatedAt pgtype.Timestamptz `json:"cursor_updated_at"`
 	CursorID        uuid.UUID          `json:"cursor_id"`
 	Search          pgtype.Text        `json:"search"`
@@ -551,6 +608,7 @@ func (q *Queries) ListArticlesPrevious(ctx context.Context, arg ListArticlesPrev
 		arg.AllowAllEdit,
 		arg.EditTypeIds,
 		arg.EditLevelIds,
+		arg.Sort,
 		arg.CursorUpdatedAt,
 		arg.CursorID,
 		arg.Search,

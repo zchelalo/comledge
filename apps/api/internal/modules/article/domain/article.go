@@ -84,12 +84,21 @@ func (article Article) CreatedBy() UserID              { return article.createdB
 func (article Article) OwnerID() UserID                { return article.ownerID }
 func (article Article) PublishedVersionID() *VersionID { return article.publishedVersionID }
 func (article Article) DraftVersionID() *VersionID     { return article.draftVersionID }
-func (article Article) SortOrder() int                 { return article.sortOrder }
-func (article Article) CreatedAt() time.Time           { return article.createdAt }
-func (article Article) UpdatedAt() time.Time           { return article.updatedAt }
-func (article Article) ArchivedAt() *time.Time         { return article.archivedAt }
-func (article Article) DeletedAt() *time.Time          { return article.deletedAt }
-func (article Article) IsArchived() bool               { return article.archivedAt != nil }
+
+// DraftOrPublishedVersionID returns the version an editor reads and edits:
+// the draft while it exists, otherwise the published version.
+func (article Article) DraftOrPublishedVersionID() *VersionID {
+	if article.draftVersionID != nil {
+		return article.draftVersionID
+	}
+	return article.publishedVersionID
+}
+func (article Article) SortOrder() int         { return article.sortOrder }
+func (article Article) CreatedAt() time.Time   { return article.createdAt }
+func (article Article) UpdatedAt() time.Time   { return article.updatedAt }
+func (article Article) ArchivedAt() *time.Time { return article.archivedAt }
+func (article Article) DeletedAt() *time.Time  { return article.deletedAt }
+func (article Article) IsArchived() bool       { return article.archivedAt != nil }
 
 func (article *Article) SetDraftVersion(versionID VersionID, now time.Time) error {
 	if article.IsArchived() {

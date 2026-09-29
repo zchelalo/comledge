@@ -2,6 +2,7 @@ package edit
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 )
@@ -151,12 +153,16 @@ func TestExecuteLocksExistingDraftBeforeUpdatingAndAuditing(t *testing.T) {
 		editClock{},
 	)
 
+	base := versionID.UUID()
+	baseRevision := version.Revision()
 	_, err = useCase.Execute(context.Background(), Command{
-		ActorID:     actorID.UUID(),
-		ArticleID:   articleID.UUID(),
-		Title:       "New title",
-		ContentJSON: []byte(`{"type":"doc"}`),
-		ContentText: "new",
+		ActorID:       actorID.UUID(),
+		ArticleID:     articleID.UUID(),
+		Title:         "New title",
+		ContentJSON:   []byte(`{"type":"doc"}`),
+		ContentText:   "new",
+		BaseVersionID: &base,
+		BaseRevision:  &baseRevision,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -171,6 +177,213 @@ func TestExecuteLocksExistingDraftBeforeUpdatingAndAuditing(t *testing.T) {
 		"article.update",
 		"audit.append",
 		"tx.commit",
+	}
+	if !reflect.DeepEqual(recorder.calls, want) {
+		t.Fatalf("calls = %v, want %v", recorder.calls, want)
+	}
+}
+
+func TestExecuteRejectsStaleBaseVersion(t *testing.T) {
+	recorder := &editRecorder{}
+	actorID, _ := domain.NewUserID(uuid.MustParse("00000000-0000-7000-8000-000000000001"))
+	articleID, _ := domain.NewArticleID(uuid.MustParse("00000000-0000-7000-8000-000000000002"))
+	typeID, _ := domain.NewArticleTypeID(uuid.MustParse("00000000-0000-7000-8000-000000000003"))
+	levelID, _ := domain.NewArticleLevelID(uuid.MustParse("00000000-0000-7000-8000-000000000004"))
+	versionID, _ := domain.NewVersionID(uuid.MustParse("00000000-0000-7000-8000-000000000005"))
+	staleID, _ := domain.NewVersionID(uuid.MustParse("00000000-0000-7000-8000-000000000009"))
+	slug, _ := domain.NewSlug("article")
+	title, _ := domain.NewTitle("Old title")
+	now := time.Unix(0, 0)
+	article := domain.NewArticle(articleID, slug, typeID, levelID, nil, actorID, actorID, now)
+	if err := article.SetDraftVersion(versionID, now); err != nil {
+		t.Fatal(err)
+	}
+	version, err := domain.NewVersion(
+		versionID,
+		articleID,
+		1,
+		title,
+		[]byte(`{"type":"doc"}`),
+		"old",
+		enums.ArticleVersionStatusDraft,
+		actorID,
+		actorID,
+		now,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	useCase := New(
+		editArticleStore{recorder: recorder, article: article},
+		editVersionStore{recorder: recorder, version: version},
+		editCatalogStore{recorder: recorder},
+		authorize.NewChecker(editReader{recorder}),
+		editAudit{recorder},
+		editTx{recorder},
+		nil,
+		editClock{},
+	)
+	stale := staleID.UUID()
+	baseRevision := version.Revision()
+
+	_, err = useCase.Execute(context.Background(), Command{
+		ActorID:       actorID.UUID(),
+		ArticleID:     articleID.UUID(),
+		Title:         "New title",
+		ContentJSON:   []byte(`{"type":"doc"}`),
+		ContentText:   "new",
+		BaseVersionID: &stale,
+		BaseRevision:  &baseRevision,
+	})
+	if !errors.Is(err, apperror.New(apperror.Conflict, "version_conflict", "")) {
+		t.Fatalf("error = %v, want version_conflict", err)
+	}
+	want := []string{
+		"tx.begin",
+		"article.lock",
+		"article_type.load",
+		"authorize.article",
+		"tx.rollback",
+	}
+	if !reflect.DeepEqual(recorder.calls, want) {
+		t.Fatalf("calls = %v, want %v", recorder.calls, want)
+	}
+}
+
+func TestExecuteRejectsStaleRevisionWithoutDraft(t *testing.T) {
+	recorder := &editRecorder{}
+	actorID, _ := domain.NewUserID(uuid.MustParse("00000000-0000-7000-8000-000000000001"))
+	articleID, _ := domain.NewArticleID(uuid.MustParse("00000000-0000-7000-8000-000000000002"))
+	typeID, _ := domain.NewArticleTypeID(uuid.MustParse("00000000-0000-7000-8000-000000000003"))
+	levelID, _ := domain.NewArticleLevelID(uuid.MustParse("00000000-0000-7000-8000-000000000004"))
+	publishedID, _ := domain.NewVersionID(uuid.MustParse("00000000-0000-7000-8000-000000000005"))
+	slug, _ := domain.NewSlug("article")
+	title, _ := domain.NewTitle("Title")
+	now := time.Unix(0, 0)
+	article := domain.NewArticle(articleID, slug, typeID, levelID, nil, actorID, actorID, now)
+	published, err := domain.NewVersion(
+		publishedID,
+		articleID,
+		1,
+		title,
+		[]byte(`{"type":"doc"}`),
+		"published",
+		enums.ArticleVersionStatusDraft,
+		actorID,
+		actorID,
+		now,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = published.Publish(now); err != nil {
+		t.Fatal(err)
+	}
+	if err = article.PublishVersion(published, now); err != nil {
+		t.Fatal(err)
+	}
+	useCase := New(
+		editArticleStore{recorder: recorder, article: article},
+		editVersionStore{recorder: recorder, version: published},
+		editCatalogStore{recorder: recorder},
+		authorize.NewChecker(editReader{recorder}),
+		editAudit{recorder},
+		editTx{recorder},
+		nil,
+		editClock{},
+	)
+	base := publishedID.UUID()
+	staleRevision := int64(0)
+
+	_, err = useCase.Execute(context.Background(), Command{
+		ActorID:       actorID.UUID(),
+		ArticleID:     articleID.UUID(),
+		Title:         "New title",
+		ContentJSON:   []byte(`{"type":"doc"}`),
+		ContentText:   "new",
+		BaseVersionID: &base,
+		BaseRevision:  &staleRevision,
+	})
+	if !errors.Is(err, apperror.New(apperror.Conflict, "version_conflict", "")) {
+		t.Fatalf("error = %v, want version_conflict", err)
+	}
+	want := []string{
+		"tx.begin",
+		"article.lock",
+		"article_type.load",
+		"authorize.article",
+		"version.lock",
+		"tx.rollback",
+	}
+	if !reflect.DeepEqual(recorder.calls, want) {
+		t.Fatalf("calls = %v, want %v", recorder.calls, want)
+	}
+}
+
+func TestExecuteRejectsStaleRevisionOnSameDraft(t *testing.T) {
+	recorder := &editRecorder{}
+	actorID, _ := domain.NewUserID(uuid.MustParse("00000000-0000-7000-8000-000000000001"))
+	articleID, _ := domain.NewArticleID(uuid.MustParse("00000000-0000-7000-8000-000000000002"))
+	typeID, _ := domain.NewArticleTypeID(uuid.MustParse("00000000-0000-7000-8000-000000000003"))
+	levelID, _ := domain.NewArticleLevelID(uuid.MustParse("00000000-0000-7000-8000-000000000004"))
+	versionID, _ := domain.NewVersionID(uuid.MustParse("00000000-0000-7000-8000-000000000005"))
+	slug, _ := domain.NewSlug("article")
+	title, _ := domain.NewTitle("Old title")
+	now := time.Unix(0, 0)
+	article := domain.NewArticle(articleID, slug, typeID, levelID, nil, actorID, actorID, now)
+	if err := article.SetDraftVersion(versionID, now); err != nil {
+		t.Fatal(err)
+	}
+	version, err := domain.NewVersion(
+		versionID,
+		articleID,
+		1,
+		title,
+		[]byte(`{"type":"doc"}`),
+		"old",
+		enums.ArticleVersionStatusDraft,
+		actorID,
+		actorID,
+		now,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = version.UpdateContent(title, []byte(`{"type":"doc"}`), "changed", actorID, now); err != nil {
+		t.Fatal(err)
+	}
+	useCase := New(
+		editArticleStore{recorder: recorder, article: article},
+		editVersionStore{recorder: recorder, version: version},
+		editCatalogStore{recorder: recorder},
+		authorize.NewChecker(editReader{recorder}),
+		editAudit{recorder},
+		editTx{recorder},
+		nil,
+		editClock{},
+	)
+	base := versionID.UUID()
+	staleRevision := int64(0)
+
+	_, err = useCase.Execute(context.Background(), Command{
+		ActorID:       actorID.UUID(),
+		ArticleID:     articleID.UUID(),
+		Title:         "New title",
+		ContentJSON:   []byte(`{"type":"doc"}`),
+		ContentText:   "new",
+		BaseVersionID: &base,
+		BaseRevision:  &staleRevision,
+	})
+	if !errors.Is(err, apperror.New(apperror.Conflict, "version_conflict", "")) {
+		t.Fatalf("error = %v, want version_conflict", err)
+	}
+	want := []string{
+		"tx.begin",
+		"article.lock",
+		"article_type.load",
+		"authorize.article",
+		"version.lock",
+		"tx.rollback",
 	}
 	if !reflect.DeepEqual(recorder.calls, want) {
 		t.Fatalf("calls = %v, want %v", recorder.calls, want)

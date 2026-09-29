@@ -162,6 +162,7 @@ func versionFrom(r articledb.ArticleVersion) (domain.Version, error) {
 		id,
 		a,
 		int(r.VersionNumber),
+		r.Revision,
 		t,
 		r.ContentJson,
 		r.ContentText,

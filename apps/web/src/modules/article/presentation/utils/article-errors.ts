@@ -10,6 +10,13 @@ export function articleErrorMessageKey(error: unknown) {
       return 'articles.feedback.invalid'
     case 'forbidden':
       return 'articles.feedback.forbidden'
+    case 'version_not_publishable':
+      return 'articles.feedback.emptyPublish'
+    case 'version_conflict':
+      return 'articles.feedback.versionConflict'
+    case 'draft_not_confirmed':
+    case 'publish_not_confirmed':
+      return 'articles.feedback.notConfirmed'
     case 'article_not_found':
     case 'article_level_not_found':
     case 'article_type_not_found':

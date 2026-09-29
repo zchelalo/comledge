@@ -1,8 +1,17 @@
 package publish
 
-import "uuid"
+import (
+	"encoding/json"
+	"uuid"
+)
 
 type Command struct {
-	ActorID   uuid.UUID
-	ArticleID uuid.UUID
+	ActorID       uuid.UUID
+	ArticleID     uuid.UUID
+	Title         string
+	ContentJSON   json.RawMessage
+	ContentText   string
+	HasContent    bool
+	BaseVersionID *uuid.UUID
+	BaseRevision  *int64
 }

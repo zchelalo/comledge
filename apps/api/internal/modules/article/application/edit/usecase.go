@@ -10,9 +10,22 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
+)
+
+var errVersionConflict = apperror.New(
+	apperror.Conflict,
+	"version_conflict",
+	"article version changed since it was loaded",
+)
+
+var errVersionPreconditionRequired = apperror.New(
+	apperror.InvalidArgument,
+	"version_precondition_required",
+	"base_version_id and base_revision are required to update content",
 )
 
 type UseCase struct {
@@ -81,6 +94,13 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		if err := uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticleEdit); err != nil {
 			return err
 		}
+		if cmd.BaseVersionID == nil || cmd.BaseRevision == nil {
+			return errVersionPreconditionRequired
+		}
+		current := article.DraftOrPublishedVersionID()
+		if current == nil || current.UUID() != *cmd.BaseVersionID {
+			return errVersionConflict
+		}
 		var version domain.Version
 		created := false
 		if draftID := article.DraftVersionID(); draftID != nil {
@@ -88,10 +108,24 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 			if err != nil {
 				return err
 			}
+			if version.Revision() != *cmd.BaseRevision {
+				return errVersionConflict
+			}
 			if err = version.UpdateContent(title, cmd.ContentJSON, cmd.ContentText, actor, now); err != nil {
 				return err
 			}
 		} else {
+			publishedID := article.PublishedVersionID()
+			if publishedID == nil {
+				return errVersionConflict
+			}
+			published, lockErr := uc.versions.ByIDForUpdate(ctx, *publishedID)
+			if lockErr != nil {
+				return lockErr
+			}
+			if published.Revision() != *cmd.BaseRevision {
+				return errVersionConflict
+			}
 			number, err := uc.versions.NextVersionNumber(ctx, articleID)
 			if err != nil {
 				return err

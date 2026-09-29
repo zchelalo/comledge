@@ -1,6 +1,12 @@
 .root {
+  container-type: inline-size;
   display: grid;
   gap: var(--spacing-8);
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.root > * {
+  min-width: 0;
 }
 .grid {
   display: grid;
@@ -10,12 +16,13 @@
 .field {
   display: grid;
   gap: var(--spacing-2);
+  min-width: 0;
 }
 .actions {
   display: flex;
   justify-content: flex-end;
 }
-@media (max-width: 640px) {
+@container (max-width: 34rem) {
   .grid {
     grid-template-columns: 1fr;
   }

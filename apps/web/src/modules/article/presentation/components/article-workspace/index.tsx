@@ -1,4 +1,3 @@
-import { useQueries } from '@tanstack/react-query'
 import {
   Outlet,
   useNavigate,
@@ -22,9 +21,8 @@ import { Text } from '@/components/atoms/text'
 import { CheckboxField } from '@/components/molecules/checkbox-field'
 import { Namespace } from '@/i18n/namespace'
 import {
-  articleListQueryOptions,
-  useArticleOptions,
   useArticleQuery,
+  useArticleSectionOptions,
   useArticlesQuery,
 } from '@/modules/article/application/articles'
 import type { Section } from '@/modules/article/domain/types'
@@ -36,7 +34,7 @@ const emptySearch = {
   collection: undefined,
   cursor: undefined,
   inContent: false,
-  limit: 20,
+  limit: 10,
   q: undefined,
   sectionId: undefined,
 }
@@ -54,7 +52,7 @@ export function ArticleWorkspace() {
   const [search, setSearch] = useState('')
   const [settledSearch, setSettledSearch] = useState('')
   const [inContent, setInContent] = useState(false)
-  const options = useArticleOptions()
+  const sectionsQuery = useArticleSectionOptions()
   const activeArticle = useArticleQuery(articleSlug ?? '')
   const activeSections = useMemo(
     () =>
@@ -67,7 +65,7 @@ export function ArticleWorkspace() {
     const timer = window.setTimeout(() => setSettledSearch(search.trim()), 300)
     return () => window.clearTimeout(timer)
   }, [search])
-  const sections = options.sections.data?.sections ?? []
+  const sections = sectionsQuery.data?.sections ?? []
   const roots = useMemo(
     () => sections.filter((section) => !section.parent_id),
     [sections],
@@ -83,6 +81,9 @@ export function ArticleWorkspace() {
     return values
   }, [sections])
   const close = () => setOpen(false)
+  const activeIsUnsectioned = Boolean(
+    articleSlug && activeArticle.data && !activeArticle.data.article.section_id,
+  )
   return (
     <div className={styles.workspace}>
       <div className={styles.mobileBar}>
@@ -171,19 +172,24 @@ export function ArticleWorkspace() {
                   section={section}
                   sectionsByParent={children}
                   activeSections={activeSections}
+                  activeSectionId={
+                    activeArticle.data?.article.section_id ?? undefined
+                  }
                   activeSlug={articleSlug}
+                  activeTitle={activeArticle.data?.version.title}
                   onNavigate={close}
                 />
               ))}
               <ArticleBranch
                 label={t('articles.form.noSection')}
                 sectionId='none'
-                initiallyExpanded={Boolean(
-                  articleSlug &&
-                    activeArticle.data &&
-                    !activeArticle.data.article.section_id,
-                )}
-                activeSlug={articleSlug}
+                initiallyExpanded={activeIsUnsectioned}
+                activeSlug={activeIsUnsectioned ? articleSlug : undefined}
+                activeTitle={
+                  activeIsUnsectioned
+                    ? activeArticle.data?.version.title
+                    : undefined
+                }
                 onNavigate={close}
               />
             </>
@@ -203,17 +209,22 @@ function SectionNode({
   section,
   sectionsByParent,
   activeSections,
+  activeSectionId,
   activeSlug,
+  activeTitle,
   onNavigate,
 }: {
   section: Section
   sectionsByParent: Map<string, Section[]>
   activeSections: Set<string>
+  activeSectionId?: string
   activeSlug?: string
+  activeTitle?: string
   onNavigate: () => void
 }) {
   const navigate = useNavigate()
   const [expanded, setExpanded] = useState(false)
+  const [loadArticles, setLoadArticles] = useState(false)
   useEffect(() => {
     if (activeSections.has(section.id)) setExpanded(true)
   }, [activeSections, section.id])
@@ -223,9 +234,13 @@ function SectionNode({
       <TreeSectionRow
         expanded={expanded}
         label={section.name}
-        onToggle={() => setExpanded((value) => !value)}
+        onToggle={() => {
+          if (!expanded) setLoadArticles(true)
+          setExpanded((value) => !value)
+        }}
         onSelect={() => {
           setExpanded(true)
+          setLoadArticles(true)
           onNavigate()
           void navigate({
             to: '/articles',
@@ -241,15 +256,22 @@ function SectionNode({
               section={child}
               sectionsByParent={sectionsByParent}
               activeSections={activeSections}
+              activeSectionId={activeSectionId}
               activeSlug={activeSlug}
+              activeTitle={activeTitle}
               onNavigate={onNavigate}
             />
           ))}
-          <ArticlePages
-            sectionId={section.id}
-            activeSlug={activeSlug}
-            onNavigate={onNavigate}
-          />
+          {loadArticles || section.id === activeSectionId ? (
+            <ArticlePages
+              sectionId={section.id}
+              activeSlug={activeSlug}
+              activeTitle={
+                section.id === activeSectionId ? activeTitle : undefined
+              }
+              onNavigate={onNavigate}
+            />
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -261,12 +283,14 @@ function ArticleBranch({
   sectionId,
   initiallyExpanded = false,
   activeSlug,
+  activeTitle,
   onNavigate,
 }: {
   label: string
   sectionId: string
   initiallyExpanded?: boolean
   activeSlug?: string
+  activeTitle?: string
   onNavigate: () => void
 }) {
   const [expanded, setExpanded] = useState(initiallyExpanded)
@@ -294,6 +318,7 @@ function ArticleBranch({
           <ArticlePages
             sectionId={sectionId}
             activeSlug={activeSlug}
+            activeTitle={activeTitle}
             onNavigate={onNavigate}
           />
         </div>
@@ -334,22 +359,23 @@ function TreeSectionRow({
 function ArticlePages({
   sectionId,
   activeSlug,
+  activeTitle,
   onNavigate,
 }: {
   sectionId: string
   activeSlug?: string
+  activeTitle?: string
   onNavigate: () => void
 }) {
   const { t } = useTranslation(Namespace.Article)
-  const [cursors, setCursors] = useState<Array<string | undefined>>([undefined])
-  const queries = useQueries({
-    queries: cursors.map((cursor) =>
-      articleListQueryOptions({ cursor, limit: 20, sectionId }),
-    ),
-  })
-  const articles = queries.flatMap((query) => query.data?.articles ?? [])
-  const next = queries.at(-1)?.data?.meta.next_cursor
-  if (queries[0]?.isLoading)
+  const query = useArticlesQuery({ limit: 5, sectionId, sort: 'updated' })
+  const articles = query.data?.articles ?? []
+  const hasActiveFallback = Boolean(
+    activeSlug &&
+      activeTitle &&
+      !articles.some((article) => article.slug === activeSlug),
+  )
+  if (query.isLoading)
     return (
       <Text className={styles.muted} typographySize='small'>
         {t('articles.feedback.loading')}
@@ -366,19 +392,18 @@ function ArticlePages({
           onNavigate={onNavigate}
         />
       ))}
-      {articles.length === 0 ? (
+      {hasActiveFallback ? (
+        <ArticleTreeLink
+          slug={activeSlug ?? ''}
+          title={activeTitle ?? ''}
+          active
+          onNavigate={onNavigate}
+        />
+      ) : null}
+      {articles.length === 0 && !hasActiveFallback ? (
         <Text className={styles.empty} typographySize='small'>
           {t('articles.list.empty')}
         </Text>
-      ) : null}
-      {next ? (
-        <button
-          className={styles.more}
-          type='button'
-          onClick={() => setCursors((current) => [...current, next])}
-        >
-          {t('articles.workspace.more')}
-        </button>
       ) : null}
     </>
   )

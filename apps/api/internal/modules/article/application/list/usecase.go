@@ -19,6 +19,12 @@ var ErrInvalidCollection = apperror.New(
 	"collection must be owned, continue, or contributed",
 )
 
+var ErrInvalidSort = apperror.New(
+	apperror.InvalidArgument,
+	"invalid_article_sort",
+	"sort must be updated",
+)
+
 var ErrAuthorizationScanLimit = apperror.New(
 	apperror.Unavailable,
 	"article_list_authorization_scan_limit",
@@ -111,6 +117,22 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 				}
 				return Result{}, err
 			}
+			if item.ArticleType.RequiresPublication() &&
+				item.Article.PublishedVersionID() == nil {
+				if err = uc.authorizer.CheckVisibleArticleWithActor(
+					ctx,
+					batchActor,
+					actor,
+					item.Article,
+					item.ArticleType,
+					permissions.ArticleEdit,
+				); err != nil {
+					if errors.Is(err, authorize.ErrForbidden) || errors.Is(err, ports.ErrArticleNotFound) {
+						continue
+					}
+					return Result{}, err
+				}
+			}
 			if query.Collection == domain.ArticleCollectionContinue {
 				if err = uc.authorizer.CheckVisibleArticleWithActor(
 					ctx,
@@ -165,7 +187,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		hasMore = false
 	}
 
-	next, prev := resultCursors(items, direction, cmd.Cursor != "", hasMore, query.Collection)
+	next, prev := resultCursors(items, direction, cmd.Cursor != "", hasMore, query.Collection, query.Sort)
 	if cappedWithMore {
 		if direction == pagination.DirectionPrevious {
 			prev = continuation
@@ -189,6 +211,9 @@ func articleQuery(cmd Command) (ports.ArticleListQuery, string, error) {
 	if !ok {
 		return ports.ArticleListQuery{}, "", ErrInvalidCollection
 	}
+	if cmd.Sort != "" && cmd.Sort != "updated" {
+		return ports.ArticleListQuery{}, "", ErrInvalidSort
+	}
 	actor, err := domain.NewUserID(cmd.ActorID)
 	if err != nil {
 		return ports.ArticleListQuery{}, "", err
@@ -196,6 +221,7 @@ func articleQuery(cmd Command) (ports.ArticleListQuery, string, error) {
 	query := ports.ArticleListQuery{
 		ActorID:     actor,
 		Collection:  collection,
+		Sort:        cmd.Sort,
 		Search:      cmd.Search,
 		InContent:   cmd.InContent,
 		Cursor:      cmd.Cursor,
@@ -243,14 +269,15 @@ func resultCursors(
 	hadCursor bool,
 	hasMore bool,
 	collection domain.ArticleCollection,
+	sort string,
 ) (string, string) {
 	if len(items) == 0 {
 		return "", ""
 	}
 	first := items[0].Article.ID().UUID()
 	last := items[len(items)-1].Article.ID().UUID()
-	firstUpdatedAt := collectionCursorTime(items[0].Article, collection)
-	lastUpdatedAt := collectionCursorTime(items[len(items)-1].Article, collection)
+	firstUpdatedAt := collectionCursorTime(items[0].Article, collection, sort)
+	lastUpdatedAt := collectionCursorTime(items[len(items)-1].Article, collection, sort)
 	if direction == pagination.DirectionPrevious {
 		next := pagination.EncodeDirectedAt(pagination.DirectionNext, last, lastUpdatedAt)
 		prev := ""
@@ -269,8 +296,8 @@ func resultCursors(
 	return next, prev
 }
 
-func collectionCursorTime(article domain.Article, collection domain.ArticleCollection) *time.Time {
-	if collection != domain.ArticleCollectionContinue {
+func collectionCursorTime(article domain.Article, collection domain.ArticleCollection, sort string) *time.Time {
+	if collection != domain.ArticleCollectionContinue && sort != "updated" {
 		return nil
 	}
 	value := article.UpdatedAt().UTC()

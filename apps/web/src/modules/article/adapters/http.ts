@@ -1,12 +1,17 @@
 import {
+  type ArticleContentBase,
+  type ArticleContentInput,
   type ArticleInput,
   type ArticleLevelInput,
   type ArticleListOptions,
+  type ArticleMutationResult,
   type ArticleTypeInput,
   articleDetailSchema,
   articleLevelSchema,
   articleListItemSchema,
+  articleSchema,
   articleTypeSchema,
+  articleVersionSchema,
   catalogACLSchema,
   catalogPermissionSchema,
   catalogRoleSchema,
@@ -36,6 +41,15 @@ export type CatalogListOptions = {
 type CatalogKind = 'article-types' | 'article-levels' | 'articles'
 type PrincipalKind = 'users' | 'roles'
 
+function parseArticleMutation(
+  data: { article: unknown; version: unknown } | undefined,
+): ArticleMutationResult {
+  return {
+    article: articleSchema.parse(data?.article),
+    version: articleVersionSchema.parse(data?.version),
+  }
+}
+
 function catalogSearch(options: CatalogListOptions) {
   const search = new URLSearchParams({ limit: String(options.limit) })
   if (options.cursor) search.set('cursor', options.cursor)
@@ -55,6 +69,7 @@ export const articleApi = {
     if (options.articleLevelId)
       search.set('article_level_id', options.articleLevelId)
     if (options.collection) search.set('collection', options.collection)
+    if (options.sort) search.set('sort', options.sort)
     const envelope = await apiRequest<{ articles: unknown }, CursorMeta>({
       path: `/api/v1/articles?${search.toString()}`,
       signal,
@@ -81,16 +96,38 @@ export const articleApi = {
   },
   async updateArticle(
     id: string,
-    input: Pick<ArticleInput, 'title' | 'content_json' | 'content_text'>,
+    input: ArticleContentInput,
+    base?: ArticleContentBase,
   ) {
-    await apiRequest({
-      body: input,
+    const envelope = await apiRequest<{ article: unknown; version: unknown }>({
+      body: {
+        ...input,
+        base_revision: base?.revision,
+        base_version_id: base?.versionId,
+      },
       method: 'PATCH',
       path: `/api/v1/articles/${id}`,
     })
+    return parseArticleMutation(envelope.data)
   },
-  async publishArticle(id: string) {
-    await apiRequest({ method: 'POST', path: `/api/v1/articles/${id}/publish` })
+  async publishArticle(
+    id: string,
+    input?: ArticleContentInput,
+    base?: ArticleContentBase,
+  ) {
+    const body = input
+      ? {
+          ...input,
+          base_revision: base?.revision,
+          base_version_id: base?.versionId,
+        }
+      : undefined
+    const envelope = await apiRequest<{ article: unknown; version: unknown }>({
+      method: 'POST',
+      path: `/api/v1/articles/${id}/publish`,
+      ...(body ? { body } : {}),
+    })
+    return parseArticleMutation(envelope.data)
   },
   async archiveArticle(id: string) {
     await apiRequest({ method: 'POST', path: `/api/v1/articles/${id}/archive` })

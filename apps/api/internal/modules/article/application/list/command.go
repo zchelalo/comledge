@@ -11,6 +11,7 @@ type Command struct {
 	Search         string
 	InContent      bool
 	Collection     string
+	Sort           string
 	Cursor         string
 	Limit          int32
 }

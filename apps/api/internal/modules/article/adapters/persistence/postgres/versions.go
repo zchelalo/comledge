@@ -45,6 +45,7 @@ func (r *VersionRepository) Create(c context.Context, v domain.Version) error {
 			Status:        v.Status(),
 			CreatedBy:     v.CreatedBy().UUID(),
 			LastUpdatedBy: v.LastUpdatedBy().UUID(),
+			Revision:      v.Revision(),
 			CreatedAt:     ts(v.CreatedAt()),
 			UpdatedAt:     ts(v.UpdatedAt()),
 			PublishedAt:   nts(v.PublishedAt()),
@@ -153,6 +154,7 @@ func (r *VersionRepository) Update(c context.Context, v domain.Version) error {
 			UpdatedAt:     ts(v.UpdatedAt()),
 			PublishedAt:   nts(v.PublishedAt()),
 			ArchivedAt:    nts(v.ArchivedAt()),
+			Revision:      v.Revision(),
 		},
 	)
 	if e != nil {

@@ -15,8 +15,8 @@ import (
 )
 
 const createVersion = `-- name: CreateVersion :exec
-INSERT INTO article_versions (id, article_id, version_number, title, content_json, content_text, status, created_by, last_updated_by, created_at, updated_at, published_at, archived_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+INSERT INTO article_versions (id, article_id, version_number, title, content_json, content_text, status, created_by, last_updated_by, created_at, updated_at, published_at, archived_at, revision)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 `
 
 type CreateVersionParams struct {
@@ -33,6 +33,7 @@ type CreateVersionParams struct {
 	UpdatedAt     pgtype.Timestamptz         `json:"updated_at"`
 	PublishedAt   pgtype.Timestamptz         `json:"published_at"`
 	ArchivedAt    pgtype.Timestamptz         `json:"archived_at"`
+	Revision      int64                      `json:"revision"`
 }
 
 func (q *Queries) CreateVersion(ctx context.Context, arg CreateVersionParams) error {
@@ -50,12 +51,13 @@ func (q *Queries) CreateVersion(ctx context.Context, arg CreateVersionParams) er
 		arg.UpdatedAt,
 		arg.PublishedAt,
 		arg.ArchivedAt,
+		arg.Revision,
 	)
 	return err
 }
 
 const getVersionByID = `-- name: GetVersionByID :one
-SELECT id, article_id, version_number, title, content_json, content_text, status, created_by, last_updated_by, created_at, updated_at, published_at, archived_at
+SELECT id, article_id, version_number, title, content_json, content_text, status, created_by, last_updated_by, created_at, updated_at, published_at, archived_at, revision
 FROM article_versions
 WHERE id = $1
 `
@@ -77,12 +79,13 @@ func (q *Queries) GetVersionByID(ctx context.Context, id uuid.UUID) (ArticleVers
 		&i.UpdatedAt,
 		&i.PublishedAt,
 		&i.ArchivedAt,
+		&i.Revision,
 	)
 	return i, err
 }
 
 const getVersionByIDForUpdate = `-- name: GetVersionByIDForUpdate :one
-SELECT id, article_id, version_number, title, content_json, content_text, status, created_by, last_updated_by, created_at, updated_at, published_at, archived_at
+SELECT id, article_id, version_number, title, content_json, content_text, status, created_by, last_updated_by, created_at, updated_at, published_at, archived_at, revision
 FROM article_versions
 WHERE id = $1
 FOR UPDATE
@@ -105,12 +108,13 @@ func (q *Queries) GetVersionByIDForUpdate(ctx context.Context, id uuid.UUID) (Ar
 		&i.UpdatedAt,
 		&i.PublishedAt,
 		&i.ArchivedAt,
+		&i.Revision,
 	)
 	return i, err
 }
 
 const listVersionsByArticle = `-- name: ListVersionsByArticle :many
-SELECT id, article_id, version_number, title, content_json, content_text, status, created_by, last_updated_by, created_at, updated_at, published_at, archived_at
+SELECT id, article_id, version_number, title, content_json, content_text, status, created_by, last_updated_by, created_at, updated_at, published_at, archived_at, revision
 FROM article_versions
 WHERE article_id = $1
   AND ($2::uuid IS NULL OR id < $2::uuid)
@@ -154,6 +158,7 @@ func (q *Queries) ListVersionsByArticle(ctx context.Context, arg ListVersionsByA
 			&i.UpdatedAt,
 			&i.PublishedAt,
 			&i.ArchivedAt,
+			&i.Revision,
 		); err != nil {
 			return nil, err
 		}
@@ -187,7 +192,8 @@ SET title = $2,
     last_updated_by = $6,
     updated_at = $7,
     published_at = $8,
-    archived_at = $9
+    archived_at = $9,
+    revision = $10
 WHERE id = $1
 `
 
@@ -201,6 +207,7 @@ type UpdateVersionParams struct {
 	UpdatedAt     pgtype.Timestamptz         `json:"updated_at"`
 	PublishedAt   pgtype.Timestamptz         `json:"published_at"`
 	ArchivedAt    pgtype.Timestamptz         `json:"archived_at"`
+	Revision      int64                      `json:"revision"`
 }
 
 func (q *Queries) UpdateVersion(ctx context.Context, arg UpdateVersionParams) (int64, error) {
@@ -214,6 +221,7 @@ func (q *Queries) UpdateVersion(ctx context.Context, arg UpdateVersionParams) (i
 		arg.UpdatedAt,
 		arg.PublishedAt,
 		arg.ArchivedAt,
+		arg.Revision,
 	)
 	if err != nil {
 		return 0, err

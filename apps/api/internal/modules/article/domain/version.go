@@ -11,6 +11,7 @@ type Version struct {
 	id            VersionID
 	articleID     ArticleID
 	versionNumber int
+	revision      int64
 	title         Title
 	contentJSON   json.RawMessage
 	contentText   string
@@ -59,6 +60,7 @@ func RehydrateVersion(
 	id VersionID,
 	articleID ArticleID,
 	versionNumber int,
+	revision int64,
 	title Title,
 	contentJSON json.RawMessage,
 	contentText string,
@@ -70,6 +72,9 @@ func RehydrateVersion(
 	if versionNumber < 1 {
 		return Version{}, ErrInvalidVersionNumber
 	}
+	if revision < 0 {
+		return Version{}, ErrInvalidVersionNumber
+	}
 	if !status.Valid() {
 		return Version{}, ErrInvalidArticleStatus
 	}
@@ -77,6 +82,7 @@ func RehydrateVersion(
 		id:            id,
 		articleID:     articleID,
 		versionNumber: versionNumber,
+		revision:      revision,
 		title:         title,
 		contentJSON:   contentJSON,
 		contentText:   contentText,
@@ -93,6 +99,7 @@ func RehydrateVersion(
 func (version Version) ID() VersionID                      { return version.id }
 func (version Version) ArticleID() ArticleID               { return version.articleID }
 func (version Version) Number() int                        { return version.versionNumber }
+func (version Version) Revision() int64                    { return version.revision }
 func (version Version) Title() Title                       { return version.title }
 func (version Version) ContentJSON() json.RawMessage       { return version.contentJSON }
 func (version Version) ContentText() string                { return version.contentText }
@@ -119,6 +126,7 @@ func (version *Version) UpdateContent(
 	version.contentText = contentText
 	version.lastUpdatedBy = updatedBy
 	version.updatedAt = now
+	version.revision++
 	return nil
 }
 
@@ -129,6 +137,7 @@ func (version *Version) Publish(now time.Time) error {
 	version.status = enums.ArticleVersionStatusPublished
 	version.publishedAt = &now
 	version.updatedAt = now
+	version.revision++
 	return nil
 }
 

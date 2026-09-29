@@ -15,6 +15,19 @@ import { articleErrorMessageKey } from '@/modules/article/presentation/utils/art
 import { toast } from '@/shared/utils/toast'
 import styles from './article-actions.module.css'
 
+export function articleActionVisibility(
+  capabilities: string[],
+  hasDraft: boolean,
+) {
+  return {
+    archive: capabilities.includes('article.archive'),
+    delete: capabilities.includes('article.delete'),
+    export: capabilities.includes('article.export'),
+    publish: capabilities.includes('article.publish') && hasDraft,
+    reassign: capabilities.includes('article.reassign_owner'),
+  }
+}
+
 export function ArticleActions({
   articleId,
   capabilities,
@@ -45,11 +58,8 @@ export function ArticleActions({
   const [ownerOpen, setOwnerOpen] = useState(false)
   const [name, setName] = useState('')
   const [pendingExport, setPendingExport] = useState(false)
-  const canExport = capabilities.includes('article.export')
-  const canPublish = capabilities.includes('article.publish') && hasDraft
-  const canArchive = capabilities.includes('article.archive')
-  const canDelete = capabilities.includes('article.delete')
-  const canReassign = capabilities.includes('article.reassign_owner')
+  const can = articleActionVisibility(capabilities, hasDraft)
+  const hasAnyAction = Object.values(can).some(Boolean)
   const exportServer = async (format: 'pdf' | 'plain_text') => {
     try {
       setPendingExport(true)
@@ -62,56 +72,58 @@ export function ArticleActions({
   }
   return (
     <>
-      <RowActionsMenu label={t('articles.actions.more')}>
-        <button
-          type='button'
-          onClick={() => downloadMarkdownArticle(slug, title, markdown)}
-        >
-          <Download /> {t('articles.export.markdown')}
-        </button>
-        {canExport ? (
-          <>
-            <button
-              type='button'
-              disabled={pendingExport}
-              onClick={() => void exportServer('plain_text')}
-            >
-              <Download /> {t('articles.export.plain_text')}
+      {hasAnyAction ? (
+        <RowActionsMenu label={t('articles.actions.more')}>
+          {can.export ? (
+            <>
+              <button
+                type='button'
+                onClick={() => downloadMarkdownArticle(slug, title, markdown)}
+              >
+                <Download /> {t('articles.export.markdown')}
+              </button>
+              <button
+                type='button'
+                disabled={pendingExport}
+                onClick={() => void exportServer('plain_text')}
+              >
+                <Download /> {t('articles.export.plain_text')}
+              </button>
+              <button
+                type='button'
+                disabled={pendingExport}
+                onClick={() => void exportServer('pdf')}
+              >
+                <Download /> {t('articles.export.pdf')}
+              </button>
+            </>
+          ) : null}
+          {can.publish ? (
+            <button type='button' onClick={() => void onPublish()}>
+              <Send /> {t('articles.actions.publish')}
             </button>
-            <button
-              type='button'
-              disabled={pendingExport}
-              onClick={() => void exportServer('pdf')}
-            >
-              <Download /> {t('articles.export.pdf')}
+          ) : null}
+          {can.archive ? (
+            <button type='button' onClick={() => setConfirm('archive')}>
+              <Archive /> {t('articles.actions.archive')}
             </button>
-          </>
-        ) : null}
-        {canPublish ? (
-          <button type='button' onClick={() => void onPublish()}>
-            <Send /> {t('articles.actions.publish')}
-          </button>
-        ) : null}
-        {canArchive ? (
-          <button type='button' onClick={() => setConfirm('archive')}>
-            <Archive /> {t('articles.actions.archive')}
-          </button>
-        ) : null}
-        {canDelete ? (
-          <button
-            className={styles.dangerAction}
-            type='button'
-            onClick={() => setConfirm('delete')}
-          >
-            <Trash2 /> {t('articles.actions.delete')}
-          </button>
-        ) : null}
-        {canReassign ? (
-          <button type='button' onClick={() => setOwnerOpen(true)}>
-            <UserRoundCog /> {t('articles.actions.reassignOwner')}
-          </button>
-        ) : null}
-      </RowActionsMenu>
+          ) : null}
+          {can.delete ? (
+            <button
+              className={styles.dangerAction}
+              type='button'
+              onClick={() => setConfirm('delete')}
+            >
+              <Trash2 /> {t('articles.actions.delete')}
+            </button>
+          ) : null}
+          {can.reassign ? (
+            <button type='button' onClick={() => setOwnerOpen(true)}>
+              <UserRoundCog /> {t('articles.actions.reassignOwner')}
+            </button>
+          ) : null}
+        </RowActionsMenu>
+      ) : null}
       <Dialog
         open={Boolean(confirm)}
         onClose={() => {
