@@ -10,6 +10,7 @@ import { Select } from '@/components/molecules/select'
 import { Namespace } from '@/i18n/namespace'
 import { usePermissionCatalogQuery } from '@/modules/user/application/users'
 import type { PermissionEffect } from '@/modules/user/domain/types'
+import { permissionLabel } from '@/shared/i18n/permission-label'
 import {
   catalogLimit,
   useCatalogMinHeight,
@@ -26,6 +27,7 @@ export function RolePermissionEditor({
   onChange: (permissionId: string, effect: PermissionEffect | 'unset') => void
 }) {
   const { t } = useTranslation(Namespace.User)
+  const { t: tCommon } = useTranslation(Namespace.Common)
   const [input, setInput] = useState('')
   const [search, setSearch] = useState('')
   const [cursor, setCursor] = useState<string>()
@@ -91,22 +93,34 @@ export function RolePermissionEditor({
       >
         {visible?.map((permission) => (
           <div key={permission.id} className={styles.item}>
-            <Text typographyWeight='medium'>
-              {permission.description || permission.key}
-            </Text>
-            <Select
-              aria-label={permission.description || permission.key}
-              disabled={disabled}
-              options={[
-                { label: t('roles.permissions.unset'), value: 'unset' },
-                { label: t('roles.permissions.allow'), value: 'allow' },
-                { label: t('roles.permissions.deny'), value: 'deny' },
-              ]}
-              value={effects[permission.id] ?? 'unset'}
-              onChange={(value) =>
-                onChange(permission.id, value as PermissionEffect | 'unset')
-              }
-            />
+            {(() => {
+              const label = permissionLabel(
+                tCommon,
+                permission.key,
+                permission.description,
+              )
+              return (
+                <>
+                  <Text typographyWeight='medium'>{label}</Text>
+                  <Select
+                    aria-label={label}
+                    disabled={disabled}
+                    options={[
+                      { label: t('roles.permissions.unset'), value: 'unset' },
+                      { label: t('roles.permissions.allow'), value: 'allow' },
+                      { label: t('roles.permissions.deny'), value: 'deny' },
+                    ]}
+                    value={effects[permission.id] ?? 'unset'}
+                    onChange={(value) =>
+                      onChange(
+                        permission.id,
+                        value as PermissionEffect | 'unset',
+                      )
+                    }
+                  />
+                </>
+              )
+            })()}
           </div>
         ))}
       </div>

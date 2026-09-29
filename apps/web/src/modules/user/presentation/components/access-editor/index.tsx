@@ -16,6 +16,7 @@ import {
 import { Capability } from '@/modules/user/domain/capabilities'
 import type { PermissionEffect } from '@/modules/user/domain/types'
 import styles from '@/modules/user/presentation/components/access-editor/access-editor.module.css'
+import { permissionLabel } from '@/shared/i18n/permission-label'
 import {
   catalogLimit,
   useCatalogMinHeight,
@@ -40,6 +41,7 @@ export function AccessEditor({
   roleIds: ReadonlySet<string>
 }) {
   const { t } = useTranslation(Namespace.User)
+  const { t: tCommon } = useTranslation(Namespace.Common)
   const [roleSearchInput, setRoleSearchInput] = useState('')
   const [roleSearch, setRoleSearch] = useState('')
   const [roleCursor, setRoleCursor] = useState<string>()
@@ -201,8 +203,11 @@ export function AccessEditor({
           style={{ minHeight: permissionLayout.minHeight }}
         >
           {visiblePermissions?.map((permission) => {
-            const description =
-              permission.description || t('access.unnamedPermission')
+            const description = permissionLabel(
+              tCommon,
+              permission.key,
+              permission.description || t('access.unnamedPermission'),
+            )
             return (
               <div key={permission.id} className={styles.permission}>
                 <Text typographyWeight='medium'>{description}</Text>

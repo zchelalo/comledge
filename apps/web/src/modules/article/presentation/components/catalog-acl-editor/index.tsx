@@ -16,6 +16,7 @@ import {
   useCatalogUsersQuery,
 } from '@/modules/article/application/catalogs'
 import type { PermissionEffect } from '@/modules/article/domain/types'
+import { permissionLabel } from '@/shared/i18n/permission-label'
 import {
   catalogLimit,
   useCatalogMinHeight,
@@ -50,6 +51,7 @@ export function CatalogACLEditor({
   scope: 'article_type' | 'article_level' | 'article'
 }) {
   const { t } = useTranslation(Namespace.Article)
+  const { t: tCommon } = useTranslation(Namespace.Common)
   const [userInput, setUserInput] = useState('')
   const [userSearch, setUserSearch] = useState('')
   const [userCursor, setUserCursor] = useState<string>()
@@ -364,31 +366,40 @@ export function CatalogACLEditor({
               <div className={styles.permissionList}>
                 {visiblePermissions.map((permission) => (
                   <div key={permission.id} className={styles.permission}>
-                    <Text typographyWeight='medium'>
-                      {permission.description || permission.key}
-                    </Text>
-                    <Select
-                      aria-label={permission.description || permission.key}
-                      disabled={mutation.isPending}
-                      options={[
-                        { label: t('catalogAcl.unset'), value: 'unset' },
-                        { label: t('catalogAcl.allow'), value: 'allow' },
-                        { label: t('catalogAcl.deny'), value: 'deny' },
-                      ]}
-                      value={
-                        existingEffect(
-                          selected.kind,
-                          selected.id,
-                          permission.id,
-                        ) ?? 'unset'
-                      }
-                      onChange={(value) =>
-                        void change(
-                          permission.id,
-                          value as PermissionEffect | 'unset',
-                        )
-                      }
-                    />
+                    {(() => {
+                      const label = permissionLabel(
+                        tCommon,
+                        permission.key,
+                        permission.description,
+                      )
+                      return (
+                        <>
+                          <Text typographyWeight='medium'>{label}</Text>
+                          <Select
+                            aria-label={label}
+                            disabled={mutation.isPending}
+                            options={[
+                              { label: t('catalogAcl.unset'), value: 'unset' },
+                              { label: t('catalogAcl.allow'), value: 'allow' },
+                              { label: t('catalogAcl.deny'), value: 'deny' },
+                            ]}
+                            value={
+                              existingEffect(
+                                selected.kind,
+                                selected.id,
+                                permission.id,
+                              ) ?? 'unset'
+                            }
+                            onChange={(value) =>
+                              void change(
+                                permission.id,
+                                value as PermissionEffect | 'unset',
+                              )
+                            }
+                          />
+                        </>
+                      )
+                    })()}
                   </div>
                 ))}
               </div>
