@@ -87,12 +87,15 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	}
 	now := uc.clock.Now()
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
+		if err := uc.sections.LockHierarchy(ctx); err != nil {
+			return err
+		}
 		value, err := uc.lockSectionAndParent(ctx, sectionID, parent)
 		if err != nil {
 			return err
 		}
 		if parent != nil {
-			cycle, err := uc.hasCycle(ctx, sectionID, *parent)
+			cycle, err := uc.sections.HasAncestor(ctx, *parent, sectionID)
 			if err != nil {
 				return err
 			}
@@ -181,22 +184,4 @@ func (uc *UseCase) lockSectionAndParent(
 		return domain.Section{}, err
 	}
 	return uc.sections.ByIDForUpdate(ctx, sectionID)
-}
-
-func (uc *UseCase) hasCycle(ctx context.Context, sectionID, parentID domain.SectionID) (bool, error) {
-	current := parentID
-	for range 1000 {
-		if current == sectionID {
-			return true, nil
-		}
-		parent, err := uc.sections.ByID(ctx, current)
-		if err != nil {
-			return false, err
-		}
-		if parent.ParentID() == nil {
-			return false, nil
-		}
-		current = *parent.ParentID()
-	}
-	return true, nil
 }

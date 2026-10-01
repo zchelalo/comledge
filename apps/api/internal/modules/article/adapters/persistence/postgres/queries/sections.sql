@@ -82,6 +82,42 @@ SET parent_id = $2,
     updated_at = $7,
     deleted_at = $8
 WHERE id = $1;
+-- name: LockSectionHierarchy :exec
+SELECT pg_advisory_xact_lock(sqlc.arg(lock_key)::bigint);
+
+-- name: SectionAncestry :one
+WITH RECURSIVE ancestors AS (
+  SELECT s.id, s.parent_id, ARRAY[s.id] AS visited, 1 AS depth
+  FROM sections s
+  WHERE s.id = sqlc.arg(section_id)::uuid
+    AND s.deleted_at IS NULL
+  UNION ALL
+  SELECT p.id, p.parent_id, ancestors.visited || p.id, ancestors.depth + 1
+  FROM sections p
+  JOIN ancestors ON p.id = ancestors.parent_id
+  WHERE p.deleted_at IS NULL
+    AND NOT p.id = ANY(ancestors.visited)
+    AND ancestors.depth < 1000
+)
+SELECT
+  EXISTS (
+    SELECT 1 FROM ancestors WHERE id = sqlc.arg(ancestor_id)::uuid
+  ) AS has_ancestor,
+  EXISTS (
+    SELECT 1
+    FROM ancestors a
+    WHERE a.parent_id IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM sections s WHERE s.id = a.parent_id AND s.deleted_at IS NULL
+      )
+  ) AS broken,
+  EXISTS (
+    SELECT 1
+    FROM ancestors a
+    WHERE (a.depth >= 1000 AND a.parent_id IS NOT NULL)
+      OR (a.parent_id IS NOT NULL AND a.parent_id = ANY(a.visited))
+  ) AS looped;
+
 -- name: GetSectionPath :many
 WITH RECURSIVE path AS (
   SELECT sections.id, sections.parent_id, sections.name, sections.slug, sections.description,

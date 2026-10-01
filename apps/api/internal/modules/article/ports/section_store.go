@@ -22,6 +22,12 @@ type SectionStore interface {
 		search, cursor string,
 		limit int32,
 	) ([]domain.Section, []bool, string, string, error)
+	HasAncestor(
+		ctx context.Context,
+		sectionID domain.SectionID,
+		ancestorID domain.SectionID,
+	) (bool, error)
+	LockHierarchy(ctx context.Context) error
 	Update(ctx context.Context, section domain.Section) error
 }
 

@@ -447,6 +447,67 @@ func (q *Queries) ListSectionsPrevious(ctx context.Context, arg ListSectionsPrev
 	return items, nil
 }
 
+const lockSectionHierarchy = `-- name: LockSectionHierarchy :exec
+SELECT pg_advisory_xact_lock($1::bigint)
+`
+
+func (q *Queries) LockSectionHierarchy(ctx context.Context, lockKey int64) error {
+	_, err := q.db.Exec(ctx, lockSectionHierarchy, lockKey)
+	return err
+}
+
+const sectionAncestry = `-- name: SectionAncestry :one
+WITH RECURSIVE ancestors AS (
+  SELECT s.id, s.parent_id, ARRAY[s.id] AS visited, 1 AS depth
+  FROM sections s
+  WHERE s.id = $2::uuid
+    AND s.deleted_at IS NULL
+  UNION ALL
+  SELECT p.id, p.parent_id, ancestors.visited || p.id, ancestors.depth + 1
+  FROM sections p
+  JOIN ancestors ON p.id = ancestors.parent_id
+  WHERE p.deleted_at IS NULL
+    AND NOT p.id = ANY(ancestors.visited)
+    AND ancestors.depth < 1000
+)
+SELECT
+  EXISTS (
+    SELECT 1 FROM ancestors WHERE id = $1::uuid
+  ) AS has_ancestor,
+  EXISTS (
+    SELECT 1
+    FROM ancestors a
+    WHERE a.parent_id IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM sections s WHERE s.id = a.parent_id AND s.deleted_at IS NULL
+      )
+  ) AS broken,
+  EXISTS (
+    SELECT 1
+    FROM ancestors a
+    WHERE (a.depth >= 1000 AND a.parent_id IS NOT NULL)
+      OR (a.parent_id IS NOT NULL AND a.parent_id = ANY(a.visited))
+  ) AS looped
+`
+
+type SectionAncestryParams struct {
+	AncestorID uuid.UUID `json:"ancestor_id"`
+	SectionID  uuid.UUID `json:"section_id"`
+}
+
+type SectionAncestryRow struct {
+	HasAncestor bool `json:"has_ancestor"`
+	Broken      bool `json:"broken"`
+	Looped      bool `json:"looped"`
+}
+
+func (q *Queries) SectionAncestry(ctx context.Context, arg SectionAncestryParams) (SectionAncestryRow, error) {
+	row := q.db.QueryRow(ctx, sectionAncestry, arg.AncestorID, arg.SectionID)
+	var i SectionAncestryRow
+	err := row.Scan(&i.HasAncestor, &i.Broken, &i.Looped)
+	return i, err
+}
+
 const updateSection = `-- name: UpdateSection :execrows
 UPDATE sections
 SET parent_id = $2,

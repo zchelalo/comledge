@@ -17,6 +17,10 @@ import (
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 )
 
+// sectionHierarchyLockKey serializes section reparenting so two concurrent
+// moves cannot each pass the ancestor check and then commit a cycle.
+const sectionHierarchyLockKey int64 = 0x53454354
+
 type sectionCursor struct {
 	Direction string    `json:"d"`
 	Sort      int32     `json:"s"`
@@ -60,6 +64,11 @@ type sectionQueries interface {
 		context.Context,
 		articledb.ListSectionChildrenPreviousParams,
 	) ([]articledb.ListSectionChildrenPreviousRow, error)
+	SectionAncestry(
+		context.Context,
+		articledb.SectionAncestryParams,
+	) (articledb.SectionAncestryRow, error)
+	LockSectionHierarchy(context.Context, int64) error
 	UpdateSection(context.Context, articledb.UpdateSectionParams) (int64, error)
 }
 
@@ -156,6 +165,37 @@ func (r *SectionRepository) ByIDForUpdate(c context.Context, id domain.SectionID
 		return domain.Section{}, apperror.ErrMapping.At("article.SectionRepository.ByIDForUpdate").Because(e)
 	}
 	return x, nil
+}
+
+func (r *SectionRepository) LockHierarchy(c context.Context) error {
+	if e := r.q.LockSectionHierarchy(c, sectionHierarchyLockKey); e != nil {
+		return pgerrors.Map("article.SectionRepository.LockHierarchy", e)
+	}
+	return nil
+}
+
+func (r *SectionRepository) HasAncestor(
+	c context.Context,
+	sectionID domain.SectionID,
+	ancestorID domain.SectionID,
+) (bool, error) {
+	row, e := r.q.SectionAncestry(
+		c,
+		articledb.SectionAncestryParams{
+			AncestorID: ancestorID.UUID(),
+			SectionID:  sectionID.UUID(),
+		},
+	)
+	if e != nil {
+		return false, pgerrors.Map("article.SectionRepository.HasAncestor", e)
+	}
+	if row.HasAncestor || row.Looped {
+		return true, nil
+	}
+	if row.Broken {
+		return false, ports.ErrSectionNotFound
+	}
+	return false, nil
 }
 
 func (r *SectionRepository) List(
