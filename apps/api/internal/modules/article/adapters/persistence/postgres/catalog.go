@@ -279,7 +279,7 @@ func (r *CatalogRepository) ListArticleTypes(
 	for _, a := range v {
 		x, e := typeFrom(a)
 		if e != nil {
-			return nil, "", "", e
+			return nil, "", "", apperror.ErrMapping.At("article.CatalogRepository.ListArticleTypes").Because(e)
 		}
 		o = append(o, x)
 	}
@@ -340,7 +340,7 @@ func (r *CatalogRepository) ListArticleLevels(
 	for _, a := range v {
 		x, e := levelFrom(a)
 		if e != nil {
-			return nil, "", "", e
+			return nil, "", "", apperror.ErrMapping.At("article.CatalogRepository.ListArticleLevels").Because(e)
 		}
 		o = append(o, x)
 	}

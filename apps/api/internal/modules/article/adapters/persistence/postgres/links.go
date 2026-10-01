@@ -54,7 +54,7 @@ func (r *LinkRepository) ListByVersion(
 	if cur != "" {
 		v, e := pagination.DecodeCursor(cur)
 		if e != nil {
-			return nil, "", e
+			return nil, "", apperror.ErrInvalidCursor.Because(e)
 		}
 		x = &v
 	}
@@ -63,7 +63,7 @@ func (r *LinkRepository) ListByVersion(
 		articledb.ListLinksByVersionParams{SourceVersionID: id.UUID(), CursorArticleID: x, LimitCount: l + 1},
 	)
 	if e != nil {
-		return nil, "", e
+		return nil, "", pgerrors.Map("article.LinkRepository.ListByVersion", e)
 	}
 	n := ""
 	if len(v) > int(l) {
@@ -74,14 +74,14 @@ func (r *LinkRepository) ListByVersion(
 	for _, a := range v {
 		si, e := domain.NewVersionID(a.SourceVersionID)
 		if e != nil {
-			return nil, "", e
+			return nil, "", apperror.ErrMapping.At("article.LinkRepository.ListByVersion.source").Because(e)
 		}
 		ai, e := domain.NewArticleID(a.TargetArticleID)
 		if e != nil {
-			return nil, "", e
+			return nil, "", apperror.ErrMapping.At("article.LinkRepository.ListByVersion.target").Because(e)
 		}
 		if !a.CreatedAt.Valid {
-			return nil, "", apperror.ErrMapping
+			return nil, "", apperror.ErrMapping.At("article.LinkRepository.ListByVersion.created_at")
 		}
 		o = append(o, domain.NewVersionLink(si, ai, a.CreatedAt.Time))
 	}
