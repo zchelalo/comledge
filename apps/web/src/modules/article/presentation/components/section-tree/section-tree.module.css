@@ -1,0 +1,56 @@
+.treeCell {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-2);
+  padding-left: calc(var(--spacing-6) * var(--tree-depth, 0));
+}
+
+.identity {
+  display: grid;
+  gap: var(--spacing-1);
+  min-width: 0;
+}
+
+.disclosure,
+.disclosureSpacer {
+  flex: 0 0 44px;
+  height: 44px;
+  width: 44px;
+}
+
+.disclosure {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--color-muted);
+  display: inline-flex;
+  justify-content: center;
+  padding: 0;
+}
+
+.disclosure:hover:not(:disabled) {
+  color: var(--color-foreground);
+}
+
+.disclosure:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.disclosure:disabled {
+  opacity: 0.6;
+}
+
+.disclosure svg {
+  height: var(--icon-size-sm);
+  width: var(--icon-size-sm);
+}
+
+.childSkeleton {
+  height: 0.75rem;
+  width: 8rem;
+}
+
+.muted {
+  color: var(--color-muted);
+}

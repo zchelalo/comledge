@@ -34,6 +34,13 @@ const child = {
   sort_order: 20,
   has_children: false,
 }
+const sibling = {
+  ...child,
+  id: '01995ac1-bbe4-7ef2-a3c1-f718f3682b03',
+  name: 'Platform',
+  slug: 'platform',
+  sort_order: 30,
+}
 
 async function mockSectionApi(page: Page) {
   let childAttempts = 0
@@ -60,16 +67,24 @@ async function mockSectionApi(page: Page) {
         })
         return
       }
+      const pageSize = Number(url.searchParams.get('limit') ?? 20)
+      if (parentID === rootID) {
+        const cursor = url.searchParams.get('cursor')
+        await route.fulfill({
+          json:
+            cursor === 'children-2'
+              ? { data: { sections: [sibling] }, meta: { page_size: pageSize } }
+              : {
+                  data: { sections: [child] },
+                  meta: { next_cursor: 'children-2', page_size: pageSize },
+                },
+        })
+        return
+      }
       await route.fulfill({
         json: {
-          data: {
-            sections: all
-              ? [root, child]
-              : parentID === rootID
-                ? [child]
-                : [root],
-          },
-          meta: { page_size: Number(url.searchParams.get('limit') ?? 20) },
+          data: { sections: all ? [root, child] : [root] },
+          meta: { page_size: pageSize },
         },
       })
       return
@@ -127,4 +142,19 @@ test('sections show their hierarchy and mutate by UUID', async ({ page }) => {
 
   await patch
   await expect(page).toHaveURL(/\/sections\/platform-engineering$/)
+})
+
+test('sections load additional children pages', async ({ page }) => {
+  await mockSectionApi(page)
+  await page.addInitScript(() => {
+    window.localStorage.setItem('comledge.web.language', 'es')
+  })
+  await page.goto('/sections')
+
+  await page.getByRole('button', { name: 'Expandir Engineering' }).click()
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+  await expect(page.getByText('Architecture', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Mostrar más' }).click()
+  await expect(page.getByText('Platform', { exact: true })).toBeVisible()
 })
