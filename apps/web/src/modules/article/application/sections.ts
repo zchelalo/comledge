@@ -9,9 +9,29 @@ import {
   articleApi,
   type SectionListOptions,
 } from '@/modules/article/adapters/http'
-import type { SectionInput } from '@/modules/article/domain/types'
+import type { Section, SectionInput } from '@/modules/article/domain/types'
+import { useSelectOptions } from '@/shared/ui/use-select-options'
 
 export const sectionsQueryKey = ['article', 'sections'] as const
+
+const toSectionOption = (section: Section) => ({
+  label: section.name,
+  value: section.id,
+})
+
+export function useSectionSelectOptions() {
+  return useSelectOptions({
+    queryFn: async ({ cursor, limit, search, signal }) => {
+      const page = await articleApi.sections(
+        { cursor, limit, scope: 'all', search },
+        signal,
+      )
+      return { items: page.sections, nextCursor: page.meta.next_cursor }
+    },
+    queryKey: [...sectionsQueryKey, 'select'] as const,
+    toOption: toSectionOption,
+  })
+}
 
 export function sectionListQueryOptions(options: SectionListOptions) {
   return queryOptions({

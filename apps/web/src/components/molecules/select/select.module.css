@@ -60,11 +60,50 @@
   border: 1px solid var(--color-border-strong);
   border-radius: var(--border-radius-sm);
   box-shadow: var(--shadow-md);
-  display: grid;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   overscroll-behavior: contain;
   position: fixed;
   z-index: calc(var(--z-index-fifth) + 1);
+}
+
+.search {
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--spacing-2);
+}
+
+.search input {
+  min-height: 36px;
+  padding: var(--spacing-2) var(--spacing-3);
+}
+
+.options {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.status {
+  align-items: center;
+  color: var(--color-muted);
+  display: flex;
+  font-size: 0.875rem;
+  gap: var(--spacing-2);
+  justify-content: space-between;
+  padding: var(--spacing-3);
+}
+
+.retry {
+  background: none;
+  border: 0;
+  color: var(--color-primary);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
 }
 
 .option {

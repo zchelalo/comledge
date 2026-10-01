@@ -11,8 +11,10 @@ import {
 import type {
   ArticleLevelInput,
   ArticleTypeInput,
+  CatalogUser,
   PermissionEffect,
 } from '@/modules/article/domain/types'
+import { useSelectOptions } from '@/shared/ui/use-select-options'
 
 type CatalogKind = 'article-types' | 'article-levels' | 'articles'
 type PrincipalKind = 'users' | 'roles'
@@ -107,6 +109,26 @@ export function useDeleteArticleLevelMutation() {
   return useMutation({
     mutationFn: (id: string) => articleApi.deleteArticleLevel(id),
     onSuccess: invalidate,
+  })
+}
+
+const toCatalogUserOption = (user: CatalogUser) => ({
+  label: `${user.display_name} · ${user.email}`,
+  value: user.id,
+})
+
+export function useCatalogUserSelectOptions(articleId?: string) {
+  return useSelectOptions({
+    queryFn: async ({ cursor, limit, search, signal }) => {
+      const page = await articleApi.catalogUsers(
+        { cursor, limit, search },
+        signal,
+        articleId,
+      )
+      return { items: page.users, nextCursor: page.meta.next_cursor }
+    },
+    queryKey: ['article', 'acl-users', 'select', articleId ?? 'all'] as const,
+    toOption: toCatalogUserOption,
   })
 }
 

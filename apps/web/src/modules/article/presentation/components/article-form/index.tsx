@@ -7,10 +7,16 @@ import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
 import { Label } from '@/components/atoms/label'
 import { Select } from '@/components/molecules/select'
+import type { SelectOption } from '@/components/molecules/select/types'
 import { RichTextEditor } from '@/components/organisms/rich-text-editor'
 import { Namespace } from '@/i18n/namespace'
-import { useArticleOptions } from '@/modules/article/application/articles'
+import {
+  useArticleLevelSelectOptions,
+  useArticleSectionSelectOptions,
+  useArticleTypeSelectOptions,
+} from '@/modules/article/application/articles'
 import type { ArticleInput } from '@/modules/article/domain/types'
+import type { SelectOptionsController } from '@/shared/ui/use-select-options'
 import styles from './article-form.module.css'
 
 const schema = z.object({
@@ -39,6 +45,53 @@ const empty: ArticleInput = {
   content_text: '',
 }
 
+function ArticleOptionSelect({
+  id,
+  label,
+  onChange,
+  options,
+  placeholder,
+  searchPlaceholder,
+  state,
+  value,
+}: {
+  id: string
+  label: string
+  onChange: (value: string) => void
+  options: SelectOption[]
+  placeholder: string
+  searchPlaceholder: string
+  state: SelectOptionsController
+  value: string
+}) {
+  const { t } = useTranslation(Namespace.Article)
+  return (
+    <Select
+      id={id}
+      aria-label={label}
+      placeholder={placeholder}
+      value={value}
+      onChange={onChange}
+      options={options}
+      selectedLabel={state.labelFor(value)}
+      searchable
+      searchPlaceholder={searchPlaceholder}
+      searchValue={state.searchInput}
+      onSearchChange={state.setSearchInput}
+      hasMore={state.hasMore}
+      isLoading={state.isLoading}
+      isLoadingMore={state.isFetchingNextPage}
+      isError={state.isError}
+      onRetry={() => void state.refetch()}
+      onLoadMore={state.loadMore}
+      emptyLabel={t('articles.select.empty')}
+      loadingLabel={t('articles.select.loading')}
+      errorLabel={t('articles.select.error')}
+      retryLabel={t('articles.select.retry')}
+    />
+  )
+}
+
 export function ArticleForm({
   onSubmit,
   pending,
@@ -47,7 +100,9 @@ export function ArticleForm({
   pending: boolean
 }) {
   const { t } = useTranslation(Namespace.Article)
-  const { levels, sections, types } = useArticleOptions()
+  const types = useArticleTypeSelectOptions()
+  const levels = useArticleLevelSelectOptions()
+  const sections = useArticleSectionSelectOptions()
   const form = useForm<ArticleInput>({
     defaultValues: empty,
     resolver: zodResolver(schema),
@@ -77,16 +132,15 @@ export function ArticleForm({
             control={form.control}
             name='article_type_id'
             render={({ field }) => (
-              <Select
+              <ArticleOptionSelect
                 id='article-type'
-                aria-label={t('articles.form.type')}
+                label={t('articles.form.type')}
+                placeholder={t('articles.form.select')}
+                searchPlaceholder={t('articles.select.searchType')}
+                state={types}
                 value={field.value}
                 onChange={field.onChange}
-                placeholder={t('articles.form.select')}
-                options={(types.data?.articleTypes ?? []).map((item) => ({
-                  label: item.name,
-                  value: item.id,
-                }))}
+                options={types.options}
               />
             )}
           />
@@ -97,16 +151,15 @@ export function ArticleForm({
             control={form.control}
             name='article_level_id'
             render={({ field }) => (
-              <Select
+              <ArticleOptionSelect
                 id='article-level'
-                aria-label={t('articles.form.level')}
+                label={t('articles.form.level')}
+                placeholder={t('articles.form.select')}
+                searchPlaceholder={t('articles.select.searchLevel')}
+                state={levels}
                 value={field.value}
                 onChange={field.onChange}
-                placeholder={t('articles.form.select')}
-                options={(levels.data?.articleLevels ?? []).map((item) => ({
-                  label: item.name,
-                  value: item.id,
-                }))}
+                options={levels.options}
               />
             )}
           />
@@ -117,18 +170,21 @@ export function ArticleForm({
             control={form.control}
             name='section_id'
             render={({ field }) => (
-              <Select
+              <ArticleOptionSelect
                 id='article-section'
-                aria-label={t('articles.form.section')}
+                label={t('articles.form.section')}
+                placeholder={t('articles.form.noSection')}
+                searchPlaceholder={t('articles.select.searchSection')}
+                state={sections}
                 value={field.value ?? ''}
                 onChange={(value) => field.onChange(value || null)}
-                placeholder={t('articles.form.noSection')}
                 options={[
-                  { label: t('articles.form.noSection'), value: '' },
-                  ...(sections.data?.sections ?? []).map((item) => ({
-                    label: item.name,
-                    value: item.id,
-                  })),
+                  {
+                    label: t('articles.form.noSection'),
+                    value: '',
+                    local: true,
+                  },
+                  ...sections.options,
                 ]}
               />
             )}

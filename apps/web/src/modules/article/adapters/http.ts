@@ -149,53 +149,47 @@ export const articleApi = {
       path: `/api/v1/articles/${id}/exports`,
     })
   },
-  async articleOptionTypes(options: CatalogListOptions, signal?: AbortSignal) {
-    const articleTypes: Array<ReturnType<typeof articleTypeSchema.parse>> = []
-    let cursor = options.cursor
-    let lastMeta: CursorMeta = {}
-    let hasNext = true
-    while (hasNext) {
-      const search = catalogSearch({ ...options, cursor })
-      const envelope = await apiRequest<{ article_types: unknown }, CursorMeta>(
-        { path: `/api/v1/article-options/types?${search.toString()}`, signal },
-      )
-      articleTypes.push(
-        ...articleTypeSchema.array().parse(envelope.data?.article_types),
-      )
-      lastMeta = envelope.meta ?? {}
-      const next = lastMeta.next_cursor
-      if (!next || next === cursor) hasNext = false
-      if (!hasNext) break
-      cursor = next
-    }
+  async articleTypeOptionsPage(
+    options: CatalogListOptions,
+    signal?: AbortSignal,
+  ) {
+    const envelope = await apiRequest<{ article_types: unknown }, CursorMeta>({
+      path: `/api/v1/article-options/types?${catalogSearch(options).toString()}`,
+      signal,
+    })
     return {
-      articleTypes,
-      meta: lastMeta,
+      articleTypes: articleTypeSchema
+        .array()
+        .parse(envelope.data?.article_types),
+      meta: envelope.meta ?? {},
     }
   },
-  async articleOptionLevels(options: CatalogListOptions, signal?: AbortSignal) {
-    const articleLevels: Array<ReturnType<typeof articleLevelSchema.parse>> = []
-    let cursor = options.cursor
-    let lastMeta: CursorMeta = {}
-    let hasNext = true
-    while (hasNext) {
-      const search = catalogSearch({ ...options, cursor })
-      const envelope = await apiRequest<
-        { article_levels: unknown },
-        CursorMeta
-      >({ path: `/api/v1/article-options/levels?${search.toString()}`, signal })
-      articleLevels.push(
-        ...articleLevelSchema.array().parse(envelope.data?.article_levels),
-      )
-      lastMeta = envelope.meta ?? {}
-      const next = lastMeta.next_cursor
-      if (!next || next === cursor) hasNext = false
-      if (!hasNext) break
-      cursor = next
-    }
+  async articleLevelOptionsPage(
+    options: CatalogListOptions,
+    signal?: AbortSignal,
+  ) {
+    const envelope = await apiRequest<{ article_levels: unknown }, CursorMeta>({
+      path: `/api/v1/article-options/levels?${catalogSearch(options).toString()}`,
+      signal,
+    })
     return {
-      articleLevels,
-      meta: lastMeta,
+      articleLevels: articleLevelSchema
+        .array()
+        .parse(envelope.data?.article_levels),
+      meta: envelope.meta ?? {},
+    }
+  },
+  async articleSectionOptionsPage(
+    options: CatalogListOptions,
+    signal?: AbortSignal,
+  ) {
+    const envelope = await apiRequest<{ sections: unknown }, CursorMeta>({
+      path: `/api/v1/article-options/sections?${catalogSearch(options).toString()}`,
+      signal,
+    })
+    return {
+      meta: envelope.meta ?? {},
+      sections: sectionSchema.array().parse(envelope.data?.sections),
     }
   },
   async articleOptionSections(
@@ -207,16 +201,14 @@ export const articleApi = {
     let lastMeta: CursorMeta = {}
     let hasNext = true
     while (hasNext) {
-      const search = catalogSearch({ ...options, cursor })
-      const envelope = await apiRequest<{ sections: unknown }, CursorMeta>({
-        path: `/api/v1/article-options/sections?${search.toString()}`,
+      const page = await this.articleSectionOptionsPage(
+        { ...options, cursor },
         signal,
-      })
-      sections.push(...sectionSchema.array().parse(envelope.data?.sections))
-      lastMeta = envelope.meta ?? {}
+      )
+      sections.push(...page.sections)
+      lastMeta = page.meta
       const next = lastMeta.next_cursor
-      if (!next || next === cursor) hasNext = false
-      if (!hasNext) break
+      hasNext = Boolean(next) && next !== cursor
       cursor = next
     }
     return {

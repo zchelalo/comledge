@@ -31,11 +31,22 @@ export function Dialog({
     const onKeyDown = (event: KeyboardEvent) => {
       if (dismissible && event.key === 'Escape') onClose()
       if (event.key !== 'Tab' || !dialogRef.current) return
-      const focusable = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]',
-        ),
+      const selector =
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]'
+      const layerSelector = [
+        '[data-select-layer] button:not(:disabled)',
+        '[data-select-layer] input:not(:disabled)',
+        '[data-select-layer] select:not(:disabled)',
+        '[data-select-layer] textarea:not(:disabled)',
+        '[data-select-layer] a[href]',
+      ].join(', ')
+      const dialogFocusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(selector),
       )
+      const layerFocusable = Array.from(
+        document.querySelectorAll<HTMLElement>(layerSelector),
+      )
+      const focusable = [...dialogFocusable, ...layerFocusable]
       if (focusable.length === 0) {
         event.preventDefault()
         dialogRef.current.focus()
@@ -43,12 +54,34 @@ export function Dialog({
       }
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
+      const lastDialog = dialogFocusable[dialogFocusable.length - 1]
+      const firstLayer = layerFocusable[0]
+      const active = document.activeElement
+      if (event.shiftKey && active === first) {
         event.preventDefault()
         last?.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && active === last) {
         event.preventDefault()
         first?.focus()
+      } else if (
+        !event.shiftKey &&
+        lastDialog &&
+        firstLayer &&
+        active === lastDialog
+      ) {
+        // The select layer is portaled to the body, so page controls may sit
+        // between the dialog and the layer in DOM order. Move focus across the
+        // boundary explicitly instead of letting the browser skip outside.
+        event.preventDefault()
+        firstLayer.focus()
+      } else if (
+        event.shiftKey &&
+        firstLayer &&
+        lastDialog &&
+        active === firstLayer
+      ) {
+        event.preventDefault()
+        lastDialog.focus()
       }
     }
     document.addEventListener('keydown', onKeyDown)

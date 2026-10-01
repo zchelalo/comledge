@@ -11,7 +11,7 @@ import { Select } from '@/components/molecules/select'
 import { Namespace } from '@/i18n/namespace'
 import {
   useSectionDetailQuery,
-  useSectionsQuery,
+  useSectionSelectOptions,
 } from '@/modules/article/application/sections'
 import type { SectionInput } from '@/modules/article/domain/types'
 import styles from './section-form.module.css'
@@ -60,51 +60,44 @@ export function SectionForm({
     defaultValues,
     resolver: zodResolver(schema),
   })
-  const sections = useSectionsQuery({ limit: 100, scope: 'all' })
+  const sections = useSectionSelectOptions()
   const currentParentId = defaultValues.parent_id ?? ''
   const currentParent = useSectionDetailQuery(currentParentId)
 
   useEffect(() => form.reset(defaultValues), [defaultValues, form])
 
   const parentOptions = useMemo(() => {
-    const values = (sections.data?.sections ?? []).filter(
-      (section) => section.id !== excludeSectionId,
+    const values = sections.options.filter(
+      (option) => option.value !== excludeSectionId,
     )
+    const options = [
+      { label: t('sections.form.noParent'), value: '', local: true },
+      ...values,
+    ]
     if (
       currentParentId &&
-      !values.some((section) => section.id === currentParentId)
+      !options.some((option) => option.value === currentParentId)
     ) {
-      values.unshift(
-        currentParent.data ?? {
-          id: currentParentId,
-          parent_id: null,
-          name: currentParentId,
-          slug: currentParentId,
-          description: '',
-          sort_order: 0,
-          has_children: false,
-          created_by: '',
-          created_at: '',
-          updated_at: '',
-        },
-      )
+      options.push({
+        label: currentParent.data?.name ?? currentParentId,
+        local: true,
+        value: currentParentId,
+      })
     }
-    return [
-      { label: t('sections.form.noParent'), value: '' },
-      ...values.map((section) => ({
-        label: section.name,
-        value: section.id,
-      })),
-    ]
+    return options
   }, [
-    currentParent.data,
+    currentParent.data?.name,
     currentParentId,
     excludeSectionId,
-    sections.data?.sections,
+    sections.options,
     t,
   ])
 
   const parentId = form.watch('parent_id') ?? ''
+  const selectedParentLabel =
+    sections.labelFor(parentId) ??
+    (parentId === currentParentId ? currentParent.data?.name : undefined) ??
+    parentId
 
   return (
     <form
@@ -152,8 +145,23 @@ export function SectionForm({
         <Select
           id={`${formId}-parent`}
           aria-label={t('sections.form.parent')}
-          disabled={sections.isLoading}
+          placeholder={t('sections.form.noParent')}
           options={parentOptions}
+          selectedLabel={selectedParentLabel}
+          searchable
+          searchPlaceholder={t('sections.form.searchParent')}
+          searchValue={sections.searchInput}
+          onSearchChange={sections.setSearchInput}
+          hasMore={sections.hasMore}
+          isLoading={sections.isLoading}
+          isLoadingMore={sections.isFetchingNextPage}
+          isError={sections.isError}
+          onRetry={() => void sections.refetch()}
+          onLoadMore={sections.loadMore}
+          emptyLabel={t('articles.select.empty')}
+          loadingLabel={t('articles.select.loading')}
+          errorLabel={t('articles.select.error')}
+          retryLabel={t('articles.select.retry')}
           value={parentId}
           onChange={(value) =>
             form.setValue('parent_id', value || null, {

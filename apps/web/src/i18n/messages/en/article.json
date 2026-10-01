@@ -193,7 +193,8 @@
       "descriptionHelp": "Update the identity, position, and parent section.",
       "sortOrder": "Order",
       "parent": "Parent section",
-      "noParent": "No parent section"
+      "noParent": "No parent section",
+      "searchParent": "Search parent section"
     },
     "table": {
       "name": "Name",
@@ -289,6 +290,16 @@
       "select": "Select an option",
       "noSection": "No section",
       "content": "Article content"
+    },
+    "select": {
+      "searchType": "Search type",
+      "searchLevel": "Search level",
+      "searchSection": "Search section",
+      "searchOwner": "Search owner",
+      "loading": "Loading…",
+      "empty": "No results",
+      "error": "The options could not be loaded.",
+      "retry": "Retry"
     },
     "actions": {
       "create": "Create article",

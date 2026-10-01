@@ -12,12 +12,31 @@ import type {
   ArticleContentBase,
   ArticleContentInput,
   ArticleInput,
+  ArticleLevel,
   ArticleListOptions,
+  ArticleType,
+  Section,
   ServerArticleExportFormat,
 } from '@/modules/article/domain/types'
+import { useSelectOptions } from '@/shared/ui/use-select-options'
 
 export const articlesQueryKey = ['article', 'articles'] as const
 export const articleOptionsQueryKey = ['article', 'options'] as const
+
+const toArticleTypeOption = (item: ArticleType) => ({
+  label: item.name,
+  value: item.id,
+})
+
+const toArticleLevelOption = (item: ArticleLevel) => ({
+  label: item.name,
+  value: item.id,
+})
+
+const toSectionOption = (item: Section) => ({
+  label: item.name,
+  value: item.id,
+})
 
 export function articleListQueryOptions(options: ArticleListOptions) {
   return queryOptions({
@@ -71,22 +90,46 @@ export function useArticleQuery(slugOrId: string) {
   })
 }
 
-export function useArticleOptions(
-  options: CatalogListOptions = { limit: 100 },
-) {
-  const types = useQuery({
-    queryFn: ({ signal }) => articleApi.articleOptionTypes(options, signal),
-    queryKey: [...articleOptionsQueryKey, 'types', options] as const,
+export function useArticleTypeSelectOptions() {
+  return useSelectOptions({
+    queryFn: async ({ cursor, limit, search, signal }) => {
+      const page = await articleApi.articleTypeOptionsPage(
+        { cursor, limit, search },
+        signal,
+      )
+      return { items: page.articleTypes, nextCursor: page.meta.next_cursor }
+    },
+    queryKey: [...articleOptionsQueryKey, 'select', 'types'] as const,
+    toOption: toArticleTypeOption,
   })
-  const levels = useQuery({
-    queryFn: ({ signal }) => articleApi.articleOptionLevels(options, signal),
-    queryKey: [...articleOptionsQueryKey, 'levels', options] as const,
+}
+
+export function useArticleLevelSelectOptions() {
+  return useSelectOptions({
+    queryFn: async ({ cursor, limit, search, signal }) => {
+      const page = await articleApi.articleLevelOptionsPage(
+        { cursor, limit, search },
+        signal,
+      )
+      return { items: page.articleLevels, nextCursor: page.meta.next_cursor }
+    },
+    queryKey: [...articleOptionsQueryKey, 'select', 'levels'] as const,
+    toOption: toArticleLevelOption,
   })
-  const sections = useQuery({
-    queryFn: ({ signal }) => articleApi.articleOptionSections(options, signal),
-    queryKey: [...articleOptionsQueryKey, 'sections', options] as const,
+}
+
+export function useArticleSectionSelectOptions() {
+  return useSelectOptions({
+    queryFn: async ({ cursor, limit, search, signal }) => {
+      const page = await articleApi.articleSectionOptionsPage(
+        { cursor, limit, search },
+        signal,
+      )
+      return { items: page.sections, nextCursor: page.meta.next_cursor }
+    },
+    queryKey: [...articleOptionsQueryKey, 'select', 'sections'] as const,
+    toOption: toSectionOption,
   })
-  return { levels, sections, types }
 }
 
 export function useArticleSectionOptions(

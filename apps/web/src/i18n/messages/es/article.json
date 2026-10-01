@@ -193,7 +193,8 @@
       "descriptionHelp": "Actualiza la identidad, posición y sección superior.",
       "sortOrder": "Orden",
       "parent": "Sección superior",
-      "noParent": "Sin sección superior"
+      "noParent": "Sin sección superior",
+      "searchParent": "Buscar sección superior"
     },
     "table": {
       "name": "Nombre",
@@ -289,6 +290,16 @@
       "select": "Selecciona una opción",
       "noSection": "Sin sección",
       "content": "Contenido del artículo"
+    },
+    "select": {
+      "searchType": "Buscar tipo",
+      "searchLevel": "Buscar nivel",
+      "searchSection": "Buscar sección",
+      "searchOwner": "Buscar propietario",
+      "loading": "Cargando…",
+      "empty": "Sin resultados",
+      "error": "No se pudieron cargar las opciones.",
+      "retry": "Reintentar"
     },
     "actions": {
       "create": "Crear artículo",

@@ -23,6 +23,7 @@ import {
   emptyCatalogACLDraft,
 } from '@/modules/article/presentation/components/catalog-acl-editor'
 import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
+import { emptyArticleSearch } from '@/modules/article/presentation/utils/article-search'
 import {
   isDraftConfirmed,
   isDraftReadBack,
@@ -85,17 +86,8 @@ export function ArticleDetailPage() {
     )
   const detail = query.data
   const editable = detail.capabilities.includes('article.edit')
-  const emptySearch = {
-    articleLevelId: undefined,
-    articleTypeId: undefined,
-    collection: undefined,
-    cursor: undefined,
-    inContent: false,
-    limit: 10,
-    q: undefined,
-    sectionId: undefined,
-  }
-  const leave = () => void navigate({ to: '/articles', search: emptySearch })
+  const leave = () =>
+    void navigate({ to: '/articles', search: emptyArticleSearch() })
   const mutate = async (
     operation: () => Promise<unknown>,
     message: string,
@@ -208,11 +200,15 @@ export function ArticleDetailPage() {
     if (revision.current === atRevision) setDirty(false)
   }
   const crumbs = [
-    { label: t('articles.list.title'), to: '/articles', search: emptySearch },
+    {
+      label: t('articles.list.title'),
+      to: '/articles',
+      search: emptyArticleSearch(),
+    },
     ...detail.section_path.map((section) => ({
       label: section.name,
       to: '/articles',
-      search: { ...emptySearch, sectionId: section.id },
+      search: { ...emptyArticleSearch(), sectionId: section.id },
     })),
     { label: detail.version.title },
   ]
@@ -232,6 +228,7 @@ export function ArticleDetailPage() {
               articleId={detail.article.id}
               capabilities={detail.capabilities}
               currentOwnerId={detail.owner.user_id}
+              currentOwnerName={detail.owner.display_name}
               hasDraft={Boolean(detail.article.draft_version_id) || dirty}
               markdown={markdown}
               slug={detail.article.slug}

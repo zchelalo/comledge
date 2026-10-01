@@ -26,18 +26,8 @@ import {
   useArticlesQuery,
 } from '@/modules/article/application/articles'
 import type { Section } from '@/modules/article/domain/types'
+import { emptyArticleSearch } from '@/modules/article/presentation/utils/article-search'
 import styles from './article-workspace.module.css'
-
-const emptySearch = {
-  articleLevelId: undefined,
-  articleTypeId: undefined,
-  collection: undefined,
-  cursor: undefined,
-  inContent: false,
-  limit: 10,
-  q: undefined,
-  sectionId: undefined,
-}
 
 export function ArticleWorkspace() {
   const { t } = useTranslation(Namespace.Article)
@@ -244,7 +234,7 @@ function SectionNode({
           onNavigate()
           void navigate({
             to: '/articles',
-            search: { ...emptySearch, sectionId: section.id },
+            search: { ...emptyArticleSearch(), sectionId: section.id },
           })
         }}
       />
@@ -309,7 +299,7 @@ function ArticleBranch({
           onNavigate()
           void navigate({
             to: '/articles',
-            search: { ...emptySearch, sectionId },
+            search: { ...emptyArticleSearch(), sectionId },
           })
         }}
       />

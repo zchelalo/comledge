@@ -32,6 +32,7 @@ export function ArticleActions({
   articleId,
   capabilities,
   currentOwnerId,
+  currentOwnerName,
   hasDraft,
   markdown,
   slug,
@@ -44,6 +45,7 @@ export function ArticleActions({
   articleId: string
   capabilities: string[]
   currentOwnerId: string
+  currentOwnerName?: string
   hasDraft: boolean
   markdown: string
   slug: string
@@ -162,6 +164,7 @@ export function ArticleActions({
         <ArticleOwnerEditor
           articleId={articleId}
           currentOwnerId={currentOwnerId}
+          currentOwnerName={currentOwnerName}
           open={ownerOpen}
           onClose={() => setOwnerOpen(false)}
           onUpdated={onOwnerUpdated}
