@@ -11,9 +11,9 @@ import type { SelectOption } from '@/components/molecules/select/types'
 import { RichTextEditor } from '@/components/organisms/rich-text-editor'
 import { Namespace } from '@/i18n/namespace'
 import {
-  useArticleLevelSelectOptions,
   useArticleSectionSelectOptions,
-  useArticleTypeSelectOptions,
+  useCreatableArticleLevelSelectOptions,
+  useCreatableArticleTypeSelectOptions,
 } from '@/modules/article/application/articles'
 import type { ArticleInput } from '@/modules/article/domain/types'
 import type { SelectOptionsController } from '@/shared/ui/use-select-options'
@@ -93,22 +93,39 @@ function ArticleOptionSelect({
 }
 
 export function ArticleForm({
+  availabilityConfirmed,
   onSubmit,
   pending,
 }: {
+  availabilityConfirmed: boolean
   onSubmit: (value: ArticleInput) => Promise<void>
   pending: boolean
 }) {
   const { t } = useTranslation(Namespace.Article)
-  const types = useArticleTypeSelectOptions()
-  const levels = useArticleLevelSelectOptions()
-  const sections = useArticleSectionSelectOptions()
   const form = useForm<ArticleInput>({
     defaultValues: empty,
     resolver: zodResolver(schema),
   })
+  const typeId = form.watch('article_type_id')
+  const levelId = form.watch('article_level_id')
+  const types = useCreatableArticleTypeSelectOptions()
+  const levels = useCreatableArticleLevelSelectOptions(typeId || undefined)
+  const sections = useArticleSectionSelectOptions()
+  const canSubmit =
+    availabilityConfirmed &&
+    !types.isError &&
+    !levels.isError &&
+    !types.isLoading &&
+    !levels.isLoading &&
+    !pending &&
+    Boolean(typeId) &&
+    Boolean(levelId)
+  const submit = form.handleSubmit((value) => {
+    if (!canSubmit) return
+    return onSubmit(value)
+  })
   return (
-    <form className={styles.root} onSubmit={form.handleSubmit(onSubmit)}>
+    <form className={styles.root} onSubmit={submit}>
       <div className={styles.grid}>
         <div className={styles.field}>
           <Label htmlFor='article-title'>{t('articles.form.title')}</Label>
@@ -139,7 +156,10 @@ export function ArticleForm({
                 searchPlaceholder={t('articles.select.searchType')}
                 state={types}
                 value={field.value}
-                onChange={field.onChange}
+                onChange={(value) => {
+                  field.onChange(value)
+                  form.setValue('article_level_id', '')
+                }}
                 options={types.options}
               />
             )}
@@ -206,7 +226,7 @@ export function ArticleForm({
         )}
       />
       <div className={styles.actions}>
-        <Button type='submit' disabled={pending}>
+        <Button type='submit' disabled={!canSubmit}>
           {t('articles.actions.create')}
         </Button>
       </div>

@@ -252,7 +252,9 @@
     },
     "create": {
       "title": "Crear artículo",
-      "description": "Define su clasificación y comienza un nuevo borrador."
+      "description": "Define su clasificación y comienza un nuevo borrador.",
+      "availabilityError": "No se pudo comprobar si puedes crear artículos. Tu borrador sigue aquí; reintenta antes de crearlo.",
+      "availabilityEmpty": "Ya no tienes permiso para crear con las clasificaciones disponibles. Tu borrador sigue aquí para que puedas copiarlo."
     },
     "detail": { "description": "{{type}} · {{level}} · {{status}}" },
     "table": {

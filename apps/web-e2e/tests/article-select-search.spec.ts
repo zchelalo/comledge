@@ -18,7 +18,8 @@ function typeItem(index: number) {
   return {
     id: `type-${number}`,
     key: `type-${number}`,
-    name: number === 25 ? 'Zeta Type' : `Type ${String(number).padStart(2, '0')}`,
+    name:
+      number === 25 ? 'Zeta Type' : `Type ${String(number).padStart(2, '0')}`,
     description: '',
     owner_can_edit: true,
     owner_can_manage_permissions: true,
@@ -47,6 +48,19 @@ function sectionItem(index: number) {
   }
 }
 
+function levelItem(index: number) {
+  const number = index + 1
+  return {
+    id: `level-${number}`,
+    key: `level-${number}`,
+    name: `Level ${String(number).padStart(2, '0')}`,
+    description: '',
+    sort_order: number,
+    created_at: now,
+    updated_at: now,
+  }
+}
+
 async function mockShell(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem('comledge.web.language', 'es')
@@ -63,6 +77,16 @@ async function mockShell(page: Page) {
       return
     }
     await route.fallback()
+  })
+  await page.route('**/api/v1/article-options/types*', async (route) => {
+    await route.fulfill({
+      json: { data: { article_types: [] }, meta: { page_size: 20 } },
+    })
+  })
+  await page.route('**/api/v1/article-options/levels*', async (route) => {
+    await route.fulfill({
+      json: { data: { article_levels: [] }, meta: { page_size: 20 } },
+    })
   })
 }
 
@@ -193,9 +217,7 @@ test('section parent select searches the server and saves the chosen parent', as
   await page.locator('#create-section-name').fill('New Section')
   await page.locator('#create-section-slug').fill('new-section')
   await page.getByRole('button', { name: 'Crear sección' }).click()
-  await expect
-    .poll(() => posted?.parent_id)
-    .toBe('section-25')
+  await expect.poll(() => posted?.parent_id).toBe('section-25')
 })
 
 test('section edit keeps the newly chosen parent after clearing the search', async ({
@@ -345,13 +367,10 @@ test('owner select keeps the current owner and searches the directory', async ({
       await route.fulfill({ json: { data: { users }, meta: {} } })
     },
   )
-  await page.route(
-    '**/api/v1/articles/article-1/owner',
-    async (route) => {
-      reassigned = route.request().postDataJSON() as Record<string, unknown>
-      await route.fulfill({ status: 204 })
-    },
-  )
+  await page.route('**/api/v1/articles/article-1/owner', async (route) => {
+    reassigned = route.request().postDataJSON() as Record<string, unknown>
+    await route.fulfill({ status: 204 })
+  })
 
   await page.goto('/articles/getting-started')
   await page.getByRole('button', { name: 'Más acciones' }).click()
@@ -376,4 +395,199 @@ test('owner select keeps the current owner and searches the directory', async ({
     .click()
   await dialog.getByRole('button', { name: 'Guardar propietario' }).click()
   await expect.poll(() => reassigned?.owner_id).toBe('user-zeta')
+})
+
+test('hides article creation when no type allows it', async ({ page }) => {
+  await mockShell(page)
+  await page.route('**/api/v1/article-options/sections*', async (route) => {
+    await route.fulfill({ json: { data: { sections: [] }, meta: {} } })
+  })
+  await page.route(/\/api\/v1\/articles(\?.*)?$/, async (route) => {
+    await route.fulfill({ json: { data: { articles: [] }, meta: {} } })
+  })
+
+  await page.goto('/articles')
+  await expect(
+    page.getByRole('button', { name: 'Crear artículo' }),
+  ).toHaveCount(0)
+
+  await page.goto('/articles/new')
+  await expect(page).toHaveURL(/\/articles(\?.*)?$/)
+})
+
+test('redirect from a denied create page does not trap browser history', async ({
+  page,
+}) => {
+  await mockShell(page)
+  await page.route('**/api/v1/article-options/sections*', async (route) => {
+    await route.fulfill({ json: { data: { sections: [] }, meta: {} } })
+  })
+  await page.route(/\/api\/v1\/articles(\?.*)?$/, async (route) => {
+    await route.fulfill({ json: { data: { articles: [] }, meta: {} } })
+  })
+
+  await page.goto('/articles')
+  await page.goto('/')
+  await page.goto('/articles/new')
+  await expect(page).toHaveURL(/\/articles(\?.*)?$/)
+
+  await page.goBack()
+  await expect(page).toHaveURL(/\/$/)
+})
+
+test('allows creating with the contextually permitted type', async ({
+  page,
+}) => {
+  await mockShell(page)
+  await page.route('**/api/v1/article-options/types*', async (route) => {
+    await route.fulfill({
+      json: { data: { article_types: [typeItem(0)] }, meta: { page_size: 20 } },
+    })
+  })
+  await page.route('**/api/v1/article-options/levels*', async (route) => {
+    await route.fulfill({
+      json: {
+        data: { article_levels: [levelItem(0)] },
+        meta: { page_size: 20 },
+      },
+    })
+  })
+  await page.route('**/api/v1/article-options/sections*', async (route) => {
+    await route.fulfill({ json: { data: { sections: [] }, meta: {} } })
+  })
+
+  await page.goto('/articles/new')
+  const submit = page
+    .locator('main')
+    .getByRole('button', { name: 'Crear artículo' })
+  await expect(submit).toBeDisabled()
+
+  await page.getByRole('button', { name: 'Tipo' }).click()
+  await page.getByRole('option', { name: 'Type 01' }).click()
+  await page.getByRole('button', { name: 'Nivel' }).click()
+  await page.getByRole('option', { name: 'Level 01' }).click()
+  await expect(submit).toBeEnabled()
+})
+
+test('keeps submit disabled when the chosen type has no permitted level', async ({
+  page,
+}) => {
+  await mockShell(page)
+  await page.route('**/api/v1/article-options/types*', async (route) => {
+    await route.fulfill({
+      json: { data: { article_types: [typeItem(0)] }, meta: { page_size: 20 } },
+    })
+  })
+  await page.route('**/api/v1/article-options/sections*', async (route) => {
+    await route.fulfill({ json: { data: { sections: [] }, meta: {} } })
+  })
+
+  await page.goto('/articles/new')
+  await page.getByRole('button', { name: 'Tipo' }).click()
+  await page.getByRole('option', { name: 'Type 01' }).click()
+  await expect(
+    page.locator('main').getByRole('button', { name: 'Crear artículo' }),
+  ).toBeDisabled()
+})
+
+test('keeps the draft and blocks creation when availability refresh fails', async ({
+  page,
+}) => {
+  let failTypes = false
+  const posted: string[] = []
+  await mockShell(page)
+  await page.route('**/api/v1/article-options/types*', async (route) => {
+    if (failTypes) {
+      await route.fulfill({ status: 500, json: { error: 'temporary failure' } })
+      return
+    }
+    await route.fulfill({
+      json: {
+        data: { article_types: [typeItem(0)] },
+        meta: { page_size: 20 },
+      },
+    })
+  })
+  await page.route('**/api/v1/article-options/levels*', async (route) => {
+    await route.fulfill({
+      json: {
+        data: { article_levels: [levelItem(0)] },
+        meta: { page_size: 20 },
+      },
+    })
+  })
+  await page.route('**/api/v1/article-options/sections*', async (route) => {
+    await route.fulfill({ json: { data: { sections: [] }, meta: {} } })
+  })
+  await page.route(/\/api\/v1\/articles(\?.*)?$/, async (route) => {
+    if (route.request().method() === 'POST') {
+      posted.push(route.request().postData() ?? '')
+      await route.fulfill({
+        json: { data: { article: { slug: 'new-article' } } },
+      })
+      return
+    }
+    await route.fulfill({ json: { data: { articles: [] }, meta: {} } })
+  })
+
+  await page.clock.install()
+  await page.goto('/articles/new')
+  await expect(page.locator('#article-title')).toBeVisible()
+  await page.locator('#article-title').fill('Draft title')
+
+  failTypes = true
+  await page.clock.fastForward(31_000)
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('offline'))
+    window.dispatchEvent(new Event('online'))
+  })
+
+  await expect(
+    page.getByText('No se pudo comprobar si puedes crear artículos'),
+  ).toBeVisible()
+  await expect(page.locator('#article-title')).toHaveValue('Draft title')
+  await expect(
+    page.locator('main').getByRole('button', { name: 'Crear artículo' }),
+  ).toBeDisabled()
+
+  await page.locator('#article-title').press('Enter')
+  await page.waitForTimeout(200)
+  expect(posted).toHaveLength(0)
+})
+
+test('keeps the draft and does not redirect when availability drops to none', async ({
+  page,
+}) => {
+  let emptyTypes = false
+  await mockShell(page)
+  await page.route('**/api/v1/article-options/types*', async (route) => {
+    await route.fulfill({
+      json: {
+        data: { article_types: emptyTypes ? [] : [typeItem(0)] },
+        meta: { page_size: 20 },
+      },
+    })
+  })
+  await page.route('**/api/v1/article-options/sections*', async (route) => {
+    await route.fulfill({ json: { data: { sections: [] }, meta: {} } })
+  })
+  await page.route(/\/api\/v1\/articles(\?.*)?$/, async (route) => {
+    await route.fulfill({ json: { data: { articles: [] }, meta: {} } })
+  })
+
+  await page.clock.install()
+  await page.goto('/articles/new')
+  await expect(page.locator('#article-title')).toBeVisible()
+  await page.locator('#article-title').fill('Draft title')
+
+  emptyTypes = true
+  await page.clock.fastForward(31_000)
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('offline'))
+    window.dispatchEvent(new Event('online'))
+  })
+
+  await expect(page.getByText('Ya no tienes permiso para crear')).toBeVisible()
+  await expect(page.locator('#article-title')).toHaveValue('Draft title')
+  await expect(page).toHaveURL(/\/articles\/new$/)
 })

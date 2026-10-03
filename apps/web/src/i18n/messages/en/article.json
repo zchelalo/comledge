@@ -252,7 +252,9 @@
     },
     "create": {
       "title": "Create article",
-      "description": "Choose its classification and begin a new draft."
+      "description": "Choose its classification and begin a new draft.",
+      "availabilityError": "We could not check whether you can create articles. Your draft is still here; retry before creating it.",
+      "availabilityEmpty": "You can no longer create with the available classifications. Your draft is still here so you can copy it."
     },
     "detail": { "description": "{{type}} · {{level}} · {{status}}" },
     "table": {

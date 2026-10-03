@@ -24,6 +24,7 @@ import {
   useArticleQuery,
   useArticleSectionOptions,
   useArticlesQuery,
+  useCreatableArticleTypeSelectOptions,
 } from '@/modules/article/application/articles'
 import type { Section } from '@/modules/article/domain/types'
 import { emptyArticleSearch } from '@/modules/article/presentation/utils/article-search'
@@ -43,6 +44,10 @@ export function ArticleWorkspace() {
   const [settledSearch, setSettledSearch] = useState('')
   const [inContent, setInContent] = useState(false)
   const sectionsQuery = useArticleSectionOptions()
+  const creatableTypes = useCreatableArticleTypeSelectOptions()
+  // Retained options from a previous load must not keep the action visible when
+  // the availability query now fails: authorization is unknown again.
+  const canCreate = !creatableTypes.isError && creatableTypes.options.length > 0
   const activeArticle = useArticleQuery(articleSlug ?? '')
   const activeSections = useMemo(
     () =>
@@ -106,18 +111,20 @@ export function ArticleWorkspace() {
               {t('articles.workspace.description')}
             </Text>
           </div>
-          <Button
-            className={styles.createButton}
-            variant='ghost'
-            aria-label={t('articles.actions.create')}
-            title={t('articles.actions.create')}
-            onClick={() => {
-              close()
-              void navigate({ to: '/articles/new' })
-            }}
-          >
-            <Plus />
-          </Button>
+          {canCreate ? (
+            <Button
+              className={styles.createButton}
+              variant='ghost'
+              aria-label={t('articles.actions.create')}
+              title={t('articles.actions.create')}
+              onClick={() => {
+                close()
+                void navigate({ to: '/articles/new' })
+              }}
+            >
+              <Plus />
+            </Button>
+          ) : null}
           <Button
             className={styles.closeButton}
             appearance='outlined'
