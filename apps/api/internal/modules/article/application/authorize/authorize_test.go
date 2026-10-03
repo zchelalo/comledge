@@ -179,4 +179,90 @@ func TestCandidateScopesRemainConservativeWhenSpecificRulesDisagree(t *testing.T
 	}
 }
 
+func TestAllowsTypeLevelReusesCanonicalPrecedence(t *testing.T) {
+	checker := NewChecker(&staticReader{})
+	typeID, _ := domain.NewArticleTypeID(uuid.NewV7())
+	levelID, _ := domain.NewArticleLevelID(uuid.NewV7())
+	otherLevelID, _ := domain.NewArticleLevelID(uuid.NewV7())
+
+	cases := []struct {
+		name  string
+		actor Actor
+		want  bool
+	}{
+		{
+			name:  "no rules deny",
+			actor: Actor{},
+			want:  false,
+		},
+		{
+			name: "global allow",
+			actor: Actor{Global: []Rule{{
+				Permission: permissions.ArticleCreate,
+				Effect:     enums.PermissionEffectAllow,
+			}}},
+			want: true,
+		},
+		{
+			name: "type deny overrides global allow",
+			actor: Actor{
+				Global: []Rule{{
+					Permission: permissions.ArticleCreate,
+					Effect:     enums.PermissionEffectAllow,
+				}},
+				TypeUser: map[domain.ArticleTypeID][]Rule{
+					typeID: {{
+						Permission: permissions.ArticleCreate,
+						Effect:     enums.PermissionEffectDeny,
+					}},
+				},
+			},
+			want: false,
+		},
+		{
+			name: "level allow without global",
+			actor: Actor{
+				LevelUser: map[domain.ArticleLevelID][]Rule{
+					levelID: {{
+						Permission: permissions.ArticleCreate,
+						Effect:     enums.PermissionEffectAllow,
+					}},
+				},
+			},
+			want: true,
+		},
+		{
+			name: "system admin bypasses pair rules",
+			actor: Actor{Global: []Rule{{
+				Permission: permissions.SystemAdmin,
+				Effect:     enums.PermissionEffectAllow,
+			}}},
+			want: true,
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			got := checker.AllowsTypeLevel(
+				testCase.actor,
+				typeID,
+				levelID,
+				permissions.ArticleCreate,
+			)
+			if got != testCase.want {
+				t.Fatalf("AllowsTypeLevel() = %t, want %t", got, testCase.want)
+			}
+		})
+	}
+
+	levelOnly := Actor{LevelUser: map[domain.ArticleLevelID][]Rule{
+		levelID: {{
+			Permission: permissions.ArticleCreate,
+			Effect:     enums.PermissionEffectAllow,
+		}},
+	}}
+	if checker.AllowsTypeLevel(levelOnly, typeID, otherLevelID, permissions.ArticleCreate) {
+		t.Fatal("AllowsTypeLevel() allowed a level without a rule")
+	}
+}
+
 func now() time.Time { return time.Unix(0, 0) }

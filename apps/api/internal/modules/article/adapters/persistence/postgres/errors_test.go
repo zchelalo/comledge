@@ -129,6 +129,14 @@ func (stub *catalogQueryStub) ListArticleLevels(
 	return stub.levels, stub.err
 }
 
+func (*catalogQueryStub) ActiveArticleTypeIDs(context.Context) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (*catalogQueryStub) ActiveArticleLevelIDs(context.Context) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
 func (*catalogQueryStub) ListArticleLevelsPrevious(
 	context.Context,
 	articledb.ListArticleLevelsPreviousParams,

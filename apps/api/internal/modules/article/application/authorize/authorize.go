@@ -177,6 +177,28 @@ func (c *Checker) CheckTypeLevel(
 	return ErrForbidden
 }
 
+// AllowsTypeLevel reports whether an already-loaded actor may perform the
+// permission for the given type and level pair. It applies the same precedence
+// as CheckTypeLevel without querying the database again, so callers can filter
+// catalog options without a per-option round trip.
+func (c *Checker) AllowsTypeLevel(
+	actor Actor,
+	typeID domain.ArticleTypeID,
+	levelID domain.ArticleLevelID,
+	permission string,
+) bool {
+	if isSystemAdmin(actor, permission) {
+		return true
+	}
+	switch decideTypeAndLevel(actor, typeID, levelID, permission) {
+	case enums.PermissionEffectAllow:
+		return true
+	case enums.PermissionEffectDeny:
+		return false
+	}
+	return decideGlobal(actor, permission) == enums.PermissionEffectAllow
+}
+
 func (c *Checker) CheckArticle(
 	ctx context.Context,
 	actorID domain.UserID,

@@ -3,8 +3,10 @@ package v1
 import (
 	"net/http"
 	"time"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreateoptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectory"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listoptions"
 	"github.com/zchelalo/comledge/apps/api/pkg/meta"
@@ -29,6 +31,10 @@ func (handler *Handler) ListArticleOptions(w http.ResponseWriter, r *http.Reques
 			response.APIError{Code: "not_found", Message: "article options not found"},
 			middleware.RequestIDFrom(r.Context()),
 		)
+		return
+	}
+	if r.URL.Query().Get("intent") == "create" && kind != "sections" {
+		handler.listCreateOptions(w, r, actorID, kind, pageSize)
 		return
 	}
 	result, err := handler.ListOptions.Execute(
@@ -65,6 +71,56 @@ func (handler *Handler) ListArticleOptions(w http.ResponseWriter, r *http.Reques
 			items = append(items, toSection(item))
 		}
 		data["sections"] = items
+	}
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		data,
+		meta.New(result.NextCursor, result.PrevCursor, pageSize),
+		middleware.RequestIDFrom(r.Context()),
+	)
+}
+
+func (handler *Handler) listCreateOptions(
+	w http.ResponseWriter,
+	r *http.Request,
+	actorID uuid.UUID,
+	kind string,
+	pageSize int32,
+) {
+	command := listcreateoptions.Command{
+		ActorID: actorID,
+		Kind:    kind,
+		Search:  r.URL.Query().Get("search"),
+		Cursor:  r.URL.Query().Get("cursor"),
+		Limit:   pageSize,
+	}
+	if kind == "levels" {
+		typeID, ok := requiredID(w, r, r.URL.Query().Get("article_type_id"))
+		if !ok {
+			return
+		}
+		command.ArticleTypeID = typeID
+	}
+	result, err := handler.ListCreateOptions.Execute(r.Context(), command)
+	if err != nil {
+		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+		return
+	}
+	data := map[string]any{}
+	switch kind {
+	case "types":
+		items := make([]typeResponse, 0, len(result.Types))
+		for _, item := range result.Types {
+			items = append(items, toType(item))
+		}
+		data["article_types"] = items
+	case "levels":
+		items := make([]levelResponse, 0, len(result.Levels))
+		for _, item := range result.Levels {
+			items = append(items, toLevel(item))
+		}
+		data["article_levels"] = items
 	}
 	response.WriteJSON(
 		w,

@@ -87,7 +87,14 @@ individual profile reads, or any user, role, or global-grant mutation.
 
 Authenticated users may list the active article type, article level, and section
 labels exposed by `/article-options/*`. These are navigation metadata and do not
-grant access to any article or expose catalog ACLs. An actor with effective
+grant access to any article or expose catalog ACLs. With `intent=create`,
+`/article-options/types` returns only active types that have at least one active
+level the actor may create with, and
+`/article-options/levels?article_type_id=<id>` returns only the levels allowed
+for that type. This filtering reuses the canonical `article.create` precedence
+and is advisory UI metadata: it never grants creation, and `POST /articles`
+revalidates the selected pair. Without `intent=create`, the endpoints keep
+returning the unfiltered active catalog. An actor with effective
 `article.manage_permissions` on one visible article may list the active users,
 roles, and article-scoped permission definitions through that article's
 directory endpoints. This contextual directory access does not grant profile,

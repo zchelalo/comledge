@@ -33,6 +33,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticleacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticlelevelacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticletypeacl"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreateoptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectory"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listfiles"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listlevels"
@@ -87,7 +88,8 @@ func wireArticle(
 	exporter := exportadapter.NewWithFiles(files, deps.storage, cfg.StorageMaxUploadBytes)
 
 	useCases := articlehttp.UseCases{
-		ListOptions: listoptions.New(catalog, sections),
+		ListOptions:       listoptions.New(catalog, sections),
+		ListCreateOptions: listcreateoptions.New(catalog, authorizer),
 		ListDirectory: listdirectory.New(
 			articles,
 			catalog,

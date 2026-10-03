@@ -12,6 +12,54 @@ import (
 	"uuid"
 )
 
+const activeArticleLevelIDs = `-- name: ActiveArticleLevelIDs :many
+SELECT id FROM article_levels WHERE deleted_at IS NULL
+`
+
+func (q *Queries) ActiveArticleLevelIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, activeArticleLevelIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const activeArticleTypeIDs = `-- name: ActiveArticleTypeIDs :many
+SELECT id FROM article_types WHERE deleted_at IS NULL
+`
+
+func (q *Queries) ActiveArticleTypeIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, activeArticleTypeIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createArticleLevel = `-- name: CreateArticleLevel :exec
 INSERT INTO article_levels (id, key, name, description, sort_order, created_at, updated_at, deleted_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -220,25 +268,32 @@ const listArticleLevels = `-- name: ListArticleLevels :many
 SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_at
 FROM article_levels
 WHERE deleted_at IS NULL
-  AND ($1::uuid IS NULL OR id < $1::uuid)
+  AND ($1::uuid[] IS NULL OR id = ANY($1::uuid[]))
+  AND ($2::uuid IS NULL OR id < $2::uuid)
   AND (
-    $2::text IS NULL
-    OR name ILIKE '%' || $2::text || '%'
-    OR key ILIKE '%' || $2::text || '%'
-    OR description ILIKE '%' || $2::text || '%'
+    $3::text IS NULL
+    OR name ILIKE '%' || $3::text || '%'
+    OR key ILIKE '%' || $3::text || '%'
+    OR description ILIKE '%' || $3::text || '%'
   )
 ORDER BY id DESC
-LIMIT $3::int
+LIMIT $4::int
 `
 
 type ListArticleLevelsParams struct {
+	Ids        []uuid.UUID `json:"ids"`
 	CursorID   *uuid.UUID  `json:"cursor_id"`
 	Search     pgtype.Text `json:"search"`
 	LimitCount int32       `json:"limit_count"`
 }
 
 func (q *Queries) ListArticleLevels(ctx context.Context, arg ListArticleLevelsParams) ([]ArticleLevel, error) {
-	rows, err := q.db.Query(ctx, listArticleLevels, arg.CursorID, arg.Search, arg.LimitCount)
+	rows, err := q.db.Query(ctx, listArticleLevels,
+		arg.Ids,
+		arg.CursorID,
+		arg.Search,
+		arg.LimitCount,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -270,25 +325,32 @@ const listArticleLevelsPrevious = `-- name: ListArticleLevelsPrevious :many
 SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_at
 FROM article_levels
 WHERE deleted_at IS NULL
-  AND id > $1::uuid
+  AND ($1::uuid[] IS NULL OR id = ANY($1::uuid[]))
+  AND id > $2::uuid
   AND (
-    $2::text IS NULL
-    OR name ILIKE '%' || $2::text || '%'
-    OR key ILIKE '%' || $2::text || '%'
-    OR description ILIKE '%' || $2::text || '%'
+    $3::text IS NULL
+    OR name ILIKE '%' || $3::text || '%'
+    OR key ILIKE '%' || $3::text || '%'
+    OR description ILIKE '%' || $3::text || '%'
   )
 ORDER BY id ASC
-LIMIT $3::int
+LIMIT $4::int
 `
 
 type ListArticleLevelsPreviousParams struct {
+	Ids        []uuid.UUID `json:"ids"`
 	CursorID   uuid.UUID   `json:"cursor_id"`
 	Search     pgtype.Text `json:"search"`
 	LimitCount int32       `json:"limit_count"`
 }
 
 func (q *Queries) ListArticleLevelsPrevious(ctx context.Context, arg ListArticleLevelsPreviousParams) ([]ArticleLevel, error) {
-	rows, err := q.db.Query(ctx, listArticleLevelsPrevious, arg.CursorID, arg.Search, arg.LimitCount)
+	rows, err := q.db.Query(ctx, listArticleLevelsPrevious,
+		arg.Ids,
+		arg.CursorID,
+		arg.Search,
+		arg.LimitCount,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -320,25 +382,32 @@ const listArticleTypes = `-- name: ListArticleTypes :many
 SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at
 FROM article_types
 WHERE deleted_at IS NULL
-  AND ($1::uuid IS NULL OR id < $1::uuid)
+  AND ($1::uuid[] IS NULL OR id = ANY($1::uuid[]))
+  AND ($2::uuid IS NULL OR id < $2::uuid)
   AND (
-    $2::text IS NULL
-    OR name ILIKE '%' || $2::text || '%'
-    OR key ILIKE '%' || $2::text || '%'
-    OR description ILIKE '%' || $2::text || '%'
+    $3::text IS NULL
+    OR name ILIKE '%' || $3::text || '%'
+    OR key ILIKE '%' || $3::text || '%'
+    OR description ILIKE '%' || $3::text || '%'
   )
 ORDER BY id DESC
-LIMIT $3::int
+LIMIT $4::int
 `
 
 type ListArticleTypesParams struct {
+	Ids        []uuid.UUID `json:"ids"`
 	CursorID   *uuid.UUID  `json:"cursor_id"`
 	Search     pgtype.Text `json:"search"`
 	LimitCount int32       `json:"limit_count"`
 }
 
 func (q *Queries) ListArticleTypes(ctx context.Context, arg ListArticleTypesParams) ([]ArticleType, error) {
-	rows, err := q.db.Query(ctx, listArticleTypes, arg.CursorID, arg.Search, arg.LimitCount)
+	rows, err := q.db.Query(ctx, listArticleTypes,
+		arg.Ids,
+		arg.CursorID,
+		arg.Search,
+		arg.LimitCount,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -372,25 +441,32 @@ const listArticleTypesPrevious = `-- name: ListArticleTypesPrevious :many
 SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at
 FROM article_types
 WHERE deleted_at IS NULL
-  AND id > $1::uuid
+  AND ($1::uuid[] IS NULL OR id = ANY($1::uuid[]))
+  AND id > $2::uuid
   AND (
-    $2::text IS NULL
-    OR name ILIKE '%' || $2::text || '%'
-    OR key ILIKE '%' || $2::text || '%'
-    OR description ILIKE '%' || $2::text || '%'
+    $3::text IS NULL
+    OR name ILIKE '%' || $3::text || '%'
+    OR key ILIKE '%' || $3::text || '%'
+    OR description ILIKE '%' || $3::text || '%'
   )
 ORDER BY id ASC
-LIMIT $3::int
+LIMIT $4::int
 `
 
 type ListArticleTypesPreviousParams struct {
+	Ids        []uuid.UUID `json:"ids"`
 	CursorID   uuid.UUID   `json:"cursor_id"`
 	Search     pgtype.Text `json:"search"`
 	LimitCount int32       `json:"limit_count"`
 }
 
 func (q *Queries) ListArticleTypesPrevious(ctx context.Context, arg ListArticleTypesPreviousParams) ([]ArticleType, error) {
-	rows, err := q.db.Query(ctx, listArticleTypesPrevious, arg.CursorID, arg.Search, arg.LimitCount)
+	rows, err := q.db.Query(ctx, listArticleTypesPrevious,
+		arg.Ids,
+		arg.CursorID,
+		arg.Search,
+		arg.LimitCount,
+	)
 	if err != nil {
 		return nil, err
 	}

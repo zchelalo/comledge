@@ -44,10 +44,17 @@ FROM article_levels WHERE id = $1 AND deleted_at IS NULL FOR UPDATE;
 -- name: UpdateArticleLevel :execrows
 UPDATE article_levels SET key=$2, name=$3, description=$4, sort_order=$5, updated_at=$6, deleted_at=$7 WHERE id=$1;
 
+-- name: ActiveArticleTypeIDs :many
+SELECT id FROM article_types WHERE deleted_at IS NULL;
+
+-- name: ActiveArticleLevelIDs :many
+SELECT id FROM article_levels WHERE deleted_at IS NULL;
+
 -- name: ListArticleTypes :many
 SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at
 FROM article_types
 WHERE deleted_at IS NULL
+  AND (sqlc.narg(ids)::uuid[] IS NULL OR id = ANY(sqlc.narg(ids)::uuid[]))
   AND (sqlc.narg(cursor_id)::uuid IS NULL OR id < sqlc.narg(cursor_id)::uuid)
   AND (
     sqlc.narg(search)::text IS NULL
@@ -62,6 +69,7 @@ LIMIT sqlc.arg(limit_count)::int;
 SELECT id, key, name, description, owner_can_edit, owner_can_manage_permissions, requires_publication, created_at, updated_at, deleted_at
 FROM article_types
 WHERE deleted_at IS NULL
+  AND (sqlc.narg(ids)::uuid[] IS NULL OR id = ANY(sqlc.narg(ids)::uuid[]))
   AND id > sqlc.arg(cursor_id)::uuid
   AND (
     sqlc.narg(search)::text IS NULL
@@ -76,6 +84,7 @@ LIMIT sqlc.arg(limit_count)::int;
 SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_at
 FROM article_levels
 WHERE deleted_at IS NULL
+  AND (sqlc.narg(ids)::uuid[] IS NULL OR id = ANY(sqlc.narg(ids)::uuid[]))
   AND (sqlc.narg(cursor_id)::uuid IS NULL OR id < sqlc.narg(cursor_id)::uuid)
   AND (
     sqlc.narg(search)::text IS NULL
@@ -90,6 +99,7 @@ LIMIT sqlc.arg(limit_count)::int;
 SELECT id, key, name, description, sort_order, created_at, updated_at, deleted_at
 FROM article_levels
 WHERE deleted_at IS NULL
+  AND (sqlc.narg(ids)::uuid[] IS NULL OR id = ANY(sqlc.narg(ids)::uuid[]))
   AND id > sqlc.arg(cursor_id)::uuid
   AND (
     sqlc.narg(search)::text IS NULL

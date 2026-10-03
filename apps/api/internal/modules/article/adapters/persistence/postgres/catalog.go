@@ -30,6 +30,8 @@ type catalogQueries interface {
 	ListArticleTypesPrevious(context.Context, articledb.ListArticleTypesPreviousParams) ([]articledb.ArticleType, error)
 	ListArticleLevels(context.Context, articledb.ListArticleLevelsParams) ([]articledb.ArticleLevel, error)
 	ListArticleLevelsPrevious(context.Context, articledb.ListArticleLevelsPreviousParams) ([]articledb.ArticleLevel, error)
+	ActiveArticleTypeIDs(context.Context) ([]uuid.UUID, error)
+	ActiveArticleLevelIDs(context.Context) ([]uuid.UUID, error)
 }
 
 type CatalogRepository struct{ q catalogQueries }
@@ -226,8 +228,46 @@ func (r *CatalogRepository) ArticleLevelByKey(c context.Context, key string) (do
 	return x, nil
 }
 
+func (r *CatalogRepository) ActiveArticleTypeIDs(c context.Context) ([]domain.ArticleTypeID, error) {
+	rows, e := r.q.ActiveArticleTypeIDs(c)
+	if e != nil {
+		return nil, pgerrors.Map("article.CatalogRepository.ActiveArticleTypeIDs", e)
+	}
+	ids := make([]domain.ArticleTypeID, 0, len(rows))
+	for _, row := range rows {
+		id, e := domain.NewArticleTypeID(row)
+		if e != nil {
+			return nil, apperror.ErrMapping.At("article.CatalogRepository.ActiveArticleTypeIDs").Because(e)
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
 func (r *CatalogRepository) ListArticleTypes(
 	c context.Context,
+	s, cur string,
+	l int32,
+) ([]domain.ArticleType, string, string, error) {
+	return r.listArticleTypes(c, nil, s, cur, l)
+}
+
+func (r *CatalogRepository) ListArticleTypesByIDs(
+	c context.Context,
+	ids []domain.ArticleTypeID,
+	s, cur string,
+	l int32,
+) ([]domain.ArticleType, string, string, error) {
+	raw := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		raw = append(raw, id.UUID())
+	}
+	return r.listArticleTypes(c, raw, s, cur, l)
+}
+
+func (r *CatalogRepository) listArticleTypes(
+	c context.Context,
+	ids []uuid.UUID,
 	s, cur string,
 	l int32,
 ) ([]domain.ArticleType, string, string, error) {
@@ -250,6 +290,7 @@ func (r *CatalogRepository) ListArticleTypes(
 			c,
 			articledb.ListArticleTypesPreviousParams{
 				CursorID:   cursorID,
+				Ids:        ids,
 				Search:     searchText(s),
 				LimitCount: l + 1,
 			},
@@ -261,7 +302,12 @@ func (r *CatalogRepository) ListArticleTypes(
 		}
 		v, e = r.q.ListArticleTypes(
 			c,
-			articledb.ListArticleTypesParams{CursorID: id, Search: searchText(s), LimitCount: l + 1},
+			articledb.ListArticleTypesParams{
+				CursorID:   id,
+				Ids:        ids,
+				Search:     searchText(s),
+				LimitCount: l + 1,
+			},
 		)
 	}
 	if e != nil {
@@ -286,8 +332,47 @@ func (r *CatalogRepository) ListArticleTypes(
 	return o, next, prev, nil
 }
 
+func (r *CatalogRepository) ActiveArticleLevelIDs(c context.Context) ([]domain.ArticleLevelID, error) {
+	rows, e := r.q.ActiveArticleLevelIDs(c)
+	if e != nil {
+		return nil, pgerrors.Map("article.CatalogRepository.ActiveArticleLevelIDs", e)
+	}
+	ids := make([]domain.ArticleLevelID, 0, len(rows))
+	for _, row := range rows {
+		id, e := domain.NewArticleLevelID(row)
+		if e != nil {
+			return nil, apperror.ErrMapping.At("article.CatalogRepository.ActiveArticleLevelIDs").Because(e)
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
 func (r *CatalogRepository) ListArticleLevels(
 	c context.Context,
+	s string,
+	cur string,
+	l int32,
+) ([]domain.ArticleLevel, string, string, error) {
+	return r.listArticleLevels(c, nil, s, cur, l)
+}
+
+func (r *CatalogRepository) ListArticleLevelsByIDs(
+	c context.Context,
+	ids []domain.ArticleLevelID,
+	s, cur string,
+	l int32,
+) ([]domain.ArticleLevel, string, string, error) {
+	raw := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		raw = append(raw, id.UUID())
+	}
+	return r.listArticleLevels(c, raw, s, cur, l)
+}
+
+func (r *CatalogRepository) listArticleLevels(
+	c context.Context,
+	ids []uuid.UUID,
 	s string,
 	cur string,
 	l int32,
@@ -311,6 +396,7 @@ func (r *CatalogRepository) ListArticleLevels(
 			c,
 			articledb.ListArticleLevelsPreviousParams{
 				CursorID:   cursorID,
+				Ids:        ids,
 				Search:     searchText(s),
 				LimitCount: l + 1,
 			},
@@ -322,7 +408,12 @@ func (r *CatalogRepository) ListArticleLevels(
 		}
 		v, e = r.q.ListArticleLevels(
 			c,
-			articledb.ListArticleLevelsParams{CursorID: id, Search: searchText(s), LimitCount: l + 1},
+			articledb.ListArticleLevelsParams{
+				CursorID:   id,
+				Ids:        ids,
+				Search:     searchText(s),
+				LimitCount: l + 1,
+			},
 		)
 	}
 	if e != nil {
