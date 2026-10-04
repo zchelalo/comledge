@@ -154,7 +154,9 @@ test('article catalogs reuse the admin layout and type edit uses UUID', async ({
     page.getByRole('heading', { name: 'Acceso contextual' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Admin User' }).click()
-  await expect(page.getByText('View articles', { exact: true })).toBeVisible()
+  // The UI is localized to Spanish; the server description is English, so this
+  // also asserts the localized label wins over the fallback.
+  await expect(page.getByText('Ver artículos', { exact: true })).toBeVisible()
   const request = page.waitForRequest(
     (item) =>
       item.method() === 'PATCH' &&
