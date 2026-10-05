@@ -57,13 +57,13 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 
 	email, err := domain.NewEmail(cmd.Email)
 	if err != nil {
-		log.Warn("invalid credentials", zap.String("stage", "validate_input"))
+		log.Warn("invalid credentials", zap.String("stage", "validate_credentials"))
 		return Result{}, ErrInvalidCredentials
 	}
 
 	account, err := uc.credentials.ByEmail(ctx, email)
 	if errors.Is(err, ports.ErrAccountNotFound) || (err == nil && !account.CanAuthenticate()) {
-		log.Warn("invalid credentials", zap.String("stage", "retrieve_credential"))
+		log.Warn("invalid credentials", zap.String("stage", "validate_credentials"))
 		return Result{}, ErrInvalidCredentials
 	}
 	if err != nil {
@@ -76,11 +76,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	}
 
 	if err = uc.hasher.Compare(ctx, account.PasswordHash().String(), cmd.Password); err != nil {
-		log.Warn(
-			"invalid credentials",
-			zap.String("stage", "compare_password"),
-			zap.String("account_id", account.ID().String()),
-		)
+		log.Warn("invalid credentials", zap.String("stage", "validate_credentials"))
 		return Result{}, ErrInvalidCredentials
 	}
 

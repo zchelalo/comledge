@@ -7,6 +7,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/application/login"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/application/logout"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/application/refresh"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/application/verifyaccess"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/crypto/password"
 )
@@ -15,7 +16,7 @@ func wireAuth(deps dependencies, keys *jwt.Keys, cfg Config) (*authhttp.Handler,
 	credentials := authpg.NewCredentialRepository(deps.db)
 	refreshes := authpg.NewRefreshTokenRepository(deps.db)
 	issuer := jwt.NewIssuer(keys, deps.clock, cfg.ServiceName, cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
-	verifier := jwt.NewVerifier(keys, cfg.ServiceName)
+	verifier := verifyaccess.New(jwt.NewVerifier(keys, cfg.ServiceName), credentials)
 	hasher := password.NewBcryptHasher(12)
 
 	loginUC := login.New(credentials, hasher, issuer, refreshes, deps.ids, deps.clock, cfg.RefreshTokenTTL)
