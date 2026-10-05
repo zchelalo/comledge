@@ -11,6 +11,11 @@ import {
 import { ApiError } from '@/shared/http/api-error'
 import { queryClient } from '@/shared/query/client'
 
+function rejectSession(pathname: string): never {
+  queryClient.removeQueries({ queryKey: userQueryKey })
+  throw redirect({ search: { redirect: pathname }, to: '/sign-in' })
+}
+
 export async function requireSession(pathname: string) {
   const cached = queryClient.getQueryData(currentUserQueryOptions.queryKey)
   let user = cached
@@ -21,8 +26,7 @@ export async function requireSession(pathname: string) {
       if (cached) return cached
       throw error
     }
-    queryClient.removeQueries({ queryKey: userQueryKey })
-    throw redirect({ search: { redirect: pathname }, to: '/sign-in' })
+    rejectSession(pathname)
   }
   try {
     await queryClient.prefetchQuery(capabilitiesQueryOptions)
@@ -46,12 +50,18 @@ export async function requireGuest(redirectTo?: string) {
   throw redirect({ to: destination })
 }
 
-export async function requireCapability(capability: Capability) {
+export async function requireCapability(
+  capability: Capability,
+  pathname: string,
+) {
   let capabilities: readonly string[]
   try {
     capabilities = await queryClient.ensureQueryData(capabilitiesQueryOptions)
-  } catch {
-    return
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      rejectSession(pathname)
+    }
+    throw error
   }
   if (!hasCapability(capabilities, capability)) {
     throw redirect({ to: '/' })
