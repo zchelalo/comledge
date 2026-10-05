@@ -3,6 +3,7 @@ package setrolepermission
 import (
 	"context"
 	"encoding/json"
+	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
@@ -11,9 +12,18 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
+	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
 )
+
+type auditMetadata struct {
+	TargetType    string                 `json:"target_type"`
+	TargetID      uuid.UUID              `json:"target_id"`
+	PermissionID  uuid.UUID              `json:"permission_id"`
+	PermissionKey string                 `json:"permission_key"`
+	Effect        enums.PermissionEffect `json:"effect"`
+}
 
 type UseCase struct {
 	articles             ports.ArticleStore
@@ -110,7 +120,15 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		}
 		mutated = true
 		entityID := articleID.UUID()
-		metadata, err := json.Marshal(map[string]string{"permission_key": key, "target_id": roleID.String()})
+		metadata, err := json.Marshal(
+			auditMetadata{
+				TargetType:    "role",
+				TargetID:      cmd.RoleID,
+				PermissionID:  cmd.PermissionID,
+				PermissionKey: key,
+				Effect:        cmd.Effect,
+			},
+		)
 		if err != nil {
 			return err
 		}

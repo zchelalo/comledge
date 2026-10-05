@@ -93,7 +93,14 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		}
 		mutated = true
 		entityID := articleID.UUID()
-		metadata, err := json.Marshal(map[string]string{"permission_key": key, "target_id": userID.String()})
+		metadata, err := json.Marshal(
+			map[string]any{
+				"target_type":    "user",
+				"target_id":      cmd.UserID,
+				"permission_id":  cmd.PermissionID,
+				"permission_key": key,
+			},
+		)
 		if err != nil {
 			return err
 		}
