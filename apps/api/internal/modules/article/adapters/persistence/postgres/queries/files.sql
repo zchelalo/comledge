@@ -17,6 +17,12 @@ WHERE article_id = $1 AND status = 'available' AND deleted_at IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT $2;
 
+-- name: ListArticleFilesByIDsForArticle :many
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at
+FROM article_files
+WHERE article_id = sqlc.arg(article_id)
+  AND id = ANY(sqlc.arg(file_ids)::uuid[]);
+
 -- name: ListStaleArticleFilesForCleanup :many
 SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at
 FROM article_files

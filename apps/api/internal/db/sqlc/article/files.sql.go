@@ -152,6 +152,52 @@ func (q *Queries) ListArticleFiles(ctx context.Context, arg ListArticleFilesPara
 	return items, nil
 }
 
+const listArticleFilesByIDsForArticle = `-- name: ListArticleFilesByIDsForArticle :many
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at
+FROM article_files
+WHERE article_id = $1
+  AND id = ANY($2::uuid[])
+`
+
+type ListArticleFilesByIDsForArticleParams struct {
+	ArticleID uuid.UUID   `json:"article_id"`
+	FileIds   []uuid.UUID `json:"file_ids"`
+}
+
+func (q *Queries) ListArticleFilesByIDsForArticle(ctx context.Context, arg ListArticleFilesByIDsForArticleParams) ([]ArticleFile, error) {
+	rows, err := q.db.Query(ctx, listArticleFilesByIDsForArticle, arg.ArticleID, arg.FileIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ArticleFile{}
+	for rows.Next() {
+		var i ArticleFile
+		if err := rows.Scan(
+			&i.ID,
+			&i.ArticleID,
+			&i.OriginalName,
+			&i.StoragePath,
+			&i.MimeType,
+			&i.SizeBytes,
+			&i.Status,
+			&i.StorageProvider,
+			&i.UploadedBy,
+			&i.UploadedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStaleArticleFilesForCleanup = `-- name: ListStaleArticleFilesForCleanup :many
 SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at
 FROM article_files
