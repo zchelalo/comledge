@@ -1,14 +1,22 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { JSONContent } from '@tiptap/react'
+import { FileUp } from 'lucide-react'
+import { type ChangeEvent, useRef, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
 import { Label } from '@/components/atoms/label'
+import { Text } from '@/components/atoms/text'
+import { Dialog } from '@/components/molecules/dialog'
 import { Select } from '@/components/molecules/select'
 import type { SelectOption } from '@/components/molecules/select/types'
-import { RichTextEditor } from '@/components/organisms/rich-text-editor'
+import {
+  type MarkdownParseResult,
+  RichTextEditor,
+  type RichTextEditorHandle,
+} from '@/components/organisms/rich-text-editor'
 import { Namespace } from '@/i18n/namespace'
 import {
   useArticleSectionSelectOptions,
@@ -16,6 +24,12 @@ import {
   useCreatableArticleTypeSelectOptions,
 } from '@/modules/article/application/articles'
 import type { ArticleInput } from '@/modules/article/domain/types'
+import {
+  MarkdownImportError,
+  type MarkdownImportFailure,
+  type PreparedMarkdownImport,
+  prepareMarkdownImport,
+} from '@/modules/article/presentation/utils/markdown-import'
 import type { SelectOptionsController } from '@/shared/ui/use-select-options'
 import styles from './article-form.module.css'
 
@@ -106,6 +120,12 @@ export function ArticleForm({
     defaultValues: empty,
     resolver: zodResolver(schema),
   })
+  const editorRef = useRef<RichTextEditorHandle>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [importFailure, setImportFailure] =
+    useState<MarkdownImportFailure | null>(null)
+  const [pendingImport, setPendingImport] =
+    useState<PreparedMarkdownImport | null>(null)
   const typeId = form.watch('article_type_id')
   const levelId = form.watch('article_level_id')
   const types = useCreatableArticleTypeSelectOptions()
@@ -124,6 +144,58 @@ export function ArticleForm({
     if (!canSubmit) return
     return onSubmit(value)
   })
+
+  const applyImport = (value: PreparedMarkdownImport) => {
+    const applied = editorRef.current?.setDocument(value.body)
+    setPendingImport(null)
+    if (!applied) {
+      setImportFailure({ key: 'articles.import.convertFailed' })
+      return
+    }
+    form.setValue('title', value.title)
+    form.setValue('slug', value.slug)
+    form.setValue('content_json', applied.json)
+    form.setValue('content_text', applied.text)
+    setImportFailure(null)
+  }
+
+  const hasDraftContent = () => {
+    const values = form.getValues()
+    return (
+      values.title.trim() !== '' ||
+      values.slug.trim() !== '' ||
+      values.content_text.trim() !== ''
+    )
+  }
+
+  const importFile = async (file: File) => {
+    setImportFailure(null)
+    try {
+      const prepared = await prepareMarkdownImport(
+        file,
+        (markdown): MarkdownParseResult =>
+          editorRef.current?.parseMarkdown(markdown) ?? { status: 'failed' },
+      )
+      if (hasDraftContent()) {
+        setPendingImport(prepared)
+        return
+      }
+      applyImport(prepared)
+    } catch (error) {
+      setImportFailure(
+        error instanceof MarkdownImportError
+          ? error.failure
+          : { key: 'articles.import.unreadable' },
+      )
+    }
+  }
+
+  const selectFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file) void importFile(file)
+  }
+
   return (
     <form className={styles.root} onSubmit={submit}>
       <div className={styles.grid}>
@@ -211,11 +283,35 @@ export function ArticleForm({
           />
         </div>
       </div>
+      <div className={styles.import}>
+        <Button
+          appearance='outlined'
+          type='button'
+          onClick={() => fileRef.current?.click()}
+        >
+          <FileUp size={16} aria-hidden='true' />
+          {t('articles.import.action')}
+        </Button>
+        <Text className={styles.importHint}>{t('articles.import.scope')}</Text>
+        <input
+          ref={fileRef}
+          hidden
+          type='file'
+          accept='.md,.markdown,text/markdown'
+          onChange={selectFile}
+        />
+      </div>
+      {importFailure ? (
+        <div className={styles.importError} role='alert'>
+          <Text>{t(importFailure.key, importFailure.options)}</Text>
+        </div>
+      ) : null}
       <Controller
         control={form.control}
         name='content_json'
         render={({ field }) => (
           <RichTextEditor
+            ref={editorRef}
             label={t('articles.form.content')}
             content={field.value as JSONContent}
             onChange={(value) => {
@@ -230,6 +326,30 @@ export function ArticleForm({
           {t('articles.actions.create')}
         </Button>
       </div>
+      <Dialog
+        open={pendingImport !== null}
+        onClose={() => setPendingImport(null)}
+        title={t('articles.import.confirmTitle')}
+        description={t('articles.import.confirmDescription')}
+      >
+        <div className={styles.dialogActions}>
+          <Button
+            appearance='outlined'
+            type='button'
+            onClick={() => setPendingImport(null)}
+          >
+            {t('articles.actions.cancel')}
+          </Button>
+          <Button
+            type='button'
+            onClick={() => {
+              if (pendingImport) applyImport(pendingImport)
+            }}
+          >
+            {t('articles.import.confirmAction')}
+          </Button>
+        </div>
+      </Dialog>
     </form>
   )
 }

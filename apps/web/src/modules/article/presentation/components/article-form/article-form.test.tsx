@@ -45,6 +45,17 @@ async function click(element: Element) {
   })
 }
 
+async function setInputValue(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )?.set
+  await act(async () => {
+    setter?.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
 function optionByLabel(label: string) {
   return Array.from(document.querySelectorAll('[role="option"]')).find(
     (option) => option.textContent?.includes(label),
@@ -98,6 +109,99 @@ describe('ArticleForm create action', () => {
   function submitButton() {
     return container.querySelector('button[type="submit"]') as HTMLButtonElement
   }
+
+  function buttonByText(label: string) {
+    return Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes(label),
+    )
+  }
+
+  async function renderForm(onSubmit = vi.fn()) {
+    await act(async () => {
+      root.render(
+        <ArticleForm
+          availabilityConfirmed
+          onSubmit={onSubmit}
+          pending={false}
+        />,
+      )
+    })
+    await flush()
+    return onSubmit
+  }
+
+  async function importFile(name: string, content: string) {
+    const input = container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File([content], name, { type: 'text/markdown' })],
+    })
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await flush()
+    await flush()
+  }
+
+  it('imports a markdown file into the draft without a request', async () => {
+    const onSubmit = await renderForm()
+    await importFile('guide.md', '# Imported title\n\nBody text')
+
+    expect(
+      (container.querySelector('#article-title') as HTMLInputElement).value,
+    ).toBe('Imported title')
+    expect(
+      (container.querySelector('#article-slug') as HTMLInputElement).value,
+    ).toBe('guide')
+    const tiptap = container.querySelector('.tiptap')
+    expect(tiptap?.textContent).toContain('Body text')
+    expect(tiptap?.textContent).not.toContain('Imported title')
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('asks before replacing an existing draft', async () => {
+    await renderForm()
+    const title = container.querySelector('#article-title') as HTMLInputElement
+    await setInputValue(title, 'Existing draft')
+
+    await importFile('guide.md', '# Imported title\n\nBody text')
+
+    expect(container.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(title.value).toBe('Existing draft')
+
+    await click(buttonByText('Importar y reemplazar') as Element)
+
+    expect(
+      (container.querySelector('#article-title') as HTMLInputElement).value,
+    ).toBe('Imported title')
+  })
+
+  it('rejects markdown with images and keeps the draft', async () => {
+    await renderForm()
+    await importFile('guide.md', '![alt](image.png)')
+
+    expect(container.querySelector('[role="alert"]')).not.toBeNull()
+    expect(
+      (container.querySelector('#article-title') as HTMLInputElement).value,
+    ).toBe('')
+  })
+
+  it('rejects shortcut reference images and keeps the draft', async () => {
+    await renderForm()
+    const title = container.querySelector('#article-title') as HTMLInputElement
+    await setInputValue(title, 'Existing draft')
+
+    await importFile(
+      'guide.md',
+      'Texto\n\n![diagrama]\n\n[diagrama]: ./arquitectura.png',
+    )
+
+    expect(container.querySelector('[role="alert"]')).not.toBeNull()
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(title.value).toBe('Existing draft')
+  })
 
   it('disables submit when level availability fails after a level was chosen', async () => {
     await act(async () => {

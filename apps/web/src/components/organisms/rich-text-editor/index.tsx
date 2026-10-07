@@ -25,7 +25,14 @@ import {
   Underline as UnderlineIcon,
   Undo2,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import {
+  forwardRef,
+  type ReactNode,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
@@ -42,15 +49,17 @@ type ToolbarAction = {
   run: () => void
 }
 
-export function RichTextEditor({
-  content = emptyDocument,
-  editable = true,
-  footer,
-  label,
-  onChange,
-  onMarkdownChange,
-  variant = 'editor',
-}: {
+export type MarkdownParseResult =
+  | { status: 'ok'; document: JSONContent }
+  | { status: 'images' }
+  | { status: 'failed' }
+
+export type RichTextEditorHandle = {
+  parseMarkdown: (markdown: string) => MarkdownParseResult
+  setDocument: (content: JSONContent) => { json: JSONContent; text: string }
+}
+
+type RichTextEditorProps = {
   content?: JSONContent
   editable?: boolean
   footer?: ReactNode
@@ -58,7 +67,36 @@ export function RichTextEditor({
   onChange?: (value: { json: JSONContent; text: string }) => void
   onMarkdownChange?: (markdown: string) => void
   variant?: 'editor' | 'reader'
-}) {
+}
+
+function containsUnsupportedImage(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsUnsupportedImage)
+  if (!value || typeof value !== 'object') return false
+  const token = value as Record<string, unknown>
+  if (token.type === 'image') return true
+  if (token.type === 'html') {
+    const raw = typeof token.raw === 'string' ? token.raw : ''
+    const text = typeof token.text === 'string' ? token.text : ''
+    if (/<img[\s>/]/i.test(`${raw}${text}`)) return true
+  }
+  return Object.values(token).some(containsUnsupportedImage)
+}
+
+export const RichTextEditor = forwardRef<
+  RichTextEditorHandle,
+  RichTextEditorProps
+>(function RichTextEditor(
+  {
+    content = emptyDocument,
+    editable = true,
+    footer,
+    label,
+    onChange,
+    onMarkdownChange,
+    variant = 'editor',
+  },
+  ref,
+) {
   const { t } = useTranslation(Namespace.Common)
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkHref, setLinkHref] = useState('')
@@ -85,6 +123,32 @@ export function RichTextEditor({
       onMarkdownChange?.(value.getMarkdown())
     },
   })
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      parseMarkdown: (markdown) => {
+        const manager = editor?.markdown
+        if (!manager) return { status: 'failed' }
+        try {
+          const lexer = new manager.instance.Lexer(manager.instance.defaults)
+          if (containsUnsupportedImage(lexer.lex(markdown))) {
+            return { status: 'images' }
+          }
+          return { status: 'ok', document: manager.parse(markdown) }
+        } catch {
+          return { status: 'failed' }
+        }
+      },
+      setDocument: (next) => {
+        if (!editor) return { json: next, text: '' }
+        editor.commands.setContent(next, { emitUpdate: false })
+        onMarkdownChange?.(editor.getMarkdown())
+        return { json: editor.getJSON(), text: editor.getText() }
+      },
+    }),
+    [editor, onMarkdownChange],
+  )
 
   useEffect(() => editor?.setEditable(editable), [editable, editor])
   useEffect(() => {
@@ -265,4 +329,4 @@ export function RichTextEditor({
       {footer ? <footer className={styles.footer}>{footer}</footer> : null}
     </section>
   )
-}
+})

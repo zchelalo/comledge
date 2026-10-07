@@ -105,6 +105,20 @@ structured display name, falling back to email for incomplete profiles. If a
 valid TipTap document has no visible blocks, export
 falls back to `content_text`; invalid TipTap JSON remains an error.
 
+## Imports
+
+Markdown import happens entirely in the web client during article creation. A
+single `.md` or `.markdown` file is parsed with the editor's configured Markdown
+extension and mapped onto the create form: a leading H1 becomes the title and is
+removed from the body, otherwise the file name seeds the title, and the file name
+seeds the slug. The resulting TipTap document and plain text populate
+`content_json` and `content_text` like any other draft input. Import does not
+bypass creation authorization, does not upload the original file, and does not
+interpret file metadata as type, level, or section. Embedded images and
+frontmatter are rejected before the draft is replaced because the editor cannot
+represent them. Markdown that was previously exported can therefore be
+re-imported without duplicating its title.
+
 ## Article files
 
 Article files are private objects stored behind the shared storage port. Uploads
