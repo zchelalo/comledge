@@ -372,17 +372,16 @@
     },
     "import": {
       "action": "Import Markdown",
-      "scope": "Headings, lists, links, code, and tables are imported. Images are not attached.",
+      "title": "Import Markdown",
+      "scope": "Content is appended to the end of the draft. Headings, lists, links, code, and tables are imported. Images are not attached.",
+      "selectFile": "Choose file",
       "invalidType": "Choose a file with a .md or .markdown extension.",
       "tooLarge": "The file exceeds the maximum size of {{size}}.",
       "empty": "The file has no content to import.",
       "unreadable": "The file could not be read.",
       "frontmatter": "The file contains frontmatter metadata that cannot be imported.",
       "images": "The file contains images that cannot be imported. Add them as article files afterward.",
-      "convertFailed": "The file could not be converted into editable content.",
-      "confirmTitle": "Replace the draft",
-      "confirmDescription": "Importing will replace the current title, slug, and content.",
-      "confirmAction": "Import and replace"
+      "convertFailed": "The file could not be converted into editable content."
     },
     "export": {
       "title": "Export article",

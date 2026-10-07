@@ -1,16 +1,21 @@
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { FileUp } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { Text } from '@/components/atoms/text'
 import { PageHeader } from '@/components/molecules/page-header'
+import { RowActionsMenu } from '@/components/molecules/row-actions-menu'
 import { Namespace } from '@/i18n/namespace'
 import {
   useCreatableArticleTypeSelectOptions,
   useCreateArticleMutation,
 } from '@/modules/article/application/articles'
 import type { ArticleInput } from '@/modules/article/domain/types'
-import { ArticleForm } from '@/modules/article/presentation/components/article-form'
+import {
+  ArticleForm,
+  type ArticleFormHandle,
+} from '@/modules/article/presentation/components/article-form'
 import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
 import { emptyArticleSearch } from '@/modules/article/presentation/utils/article-search'
 import { toast } from '@/shared/utils/toast'
@@ -21,6 +26,7 @@ export function ArticleCreatePage() {
   const navigate = useNavigate()
   const create = useCreateArticleMutation()
   const types = useCreatableArticleTypeSelectOptions()
+  const formRef = useRef<ArticleFormHandle>(null)
   const [hasOpenedForm, setHasOpenedForm] = useState(false)
 
   const available =
@@ -94,6 +100,18 @@ export function ArticleCreatePage() {
       <PageHeader
         title={t('articles.create.title')}
         description={t('articles.create.description')}
+        actions={
+          <div className={styles.headerActions}>
+            <RowActionsMenu label={t('articles.actions.more')}>
+              <button
+                type='button'
+                onClick={() => formRef.current?.openImport()}
+              >
+                <FileUp /> {t('articles.import.action')}
+              </button>
+            </RowActionsMenu>
+          </div>
+        }
       />
       <section className={styles.content}>
         {types.isError ? (
@@ -110,6 +128,7 @@ export function ArticleCreatePage() {
           </div>
         ) : null}
         <ArticleForm
+          ref={formRef}
           onSubmit={save}
           pending={create.isPending}
           availabilityConfirmed={available}

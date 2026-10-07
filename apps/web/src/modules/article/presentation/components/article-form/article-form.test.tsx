@@ -1,10 +1,43 @@
-import { act } from 'react'
+import { act, createRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import type { SelectOption } from '@/components/molecules/select/types'
-import { ArticleForm } from '@/modules/article/presentation/components/article-form'
+import type { MarkdownParseResult } from '@/components/organisms/rich-text-editor'
+import {
+  ArticleForm,
+  type ArticleFormHandle,
+} from '@/modules/article/presentation/components/article-form'
+import type { PreparedMarkdownImport } from '@/modules/article/presentation/utils/markdown-import'
 import type { SelectOptionsController } from '@/shared/ui/use-select-options'
+
+const formRef = createRef<ArticleFormHandle>()
+
+const prepareState = vi.hoisted(() => ({
+  impl: null as
+    | null
+    | ((
+        file: File,
+        parse: (markdown: string) => MarkdownParseResult,
+      ) => Promise<PreparedMarkdownImport>),
+}))
+
+vi.mock(
+  '@/modules/article/presentation/utils/markdown-import',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@/modules/article/presentation/utils/markdown-import')
+      >()
+    return {
+      ...actual,
+      prepareMarkdownImport: (
+        file: File,
+        parse: (markdown: string) => MarkdownParseResult,
+      ) => (prepareState.impl ?? actual.prepareMarkdownImport)(file, parse),
+    }
+  },
+)
 
 const queryState = vi.hoisted(() => ({
   levels: null as unknown as SelectOptionsController,
@@ -70,6 +103,7 @@ describe('ArticleForm create action', () => {
     ;(
       globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
+    prepareState.impl = null
     queryState.types = controller([{ label: 'Type 01', value: 'type-1' }])
     queryState.levels = controller([{ label: 'Level 01', value: 'level-1' }])
     queryState.sections = controller([])
@@ -110,16 +144,11 @@ describe('ArticleForm create action', () => {
     return container.querySelector('button[type="submit"]') as HTMLButtonElement
   }
 
-  function buttonByText(label: string) {
-    return Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes(label),
-    )
-  }
-
   async function renderForm(onSubmit = vi.fn()) {
     await act(async () => {
       root.render(
         <ArticleForm
+          ref={formRef}
           availabilityConfirmed
           onSubmit={onSubmit}
           pending={false}
@@ -130,7 +159,14 @@ describe('ArticleForm create action', () => {
     return onSubmit
   }
 
-  async function importFile(name: string, content: string) {
+  async function openImportDialog() {
+    await act(async () => {
+      formRef.current?.openImport()
+    })
+    await flush()
+  }
+
+  async function selectFile(name: string, content: string) {
     const input = container.querySelector(
       'input[type="file"]',
     ) as HTMLInputElement
@@ -141,8 +177,43 @@ describe('ArticleForm create action', () => {
     await act(async () => {
       input.dispatchEvent(new Event('change', { bubbles: true }))
     })
+  }
+
+  async function importFile(name: string, content: string) {
+    await openImportDialog()
+    await selectFile(name, content)
     await flush()
     await flush()
+  }
+
+  function cancelButton() {
+    return Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Cancelar',
+    ) as Element
+  }
+
+  function preparedImport(title: string, body: string): PreparedMarkdownImport {
+    return {
+      title,
+      slug: title.toLowerCase().replace(/\s+/g, '-'),
+      document: {
+        type: 'doc',
+        content: [
+          {
+            type: 'heading',
+            attrs: { level: 1 },
+            content: [{ type: 'text', text: title }],
+          },
+          { type: 'paragraph', content: [{ type: 'text', text: body }] },
+        ],
+      },
+      documentWithoutTitle: {
+        type: 'doc',
+        content: [
+          { type: 'paragraph', content: [{ type: 'text', text: body }] },
+        ],
+      },
+    }
   }
 
   it('imports a markdown file into the draft without a request', async () => {
@@ -158,30 +229,43 @@ describe('ArticleForm create action', () => {
     const tiptap = container.querySelector('.tiptap')
     expect(tiptap?.textContent).toContain('Body text')
     expect(tiptap?.textContent).not.toContain('Imported title')
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
-  it('asks before replacing an existing draft', async () => {
+  it('appends content and keeps an existing title', async () => {
     await renderForm()
     const title = container.querySelector('#article-title') as HTMLInputElement
     await setInputValue(title, 'Existing draft')
 
-    await importFile('guide.md', '# Imported title\n\nBody text')
+    await importFile('guide.md', '# Imported heading\n\nBody text')
 
-    expect(container.querySelector('[role="dialog"]')).not.toBeNull()
     expect(title.value).toBe('Existing draft')
+    const tiptap = container.querySelector('.tiptap')
+    expect(tiptap?.textContent).toContain('Imported heading')
+    expect(tiptap?.textContent).toContain('Body text')
+  })
 
-    await click(buttonByText('Importar y reemplazar') as Element)
+  it('appends a second file and keeps the proposed title', async () => {
+    await renderForm()
+    await importFile('first.md', '# First title\n\nFirst body')
+    const title = container.querySelector('#article-title') as HTMLInputElement
+    expect(title.value).toBe('First title')
 
-    expect(
-      (container.querySelector('#article-title') as HTMLInputElement).value,
-    ).toBe('Imported title')
+    await importFile('second.md', '# Second title\n\nSecond body')
+
+    expect(title.value).toBe('First title')
+    const tiptap = container.querySelector('.tiptap')
+    expect(tiptap?.textContent).toContain('First body')
+    expect(tiptap?.textContent).toContain('Second body')
+    expect(tiptap?.textContent).toContain('Second title')
   })
 
   it('rejects markdown with images and keeps the draft', async () => {
     await renderForm()
     await importFile('guide.md', '![alt](image.png)')
 
+    expect(container.querySelector('[role="dialog"]')).not.toBeNull()
     expect(container.querySelector('[role="alert"]')).not.toBeNull()
     expect(
       (container.querySelector('#article-title') as HTMLInputElement).value,
@@ -199,8 +283,79 @@ describe('ArticleForm create action', () => {
     )
 
     expect(container.querySelector('[role="alert"]')).not.toBeNull()
-    expect(container.querySelector('[role="dialog"]')).toBeNull()
     expect(title.value).toBe('Existing draft')
+    expect(container.querySelector('.tiptap')?.textContent ?? '').not.toContain(
+      'Texto',
+    )
+  })
+
+  it('ignores an import that finishes after the dialog is closed', async () => {
+    const resolvers: Array<(value: PreparedMarkdownImport) => void> = []
+    prepareState.impl = () => new Promise((resolve) => resolvers.push(resolve))
+
+    await renderForm()
+    await openImportDialog()
+    await selectFile('guide.md', '# Title\n\nBody')
+    await click(cancelButton())
+
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+
+    await act(async () => {
+      resolvers[0](preparedImport('Title', 'Body'))
+    })
+    await flush()
+
+    expect(
+      (container.querySelector('#article-title') as HTMLInputElement).value,
+    ).toBe('')
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(container.querySelector('.tiptap')?.textContent ?? '').not.toContain(
+      'Body',
+    )
+  })
+
+  it('ignores an error that finishes after the dialog is closed', async () => {
+    const rejecters: Array<(reason: unknown) => void> = []
+    prepareState.impl = () =>
+      new Promise((_resolve, reject) => rejecters.push(reject))
+
+    await renderForm()
+    await openImportDialog()
+    await selectFile('guide.md', '# Title\n\nBody')
+    await click(cancelButton())
+    await act(async () => {
+      rejecters[0](new Error('stale failure'))
+    })
+    await flush()
+
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('applies only the most recent selection', async () => {
+    const resolvers: Array<(value: PreparedMarkdownImport) => void> = []
+    prepareState.impl = () => new Promise((resolve) => resolvers.push(resolve))
+
+    await renderForm()
+    await openImportDialog()
+    await selectFile('a.md', '# A\n\nA body')
+    await selectFile('b.md', '# B\n\nB body')
+
+    await act(async () => {
+      resolvers[0](preparedImport('A title', 'A body'))
+    })
+    await flush()
+    await act(async () => {
+      resolvers[1](preparedImport('B title', 'B body'))
+    })
+    await flush()
+
+    expect(
+      (container.querySelector('#article-title') as HTMLInputElement).value,
+    ).toBe('B title')
+    const text = container.querySelector('.tiptap')?.textContent ?? ''
+    expect(text).toContain('B body')
+    expect(text).not.toContain('A body')
   })
 
   it('disables submit when level availability fails after a level was chosen', async () => {

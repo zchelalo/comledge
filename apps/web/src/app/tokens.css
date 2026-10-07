@@ -2,6 +2,9 @@
   --font-family-base: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
   --font-family-display:
     "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-family-mono:
+    "IBM Plex Mono", ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
   --color-canvas: #f7f7f5;
   --color-background: #ffffff;
   --color-foreground: #1a1917;
@@ -42,6 +45,12 @@
   --color-info-strong: #3f7fc9;
   --color-info-foreground: #ffffff;
   --color-overlay: rgb(26 25 23 / 48%);
+  --color-code-keyword: #9d174d;
+  --color-code-comment: var(--color-muted);
+  --color-code-string: #4f4b47;
+  --color-code-number: #6f6b66;
+  --color-code-function: #1a1917;
+  --color-code-attribute: #6f6b66;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-base: 1rem;
@@ -111,6 +120,11 @@
   --color-neutral-strong: #d8d5d1;
   --color-border: #34312e;
   --color-border-strong: #504b46;
+  --color-code-keyword: #e879a8;
+  --color-code-string: #d8d5d1;
+  --color-code-number: #aaa59f;
+  --color-code-function: #f4f3f1;
+  --color-code-attribute: #aaa59f;
   --color-overlay: rgb(0 0 0 / 64%);
   --shadow-sm: rgb(0 0 0 / 28%) 0 1px 2px;
   --shadow-md: rgb(0 0 0 / 32%) 0 8px 24px;

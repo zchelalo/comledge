@@ -70,6 +70,54 @@
   margin-inline: 0;
   padding-inline-start: var(--spacing-4);
 }
+.content :global(code) {
+  background: var(--color-surface);
+  border-radius: var(--border-radius-sm);
+  font-family: var(--font-family-mono);
+  font-size: 0.9em;
+  padding: 0.125rem var(--spacing-1);
+}
+.content :global(pre) {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  margin: 0;
+  overflow-x: auto;
+}
+.content :global(pre code) {
+  background: none;
+  border: 0;
+  font-size: inherit;
+  padding: 0;
+}
+.content :global(.hljs-keyword),
+.content :global(.hljs-built_in),
+.content :global(.hljs-type) {
+  color: var(--color-code-keyword);
+}
+.content :global(.hljs-comment),
+.content :global(.hljs-quote) {
+  color: var(--color-code-comment);
+  font-style: italic;
+}
+.content :global(.hljs-string),
+.content :global(.hljs-regexp) {
+  color: var(--color-code-string);
+}
+.content :global(.hljs-number),
+.content :global(.hljs-literal) {
+  color: var(--color-code-number);
+}
+.content :global(.hljs-title),
+.content :global(.hljs-function) {
+  color: var(--color-code-function);
+  font-weight: var(--font-weight-medium);
+}
+.content :global(.hljs-attr),
+.content :global(.hljs-attribute),
+.content :global(.hljs-variable),
+.content :global(.hljs-property) {
+  color: var(--color-code-attribute);
+}
 .content :global(table) {
   border-collapse: collapse;
   margin-block: var(--spacing-6);

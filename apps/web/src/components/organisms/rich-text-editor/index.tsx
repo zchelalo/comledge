@@ -1,3 +1,4 @@
+import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import Highlight from '@tiptap/extension-highlight'
 import { Table } from '@tiptap/extension-table'
 import TableCell from '@tiptap/extension-table-cell'
@@ -6,8 +7,24 @@ import TableRow from '@tiptap/extension-table-row'
 import TaskItem from '@tiptap/extension-task-item'
 import TaskList from '@tiptap/extension-task-list'
 import { Markdown } from '@tiptap/markdown'
-import { EditorContent, type JSONContent, useEditor } from '@tiptap/react'
+import {
+  EditorContent,
+  type JSONContent,
+  ReactNodeViewRenderer,
+  useEditor,
+} from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
+import bash from 'highlight.js/lib/languages/bash'
+import css from 'highlight.js/lib/languages/css'
+import go from 'highlight.js/lib/languages/go'
+import javascript from 'highlight.js/lib/languages/javascript'
+import json from 'highlight.js/lib/languages/json'
+import plaintext from 'highlight.js/lib/languages/plaintext'
+import python from 'highlight.js/lib/languages/python'
+import sql from 'highlight.js/lib/languages/sql'
+import typescript from 'highlight.js/lib/languages/typescript'
+import xml from 'highlight.js/lib/languages/xml'
+import { createLowlight } from 'lowlight'
 import {
   Bold,
   Code2,
@@ -36,6 +53,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
+import { CodeBlockView } from '@/components/organisms/rich-text-editor/code-block-view'
 import { Namespace } from '@/i18n/namespace'
 import styles from './rich-text-editor.module.css'
 
@@ -56,8 +74,30 @@ export type MarkdownParseResult =
 
 export type RichTextEditorHandle = {
   parseMarkdown: (markdown: string) => MarkdownParseResult
-  setDocument: (content: JSONContent) => { json: JSONContent; text: string }
+  appendDocument: (content: JSONContent) => { json: JSONContent; text: string }
 }
+
+// Only the grammars the language selector offers, to keep the bundle small.
+const lowlight = createLowlight({
+  bash,
+  css,
+  go,
+  javascript,
+  json,
+  plaintext,
+  python,
+  sql,
+  typescript,
+  xml,
+})
+// Empty or unknown languages must not trigger lowlight's automatic detection.
+lowlight.highlightAuto = (value) => lowlight.highlight('plaintext', value)
+
+const CodeBlock = CodeBlockLowlight.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(CodeBlockView)
+  },
+}).configure({ lowlight })
 
 type RichTextEditorProps = {
   content?: JSONContent
@@ -67,6 +107,15 @@ type RichTextEditorProps = {
   onChange?: (value: { json: JSONContent; text: string }) => void
   onMarkdownChange?: (markdown: string) => void
   variant?: 'editor' | 'reader'
+}
+
+function isEmptyDocument(json: JSONContent): boolean {
+  const content = Array.isArray(json.content) ? json.content : []
+  return content.every(
+    (block) =>
+      block.type === 'paragraph' &&
+      (!block.content || block.content.length === 0),
+  )
 }
 
 function containsUnsupportedImage(value: unknown): boolean {
@@ -105,7 +154,11 @@ export const RichTextEditor = forwardRef<
     content,
     editable,
     extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+      StarterKit.configure({
+        codeBlock: false,
+        heading: { levels: [1, 2, 3] },
+      }),
+      CodeBlock,
       Highlight,
       TaskList,
       TaskItem.configure({ nested: false }),
@@ -140,9 +193,29 @@ export const RichTextEditor = forwardRef<
           return { status: 'failed' }
         }
       },
-      setDocument: (next) => {
+      appendDocument: (next) => {
         if (!editor) return { json: next, text: '' }
-        editor.commands.setContent(next, { emitUpdate: false })
+        const incoming = Array.isArray(next.content) ? next.content : []
+        const current = editor.getJSON()
+        const blocks = Array.isArray(current.content) ? current.content : []
+        if (incoming.length === 0) {
+          return { json: current, text: editor.getText() }
+        }
+        let combined: JSONContent[]
+        if (isEmptyDocument(current)) {
+          combined = incoming
+        } else {
+          const last = blocks[blocks.length - 1]
+          const hasSeparator =
+            last?.type === 'paragraph' && (last.content?.length ?? 0) === 0
+          combined = hasSeparator
+            ? [...blocks, ...incoming]
+            : [...blocks, { type: 'paragraph' }, ...incoming]
+        }
+        editor.commands.setContent(
+          { ...current, content: combined },
+          { emitUpdate: false },
+        )
         onMarkdownChange?.(editor.getMarkdown())
         return { json: editor.getJSON(), text: editor.getText() }
       },

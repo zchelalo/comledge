@@ -6,6 +6,10 @@
 .content {
   margin-top: clamp(2.5rem, 5vw, 4rem);
 }
+.headerActions {
+  display: flex;
+  justify-content: flex-end;
+}
 .notice {
   align-items: center;
   border: 1px solid var(--color-border);

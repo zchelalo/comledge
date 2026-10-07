@@ -372,17 +372,16 @@
     },
     "import": {
       "action": "Importar Markdown",
-      "scope": "Se importan encabezados, listas, enlaces, código y tablas. Las imágenes no se adjuntan.",
+      "title": "Importar Markdown",
+      "scope": "El contenido se añade al final del borrador. Se importan encabezados, listas, enlaces, código y tablas. Las imágenes no se adjuntan.",
+      "selectFile": "Seleccionar archivo",
       "invalidType": "Selecciona un archivo con extensión .md o .markdown.",
       "tooLarge": "El archivo supera el tamaño máximo de {{size}}.",
       "empty": "El archivo no contiene contenido para importar.",
       "unreadable": "No se pudo leer el archivo.",
       "frontmatter": "El archivo contiene metadatos de frontmatter que no se pueden importar.",
       "images": "El archivo contiene imágenes que no se pueden importar. Añádelas como archivos del artículo después.",
-      "convertFailed": "No se pudo convertir el archivo en contenido editable.",
-      "confirmTitle": "Reemplazar el borrador",
-      "confirmDescription": "La importación reemplazará el título, el slug y el contenido actuales.",
-      "confirmAction": "Importar y reemplazar"
+      "convertFailed": "No se pudo convertir el archivo en contenido editable."
     },
     "export": {
       "title": "Exportar artículo",

@@ -40,6 +40,8 @@
   "editorOrderedList": "Lista numerada",
   "editorQuote": "Cita",
   "editorCode": "Bloque de código",
+  "editorCodeLanguage": "Lenguaje del código",
+  "editorCodeLanguagePlain": "Texto sin formato",
   "editorUndo": "Deshacer",
   "editorRedo": "Rehacer",
   "permissions": {

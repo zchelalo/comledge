@@ -1,7 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { JSONContent } from '@tiptap/react'
 import { FileUp } from 'lucide-react'
-import { type ChangeEvent, useRef, useState } from 'react'
+import {
+  type ChangeEvent,
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
@@ -106,15 +113,18 @@ function ArticleOptionSelect({
   )
 }
 
-export function ArticleForm({
-  availabilityConfirmed,
-  onSubmit,
-  pending,
-}: {
-  availabilityConfirmed: boolean
-  onSubmit: (value: ArticleInput) => Promise<void>
-  pending: boolean
-}) {
+export type ArticleFormHandle = {
+  openImport: () => void
+}
+
+export const ArticleForm = forwardRef<
+  ArticleFormHandle,
+  {
+    availabilityConfirmed: boolean
+    onSubmit: (value: ArticleInput) => Promise<void>
+    pending: boolean
+  }
+>(function ArticleForm({ availabilityConfirmed, onSubmit, pending }, ref) {
   const { t } = useTranslation(Namespace.Article)
   const form = useForm<ArticleInput>({
     defaultValues: empty,
@@ -122,10 +132,10 @@ export function ArticleForm({
   })
   const editorRef = useRef<RichTextEditorHandle>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const importAttempt = useRef(0)
+  const [importOpen, setImportOpen] = useState(false)
   const [importFailure, setImportFailure] =
     useState<MarkdownImportFailure | null>(null)
-  const [pendingImport, setPendingImport] =
-    useState<PreparedMarkdownImport | null>(null)
   const typeId = form.watch('article_type_id')
   const levelId = form.watch('article_level_id')
   const types = useCreatableArticleTypeSelectOptions()
@@ -140,35 +150,48 @@ export function ArticleForm({
     !pending &&
     Boolean(typeId) &&
     Boolean(levelId)
+  useEffect(
+    () => () => {
+      importAttempt.current += 1
+    },
+    [],
+  )
+  useImperativeHandle(
+    ref,
+    () => ({
+      openImport: () => {
+        importAttempt.current += 1
+        setImportFailure(null)
+        setImportOpen(true)
+      },
+    }),
+    [],
+  )
   const submit = form.handleSubmit((value) => {
     if (!canSubmit) return
     return onSubmit(value)
   })
 
   const applyImport = (value: PreparedMarkdownImport) => {
-    const applied = editorRef.current?.setDocument(value.body)
-    setPendingImport(null)
+    const useProposedTitle = form.getValues('title').trim() === ''
+    const applied = editorRef.current?.appendDocument(
+      useProposedTitle ? value.documentWithoutTitle : value.document,
+    )
     if (!applied) {
       setImportFailure({ key: 'articles.import.convertFailed' })
       return
     }
-    form.setValue('title', value.title)
-    form.setValue('slug', value.slug)
+    importAttempt.current += 1
+    if (useProposedTitle) form.setValue('title', value.title)
+    if (form.getValues('slug').trim() === '') form.setValue('slug', value.slug)
     form.setValue('content_json', applied.json)
     form.setValue('content_text', applied.text)
     setImportFailure(null)
-  }
-
-  const hasDraftContent = () => {
-    const values = form.getValues()
-    return (
-      values.title.trim() !== '' ||
-      values.slug.trim() !== '' ||
-      values.content_text.trim() !== ''
-    )
+    setImportOpen(false)
   }
 
   const importFile = async (file: File) => {
+    const attempt = ++importAttempt.current
     setImportFailure(null)
     try {
       const prepared = await prepareMarkdownImport(
@@ -176,12 +199,10 @@ export function ArticleForm({
         (markdown): MarkdownParseResult =>
           editorRef.current?.parseMarkdown(markdown) ?? { status: 'failed' },
       )
-      if (hasDraftContent()) {
-        setPendingImport(prepared)
-        return
-      }
+      if (importAttempt.current !== attempt) return
       applyImport(prepared)
     } catch (error) {
+      if (importAttempt.current !== attempt) return
       setImportFailure(
         error instanceof MarkdownImportError
           ? error.failure
@@ -194,6 +215,12 @@ export function ArticleForm({
     const file = event.target.files?.[0]
     event.target.value = ''
     if (file) void importFile(file)
+  }
+
+  const closeImport = () => {
+    importAttempt.current += 1
+    setImportOpen(false)
+    setImportFailure(null)
   }
 
   return (
@@ -283,29 +310,6 @@ export function ArticleForm({
           />
         </div>
       </div>
-      <div className={styles.import}>
-        <Button
-          appearance='outlined'
-          type='button'
-          onClick={() => fileRef.current?.click()}
-        >
-          <FileUp size={16} aria-hidden='true' />
-          {t('articles.import.action')}
-        </Button>
-        <Text className={styles.importHint}>{t('articles.import.scope')}</Text>
-        <input
-          ref={fileRef}
-          hidden
-          type='file'
-          accept='.md,.markdown,text/markdown'
-          onChange={selectFile}
-        />
-      </div>
-      {importFailure ? (
-        <div className={styles.importError} role='alert'>
-          <Text>{t(importFailure.key, importFailure.options)}</Text>
-        </div>
-      ) : null}
       <Controller
         control={form.control}
         name='content_json'
@@ -326,30 +330,34 @@ export function ArticleForm({
           {t('articles.actions.create')}
         </Button>
       </div>
+      <input
+        ref={fileRef}
+        hidden
+        type='file'
+        accept='.md,.markdown,text/markdown'
+        onChange={selectFile}
+      />
       <Dialog
-        open={pendingImport !== null}
-        onClose={() => setPendingImport(null)}
-        title={t('articles.import.confirmTitle')}
-        description={t('articles.import.confirmDescription')}
+        open={importOpen}
+        onClose={closeImport}
+        title={t('articles.import.title')}
+        description={t('articles.import.scope')}
       >
+        {importFailure ? (
+          <div className={styles.importError} role='alert'>
+            <Text>{t(importFailure.key, importFailure.options)}</Text>
+          </div>
+        ) : null}
         <div className={styles.dialogActions}>
-          <Button
-            appearance='outlined'
-            type='button'
-            onClick={() => setPendingImport(null)}
-          >
+          <Button appearance='outlined' type='button' onClick={closeImport}>
             {t('articles.actions.cancel')}
           </Button>
-          <Button
-            type='button'
-            onClick={() => {
-              if (pendingImport) applyImport(pendingImport)
-            }}
-          >
-            {t('articles.import.confirmAction')}
+          <Button type='button' onClick={() => fileRef.current?.click()}>
+            <FileUp size={16} aria-hidden='true' />
+            {t('articles.import.selectFile')}
           </Button>
         </div>
       </Dialog>
     </form>
   )
-}
+})

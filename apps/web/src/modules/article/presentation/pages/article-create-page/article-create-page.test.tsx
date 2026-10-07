@@ -57,6 +57,12 @@ async function setInputValue(input: HTMLInputElement, value: string) {
   })
 }
 
+async function click(element: Element) {
+  await act(async () => {
+    element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
+}
+
 describe('ArticleCreatePage draft retention', () => {
   let container: HTMLDivElement
   let root: Root
@@ -121,5 +127,25 @@ describe('ArticleCreatePage draft retention', () => {
     ).toBe('Draft title')
     expect(container.querySelector('[role="status"]')).not.toBeNull()
     expect(router.navigate).not.toHaveBeenCalled()
+  })
+
+  it('opens the markdown import dialog from the header menu', async () => {
+    await act(async () => {
+      root.render(<ArticleCreatePage />)
+    })
+    await flush()
+
+    await click(
+      container.querySelector('button[aria-label="Más acciones"]') as Element,
+    )
+    const item = Array.from(
+      document.querySelectorAll('[role="menu"] button'),
+    ).find((button) => button.textContent?.includes('Importar Markdown'))
+    expect(item).not.toBeUndefined()
+
+    await click(item as Element)
+
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(document.body.textContent).toContain('Las imágenes no se adjuntan.')
   })
 })

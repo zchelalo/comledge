@@ -105,7 +105,8 @@ describe('markdown import helpers', () => {
     )
     expect(prepared.title).toBe('Title')
     expect(prepared.slug).toBe('guide-v1')
-    expect(prepared.body.content).toHaveLength(1)
+    expect(prepared.document.content).toHaveLength(2)
+    expect(prepared.documentWithoutTitle.content).toHaveLength(1)
   })
 
   it('rejects frontmatter before parsing', async () => {

@@ -40,6 +40,8 @@
   "editorOrderedList": "Ordered list",
   "editorQuote": "Quote",
   "editorCode": "Code block",
+  "editorCodeLanguage": "Code language",
+  "editorCodeLanguagePlain": "Plain text",
   "editorUndo": "Undo",
   "editorRedo": "Redo",
   "permissions": {

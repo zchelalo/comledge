@@ -21,7 +21,8 @@ export class MarkdownImportError extends Error {
 export type PreparedMarkdownImport = {
   title: string
   slug: string
-  body: JSONContent
+  document: JSONContent
+  documentWithoutTitle: JSONContent
 }
 
 const uuidPattern =
@@ -118,11 +119,13 @@ export async function prepareMarkdownImport(
   if (result.status === 'failed') {
     throw new MarkdownImportError({ key: 'articles.import.convertFailed' })
   }
-  const { json, title } = extractLeadingTitle(result.document)
+  const { json: documentWithoutTitle, title: headingTitle } =
+    extractLeadingTitle(result.document)
   return {
-    body: json,
+    document: result.document,
+    documentWithoutTitle,
     slug: slugFromFilename(file.name),
-    title: title || titleFromFilename(file.name),
+    title: headingTitle || titleFromFilename(file.name),
   }
 }
 
