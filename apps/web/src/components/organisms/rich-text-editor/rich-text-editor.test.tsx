@@ -319,6 +319,55 @@ describe('RichTextEditor hydration', () => {
     )
   })
 
+  it('keeps a confirmed image after its local preview is released', async () => {
+    const resolve = vi.fn().mockResolvedValue('https://example.test/remote.png')
+    const onFilePreviewLoaded = vi.fn()
+    const content = {
+      type: 'doc',
+      content: [
+        {
+          type: 'image',
+          attrs: {
+            alt: 'photo',
+            decorative: false,
+            file_id: 'file-1',
+            temp_id: null,
+          },
+        },
+      ],
+    }
+    const renderEditor = (filePreviews: Record<string, string>) =>
+      root.render(
+        <RichTextEditor
+          label='content'
+          content={content}
+          imageAdapter={{
+            previews: {},
+            resolve,
+            filePreviews,
+            onFilePreviewLoaded,
+          }}
+        />,
+      )
+    await act(async () => {
+      renderEditor({ 'file-1': 'blob:preview' })
+    })
+    await act(async () => {})
+    expect(resolve).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      'blob:preview',
+    )
+
+    await act(async () => {
+      renderEditor({})
+    })
+    await act(async () => {})
+    expect(resolve).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      'https://example.test/remote.png',
+    )
+  })
+
   it('keeps focus in the alternative text field while typing', async () => {
     const onImageFile = vi.fn()
     await act(async () => {

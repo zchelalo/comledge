@@ -8,7 +8,10 @@ import { InputText } from '@/components/atoms/input-text'
 import { Text } from '@/components/atoms/text'
 import { Breadcrumbs } from '@/components/molecules/breadcrumbs'
 import { PageHeader } from '@/components/molecules/page-header'
-import { RichTextEditor } from '@/components/organisms/rich-text-editor'
+import {
+  RichTextEditor,
+  type RichTextEditorHandle,
+} from '@/components/organisms/rich-text-editor'
 import { Namespace } from '@/i18n/namespace'
 import { articleApi } from '@/modules/article/adapters/http'
 import {
@@ -23,8 +26,10 @@ import {
 import type { ArticleMutationResult } from '@/modules/article/domain/types'
 import { ArticleActions } from '@/modules/article/presentation/components/article-actions'
 import {
+  collectArticleFileIds,
   collectArticleTempIds,
   replaceArticleTempImages,
+  replaceKnownArticleTempImages,
 } from '@/modules/article/presentation/components/article-form'
 import {
   CatalogACLEditor,
@@ -42,6 +47,16 @@ import {
 import { ApiError } from '@/shared/http/api-error'
 import { toast } from '@/shared/utils/toast'
 import styles from './article-detail-page.module.css'
+
+function versionSignature(version: {
+  id: string
+  revision: number
+  title: string
+  content_text: string
+  content_json: unknown
+}) {
+  return `${version.id}:${version.revision}:${version.title}:${version.content_text}:${JSON.stringify(version.content_json)}`
+}
 
 export function ArticleDetailPage() {
   const { t } = useTranslation(Namespace.Article)
@@ -70,7 +85,7 @@ export function ArticleDetailPage() {
   useEffect(() => {
     if (!query.data || dirty) return
     const version = query.data.version
-    const signature = `${version.id}:${version.revision}:${version.title}:${version.content_text}:${JSON.stringify(version.content_json)}`
+    const signature = versionSignature(version)
     if (appliedVersion.current === signature) return
     appliedVersion.current = signature
     base.current = { revision: version.revision, versionId: version.id }
@@ -84,16 +99,40 @@ export function ArticleDetailPage() {
     new Map<string, { file: File; url: string }>(),
   )
   const uploadedRef = useRef<Record<string, string>>({})
+  const editorRef = useRef<RichTextEditorHandle>(null)
   const [previews, setPreviews] = useState<Record<string, string>>({})
+  const [filePreviews, setFilePreviews] = useState<Record<string, string>>({})
+  const filePreviewsRef = useRef<Record<string, string>>({})
+  useEffect(() => {
+    filePreviewsRef.current = filePreviews
+  }, [filePreviews])
+  const handleFilePreviewLoaded = useCallback((fileId: string) => {
+    const url = filePreviewsRef.current[fileId]
+    if (!url) return
+    delete filePreviewsRef.current[fileId]
+    URL.revokeObjectURL(url)
+    setFilePreviews((current) => {
+      if (!(fileId in current)) return current
+      const next = { ...current }
+      delete next[fileId]
+      return next
+    })
+  }, [])
+  const resolveImage = useCallback(
+    (fileId: string) => resolveArticleImageUrl(id, fileId),
+    [id],
+  )
   const imageAdapter = useMemo(
     () =>
       id
         ? {
             previews,
-            resolve: (fileId: string) => resolveArticleImageUrl(id, fileId),
+            resolve: resolveImage,
+            filePreviews,
+            onFilePreviewLoaded: handleFilePreviewLoaded,
           }
         : undefined,
-    [id, previews],
+    [filePreviews, handleFilePreviewLoaded, id, previews, resolveImage],
   )
   const onImageFile = useCallback(
     async (file: File, meta: { alt: string; decorative: boolean }) => {
@@ -119,6 +158,9 @@ export function ArticleDetailPage() {
         URL.revokeObjectURL(value.url)
       }
       pendingImagesRef.current.clear()
+      for (const url of Object.values(filePreviewsRef.current)) {
+        URL.revokeObjectURL(url)
+      }
     },
     [],
   )
@@ -181,22 +223,71 @@ export function ArticleDetailPage() {
     },
     [id],
   )
-  const releaseImages = useCallback((json: JSONContent) => {
-    const present = collectArticleTempIds(json)
-    for (const tempId of present) {
-      const value = pendingImagesRef.current.get(tempId)
-      if (value) {
-        URL.revokeObjectURL(value.url)
-        pendingImagesRef.current.delete(tempId)
+  // Keeps the local preview alive under the confirmed file id until the
+  // authenticated URL loads. Only files still present in the visible document
+  // keep a preview; an image removed while saving is revoked right away.
+  const releaseImages = useCallback(
+    (savedJson: JSONContent, visibleJson: JSONContent) => {
+      const saved = collectArticleTempIds(savedJson)
+      const visibleFileIds = collectArticleFileIds(visibleJson)
+      const moved: Record<string, string> = {}
+      for (const tempId of saved) {
+        const fileId = uploadedRef.current[tempId]
+        const value = pendingImagesRef.current.get(tempId)
+        if (value) pendingImagesRef.current.delete(tempId)
+        delete uploadedRef.current[tempId]
+        if (!value) continue
+        if (fileId && visibleFileIds.has(fileId)) {
+          moved[fileId] = value.url
+        } else {
+          URL.revokeObjectURL(value.url)
+        }
       }
-      delete uploadedRef.current[tempId]
-    }
-    setPreviews((current) => {
-      const next = { ...current }
-      for (const tempId of present) delete next[tempId]
-      return next
-    })
-  }, [])
+      if (Object.keys(moved).length > 0) {
+        setFilePreviews((current) => ({ ...current, ...moved }))
+      }
+      setPreviews((current) => {
+        const next = { ...current }
+        for (const tempId of saved) delete next[tempId]
+        return next
+      })
+    },
+    [],
+  )
+  // Applies the saved result and returns the document that is actually visible,
+  // so callers release previews against what remains on screen.
+  const applySavedVersion = useCallback(
+    (
+      version: {
+        id: string
+        revision: number
+        title: string
+        content_text: string
+        content_json: unknown
+      },
+      atRevision: number,
+    ): { json: JSONContent; text: string } | null => {
+      const verified = {
+        json: version.content_json as JSONContent,
+        text: version.content_text,
+      }
+      if (revision.current === atRevision) {
+        appliedVersion.current = versionSignature(version)
+        setContent(verified)
+        setDirty(false)
+        return verified
+      }
+      const current = editorRef.current?.getDocument()
+      if (!current) return null
+      const merged = {
+        json: replaceKnownArticleTempImages(current.json, uploadedRef.current),
+        text: current.text,
+      }
+      setContent(merged)
+      return merged
+    },
+    [],
+  )
   if (query.isLoading)
     return (
       <main className={styles.root}>
@@ -303,8 +394,8 @@ export function ArticleDetailPage() {
         status: 409,
       })
     }
-    if (revision.current === atRevision) setDirty(false)
-    releaseImages(source.json)
+    const visible = applySavedVersion(data.version, atRevision)
+    if (visible) releaseImages(source.json, visible.json)
   }
   const publishCurrent = async () => {
     const atRevision = revision.current
@@ -364,8 +455,10 @@ export function ArticleDetailPage() {
         status: 409,
       })
     }
-    if (revision.current === atRevision) setDirty(false)
-    if (snapshot) releaseImages(source.json)
+    if (snapshot) {
+      const visible = applySavedVersion(data.version, atRevision)
+      if (visible) releaseImages(source.json, visible.json)
+    }
   }
   const crumbs = [
     {
@@ -438,6 +531,7 @@ export function ArticleDetailPage() {
           />
         ) : null}
         <RichTextEditor
+          ref={editorRef}
           label={t('articles.form.content')}
           editable={editable && !busy}
           imageAdapter={imageAdapter}

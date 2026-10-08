@@ -151,11 +151,47 @@ export function collectArticleTempIds(node: JSONContent): Set<string> {
   return collectTempIds(node, new Set<string>())
 }
 
+export function collectArticleFileIds(node: JSONContent): Set<string> {
+  const ids = new Set<string>()
+  const visit = (current: JSONContent) => {
+    if (current.type === 'image' && current.attrs?.file_id) {
+      ids.add(current.attrs.file_id as string)
+    }
+    for (const child of current.content ?? []) visit(child)
+  }
+  visit(node)
+  return ids
+}
+
 export function replaceArticleTempImages(
   node: JSONContent,
   fileIdByTempId: Record<string, string>,
 ): JSONContent | null {
   return replaceTempImages(node, fileIdByTempId)
+}
+
+// Replaces only the temporary image nodes that already have a confirmed file,
+// leaving any newer, still-local image untouched. Used to merge the saved
+// result into an editor that kept changing while the request was in flight.
+export function replaceKnownArticleTempImages(
+  node: JSONContent,
+  fileIdByTempId: Record<string, string>,
+): JSONContent {
+  if (node.type === 'image' && node.attrs?.temp_id) {
+    const fileId = fileIdByTempId[node.attrs.temp_id as string]
+    if (!fileId) return node
+    return {
+      ...node,
+      attrs: { ...node.attrs, file_id: fileId, temp_id: null },
+    }
+  }
+  if (!node.content) return node
+  return {
+    ...node,
+    content: node.content.map((child) =>
+      replaceKnownArticleTempImages(child, fileIdByTempId),
+    ),
+  }
 }
 
 function collectTempIds(node: JSONContent, ids: Set<string>): Set<string> {
@@ -238,9 +274,10 @@ export const ArticleForm = forwardRef<
   const [saving, setSaving] = useState(false)
   lockedRef.current = locked || saving
   const [previews, setPreviews] = useState<Record<string, string>>({})
+  const resolveImage = useCallback(async () => '', [])
   const imageAdapter = useMemo(
-    () => ({ previews, resolve: async () => '' }),
-    [previews],
+    () => ({ previews, resolve: resolveImage }),
+    [previews, resolveImage],
   )
   const typeId = form.watch('article_type_id')
   const levelId = form.watch('article_level_id')

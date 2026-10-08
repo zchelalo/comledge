@@ -21,6 +21,10 @@ export type ArticleImageInsert = {
 export type ArticleImageAdapter = {
   previews: Record<string, string>
   resolve: (fileId: string) => Promise<string>
+  // Local previews kept per confirmed file so a freshly saved image stays
+  // visible until the authenticated URL finishes loading.
+  filePreviews?: Record<string, string>
+  onFilePreviewLoaded?: (fileId: string) => void
 }
 
 export const ArticleImageContext = createContext<ArticleImageAdapter | null>(
@@ -39,16 +43,23 @@ function ArticleImageView({
   const tempId = node.attrs.temp_id as string | null
   const alt = (node.attrs.alt as string | null) ?? ''
   const decorative = Boolean(node.attrs.decorative)
-  const [resolved, setResolved] = useState<string | null>(null)
+  // The resolved URL is kept together with the id that produced it so a late
+  // response for a previous file is never shown, and removing a local preview
+  // never restarts the resolution for the same file.
+  const [resolved, setResolved] = useState<{
+    fileId: string
+    url: string
+  } | null>(null)
   const [failed, setFailed] = useState(false)
+  const resolve = adapter?.resolve
 
   useEffect(() => {
-    if (!fileId || !adapter) return
+    if (!fileId || !resolve) return
     let active = true
     setFailed(false)
-    adapter.resolve(fileId).then(
+    resolve(fileId).then(
       (value) => {
-        if (active) setResolved(value)
+        if (active) setResolved({ fileId, url: value })
       },
       () => {
         if (active) setFailed(true)
@@ -57,10 +68,26 @@ function ArticleImageView({
     return () => {
       active = false
     }
-  }, [adapter, fileId])
+  }, [fileId, resolve])
+
+  const resolvedUrl = resolved?.fileId === fileId ? resolved.url : null
+  const filePreview = fileId ? adapter?.filePreviews?.[fileId] : undefined
+  const release = adapter?.onFilePreviewLoaded
+  useEffect(() => {
+    if (!fileId || !resolvedUrl || !filePreview || !release) return
+    let active = true
+    const image = new window.Image()
+    image.onload = () => {
+      if (active) release(fileId)
+    }
+    image.src = resolvedUrl
+    return () => {
+      active = false
+    }
+  }, [fileId, filePreview, release, resolvedUrl])
 
   const source = fileId
-    ? resolved
+    ? (filePreview ?? resolvedUrl)
     : tempId
       ? (adapter?.previews[tempId] ?? null)
       : null

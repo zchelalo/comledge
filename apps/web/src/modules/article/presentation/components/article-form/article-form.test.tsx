@@ -8,6 +8,7 @@ import {
   ArticleForm,
   type ArticleFormHandle,
   type ArticleSubmissionSnapshot,
+  collectArticleFileIds,
   resolveArticleSubmission,
 } from '@/modules/article/presentation/components/article-form'
 import type { PreparedMarkdownImport } from '@/modules/article/presentation/utils/markdown-import'
@@ -578,5 +579,22 @@ describe('resolveArticleSubmission', () => {
       type: 'image',
       attrs: { file_id: 'file-1', temp_id: null },
     })
+  })
+})
+
+describe('collectArticleFileIds', () => {
+  it('collects confirmed image ids and ignores temporary nodes', () => {
+    const ids = collectArticleFileIds({
+      type: 'doc',
+      content: [
+        { type: 'image', attrs: { file_id: 'file-1', temp_id: null } },
+        { type: 'image', attrs: { file_id: null, temp_id: 'temp-1' } },
+        {
+          type: 'paragraph',
+          content: [{ type: 'image', attrs: { file_id: 'file-2' } }],
+        },
+      ],
+    })
+    expect([...ids].sort()).toEqual(['file-1', 'file-2'])
   })
 })
