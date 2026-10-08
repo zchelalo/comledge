@@ -65,10 +65,17 @@
 
 .content :global(.tiptap) {
   line-height: 1.7;
-  margin: 0 auto;
-  max-width: 46rem;
   min-height: 16rem;
   outline: none;
+}
+
+/* Prose keeps a comfortable reading measure aligned to the article's left
+   edge; code, tables, and images can use the full article width. */
+.content :global(.tiptap > p),
+.content :global(.tiptap > ul),
+.content :global(.tiptap > ol),
+.content :global(.tiptap > blockquote) {
+  max-width: 65ch;
 }
 
 .content :global(.tiptap:focus-visible) {
