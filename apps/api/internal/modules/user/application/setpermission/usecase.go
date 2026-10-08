@@ -134,7 +134,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error("failed to set permission", zap.Error(err))
+		log.Error(
+			"failed to set permission",
+			zap.String("stage", "set_permission"),
+			zap.String("user_id", userID.String()),
+			zap.Error(err),
+		)
 		return err
 	}
 	if !mutated {

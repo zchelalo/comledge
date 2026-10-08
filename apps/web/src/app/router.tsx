@@ -111,7 +111,8 @@ const articleDetailRoute = createRoute({
   path: '$articleSlug',
 })
 const usersRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.UserManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.UserManage, location.pathname),
   component: UsersPage,
   getParentRoute: () => authenticatedRoute,
   path: '/users',
@@ -129,19 +130,22 @@ const usersRoute = createRoute({
   },
 })
 const userCreateRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.UserManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.UserManage, location.pathname),
   component: UserCreatePage,
   getParentRoute: () => authenticatedRoute,
   path: '/users/new',
 })
 const userEditRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.UserManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.UserManage, location.pathname),
   component: UserEditPage,
   getParentRoute: () => authenticatedRoute,
   path: '/users/$userId',
 })
 const rolesRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.RoleManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.RoleManage, location.pathname),
   component: RolesPage,
   getParentRoute: () => authenticatedRoute,
   path: '/roles',
@@ -155,19 +159,22 @@ const rolesRoute = createRoute({
   },
 })
 const roleCreateRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.RoleManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.RoleManage, location.pathname),
   component: RoleCreatePage,
   getParentRoute: () => authenticatedRoute,
   path: '/roles/new',
 })
 const roleEditRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.RoleManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.RoleManage, location.pathname),
   component: RoleEditPage,
   getParentRoute: () => authenticatedRoute,
   path: '/roles/$roleKey',
 })
 const sectionsRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.SectionManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.SectionManage, location.pathname),
   component: SectionsPage,
   getParentRoute: () => authenticatedRoute,
   path: '/sections',
@@ -181,7 +188,8 @@ const sectionsRoute = createRoute({
   },
 })
 const sectionCreateRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.SectionManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.SectionManage, location.pathname),
   component: SectionCreatePage,
   getParentRoute: () => authenticatedRoute,
   path: '/sections/new',
@@ -196,13 +204,15 @@ const sectionCreateRoute = createRoute({
   }),
 })
 const sectionEditRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.SectionManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.SectionManage, location.pathname),
   component: SectionEditPage,
   getParentRoute: () => authenticatedRoute,
   path: '/sections/$sectionSlug',
 })
 const articleTypesRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.ArticleTypeManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.ArticleTypeManage, location.pathname),
   component: ArticleTypesPage,
   getParentRoute: () => authenticatedRoute,
   path: '/article-types',
@@ -216,19 +226,22 @@ const articleTypesRoute = createRoute({
   },
 })
 const articleTypeCreateRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.ArticleTypeManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.ArticleTypeManage, location.pathname),
   component: ArticleTypeCreatePage,
   getParentRoute: () => authenticatedRoute,
   path: '/article-types/new',
 })
 const articleTypeEditRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.ArticleTypeManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.ArticleTypeManage, location.pathname),
   component: ArticleTypeEditPage,
   getParentRoute: () => authenticatedRoute,
   path: '/article-types/$typeKey',
 })
 const articleLevelsRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.ArticleLevelManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.ArticleLevelManage, location.pathname),
   component: ArticleLevelsPage,
   getParentRoute: () => authenticatedRoute,
   path: '/article-levels',
@@ -242,13 +255,15 @@ const articleLevelsRoute = createRoute({
   },
 })
 const articleLevelCreateRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.ArticleLevelManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.ArticleLevelManage, location.pathname),
   component: ArticleLevelCreatePage,
   getParentRoute: () => authenticatedRoute,
   path: '/article-levels/new',
 })
 const articleLevelEditRoute = createRoute({
-  beforeLoad: () => requireCapability(Capability.ArticleLevelManage),
+  beforeLoad: ({ location }) =>
+    requireCapability(Capability.ArticleLevelManage, location.pathname),
   component: ArticleLevelEditPage,
   getParentRoute: () => authenticatedRoute,
   path: '/article-levels/$levelKey',

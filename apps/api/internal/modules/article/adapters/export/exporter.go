@@ -160,38 +160,91 @@ func spansHaveText(spans []sharedpdf.Span) bool {
 	return false
 }
 
+type loadedImage struct {
+	data []byte
+	kind string
+}
+
 func (exporter *Exporter) loadImages(ctx context.Context, articleID domain.ArticleID, blocks []sharedpdf.Block) {
 	if exporter.files == nil || exporter.storage == nil {
 		return
 	}
+	fileIDs := referencedFileIDs(blocks)
+	if len(fileIDs) == 0 {
+		return
+	}
+	files, err := exporter.files.ByIDsForArticle(ctx, articleID, fileIDs)
+	if err != nil {
+		return
+	}
+	available := make(map[domain.ArticleFileID]domain.ArticleFile, len(files))
+	for _, file := range files {
+		if file.Status() != enums.ArticleFileStatusAvailable || file.DeletedAt() != nil {
+			continue
+		}
+		available[file.ID()] = file
+	}
+	cache := make(map[domain.ArticleFileID]loadedImage, len(available))
 	for index := range blocks {
 		block := &blocks[index]
-		if block.Kind != sharedpdf.BlockImage || block.FileID == "" {
+		fileID, ok := imageBlockFileID(*block)
+		if !ok {
 			continue
 		}
-		rawID, err := uuid.Parse(block.FileID)
-		if err != nil {
-			continue
-		}
-		fileID, err := domain.NewArticleFileID(rawID)
-		if err != nil {
-			continue
-		}
-		file, err := exporter.files.ByID(ctx, fileID)
-		if err != nil || file.ArticleID() != articleID || file.Status() != enums.ArticleFileStatusAvailable ||
-			file.DeletedAt() != nil {
+		file, ok := available[fileID]
+		if !ok {
 			continue
 		}
 		if file.MimeType() == "application/pdf" {
 			block.ImageType = "pdf"
 			continue
 		}
-		object, err := exporter.storage.Get(ctx, file.StoragePath(), exporter.maxBytes)
-		if err != nil {
+		if cached, ok := cache[fileID]; ok {
+			block.ImageData, block.ImageType = cached.data, cached.kind
 			continue
 		}
-		block.ImageData, block.ImageType = imageForPDF(file.MimeType(), object.Data)
+		object, err := exporter.storage.Get(ctx, file.StoragePath(), exporter.maxBytes)
+		if err != nil {
+			cache[fileID] = loadedImage{}
+			continue
+		}
+		image := loadedImage{}
+		image.data, image.kind = imageForPDF(file.MimeType(), object.Data)
+		cache[fileID] = image
+		block.ImageData, block.ImageType = image.data, image.kind
 	}
+}
+
+func referencedFileIDs(blocks []sharedpdf.Block) []domain.ArticleFileID {
+	ids := make([]domain.ArticleFileID, 0)
+	seen := make(map[domain.ArticleFileID]struct{})
+	for index := range blocks {
+		fileID, ok := imageBlockFileID(blocks[index])
+		if !ok {
+			continue
+		}
+		if _, exists := seen[fileID]; exists {
+			continue
+		}
+		seen[fileID] = struct{}{}
+		ids = append(ids, fileID)
+	}
+	return ids
+}
+
+func imageBlockFileID(block sharedpdf.Block) (domain.ArticleFileID, bool) {
+	if block.Kind != sharedpdf.BlockImage || block.FileID == "" {
+		return domain.ArticleFileID{}, false
+	}
+	rawID, err := uuid.Parse(block.FileID)
+	if err != nil {
+		return domain.ArticleFileID{}, false
+	}
+	fileID, err := domain.NewArticleFileID(rawID)
+	if err != nil {
+		return domain.ArticleFileID{}, false
+	}
+	return fileID, true
 }
 
 func imageForPDF(mimeType string, data []byte) ([]byte, string) {

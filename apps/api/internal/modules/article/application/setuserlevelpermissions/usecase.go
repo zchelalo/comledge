@@ -3,6 +3,7 @@ package setuserlevelpermissions
 import (
 	"context"
 	"encoding/json"
+	"time"
 	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
@@ -78,11 +79,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	if e = uc.authorizer.CheckGlobal(ctx, actor, permissions.ArticleLevelManage); e != nil {
 		return e
 	}
-	values, e := uc.prepare(ctx, actor, target, scope, cmd.Grants)
+	now := uc.clock.Now()
+	values, e := uc.prepare(ctx, actor, target, scope, cmd.Grants, now)
 	if e != nil {
 		return e
 	}
-	now := uc.clock.Now()
 	entity := cmd.LevelID
 	return uc.transactions.Within(ctx, func(ctx context.Context) error {
 		if _, e := uc.catalog.ArticleLevelByIDForUpdate(ctx, scope); e != nil {
@@ -132,6 +133,7 @@ func (uc *UseCase) prepare(
 	a, target domain.UserID,
 	s domain.ArticleLevelID,
 	in []Grant,
+	now time.Time,
 ) ([]prepared, error) {
 	if len(in) == 0 || len(in) > MaxGrants {
 		return nil, ErrInvalidBatch
@@ -154,7 +156,7 @@ func (uc *UseCase) prepare(
 		if !permissions.AllowsScope(key, permissions.ScopeArticleLevel) || key == permissions.SystemAdmin {
 			return nil, apperror.ErrInvalidPermissionScope
 		}
-		g, e := domain.NewUserLevelPermission(target, s, id, x.Effect, a, uc.clock.Now())
+		g, e := domain.NewUserLevelPermission(target, s, id, x.Effect, a, now)
 		if e != nil {
 			return nil, e
 		}

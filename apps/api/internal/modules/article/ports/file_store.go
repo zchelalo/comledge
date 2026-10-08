@@ -11,6 +11,11 @@ type FileStore interface {
 	Create(ctx context.Context, file domain.ArticleFile) error
 	ByID(ctx context.Context, id domain.ArticleFileID) (domain.ArticleFile, error)
 	ByIDForUpdate(ctx context.Context, id domain.ArticleFileID) (domain.ArticleFile, error)
+	ByIDsForArticle(
+		ctx context.Context,
+		articleID domain.ArticleID,
+		ids []domain.ArticleFileID,
+	) ([]domain.ArticleFile, error)
 	ListByArticle(ctx context.Context, articleID domain.ArticleID, limit int32) ([]domain.ArticleFile, error)
 	ListByArticleAndIDs(
 		ctx context.Context,

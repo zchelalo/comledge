@@ -18,10 +18,21 @@ type userStore struct {
 	ports.UserStore
 	user       domain.User
 	emailOwner *domain.User
+	locked     *domain.User
 	updated    bool
 }
 
 func (store *userStore) ByID(context.Context, domain.UserID) (domain.User, error) {
+	return store.user, nil
+}
+
+func (store *userStore) ByIDForUpdate(context.Context, domain.UserID) (domain.User, error) {
+	if store.locked != nil {
+		return *store.locked, nil
+	}
+	if store.user.IsDeleted() {
+		return domain.User{}, ports.ErrUserNotFound
+	}
 	return store.user, nil
 }
 
@@ -176,6 +187,62 @@ func TestExecuteRejectsEmailOwnedByDeactivatedUser(t *testing.T) {
 	}
 	if store.updated {
 		t.Fatal("Update() was called")
+	}
+}
+
+func TestExecuteRejectsDeactivatedSelfUpdate(t *testing.T) {
+	user := userFixture(t)
+	user.SoftDelete(time.Now())
+	store := &userStore{user: user}
+	useCase := New(
+		store,
+		authorize.NewChecker(authorizationReader{}),
+		&auditAppender{},
+		transactionManager{},
+		fixedClock{now: time.Now()},
+	)
+
+	err := useCase.Execute(context.Background(), Command{
+		ActorID:       user.ID().UUID(),
+		UserID:        user.ID().UUID(),
+		FirstName:     "María",
+		FirstLastName: "García",
+	})
+	if !errors.Is(err, ports.ErrUserNotFound) {
+		t.Fatalf("error = %v, want %v", err, ports.ErrUserNotFound)
+	}
+	if store.updated {
+		t.Fatal("Update() was called for a deactivated self update")
+	}
+}
+
+func TestExecuteGatesSelfEmailChangeOnLockedRow(t *testing.T) {
+	user := userFixture(t)
+	locked := user
+	changedEmail, _ := domain.NewEmail("renamed@example.com")
+	locked.ChangeEmail(changedEmail, time.Now())
+	store := &userStore{user: user, locked: &locked}
+	requested := user.Email().String()
+	useCase := New(
+		store,
+		authorize.NewChecker(authorizationReader{}),
+		&auditAppender{},
+		transactionManager{},
+		fixedClock{now: time.Now()},
+	)
+
+	err := useCase.Execute(context.Background(), Command{
+		ActorID:       user.ID().UUID(),
+		UserID:        user.ID().UUID(),
+		Email:         &requested,
+		FirstName:     "María",
+		FirstLastName: "García",
+	})
+	if !errors.Is(err, authorize.ErrForbidden) {
+		t.Fatalf("error = %v, want %v", err, authorize.ErrForbidden)
+	}
+	if store.updated {
+		t.Fatal("Update() was called without user.manage for a concurrent email change")
 	}
 }
 

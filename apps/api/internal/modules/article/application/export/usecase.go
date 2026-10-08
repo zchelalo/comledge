@@ -3,7 +3,6 @@ package exportarticle
 import (
 	"context"
 	"encoding/json"
-	"errors"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
@@ -72,10 +71,15 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (ports.ExportedFile
 	if err != nil {
 		return ports.ExportedFile{}, err
 	}
-	if err = uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticleView); err != nil {
-		return ports.ExportedFile{}, err
-	}
-	if err = uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticleExport); err != nil {
+	canEditDraft, err := uc.authorizer.CheckArticlePermission(
+		ctx,
+		actor,
+		article,
+		articleType,
+		permissions.ArticleExport,
+		permissions.ArticleEdit,
+	)
+	if err != nil {
 		return ports.ExportedFile{}, err
 	}
 
@@ -83,13 +87,8 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (ports.ExportedFile
 	if draftID := article.DraftVersionID(); draftID != nil {
 		if !articleType.RequiresPublication() {
 			versionID = draftID
-		} else {
-			err = uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticleEdit)
-			if err == nil {
-				versionID = draftID
-			} else if !errors.Is(err, authorize.ErrForbidden) {
-				return ports.ExportedFile{}, err
-			}
+		} else if canEditDraft {
+			versionID = draftID
 		}
 	}
 	if versionID == nil {

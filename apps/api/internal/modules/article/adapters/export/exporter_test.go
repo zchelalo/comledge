@@ -15,8 +15,42 @@ import (
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	sharedpdf "github.com/zchelalo/comledge/apps/api/internal/shared/pdf"
+	sharedstorage "github.com/zchelalo/comledge/apps/api/internal/shared/storage"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 )
+
+type fileStoreStub struct {
+	ports.FileStore
+	files       []domain.ArticleFile
+	batchCalls  int
+	singleCalls int
+}
+
+func (stub *fileStoreStub) ByIDsForArticle(
+	context.Context,
+	domain.ArticleID,
+	[]domain.ArticleFileID,
+) ([]domain.ArticleFile, error) {
+	stub.batchCalls++
+	return stub.files, nil
+}
+
+func (stub *fileStoreStub) ByID(context.Context, domain.ArticleFileID) (domain.ArticleFile, error) {
+	stub.singleCalls++
+	return domain.ArticleFile{}, ports.ErrArticleFileNotFound
+}
+
+type storageStub struct {
+	sharedstorage.Storage
+	getCalls int
+	data     []byte
+}
+
+func (stub *storageStub) Get(context.Context, string, int64) (sharedstorage.Object, error) {
+	stub.getCalls++
+	return sharedstorage.Object{Data: stub.data}, nil
+}
 
 func TestExporterRendersAllFormats(t *testing.T) {
 	article, version := exportFixture(t)
@@ -70,6 +104,56 @@ func TestImageForPDFConvertsGIFAndWebPToPNG(t *testing.T) {
 				t.Fatalf("converted image is not PNG: %v", err)
 			}
 		})
+	}
+}
+
+func TestLoadImagesBatchesAndCachesRepeatedReferences(t *testing.T) {
+	paletted := image.NewPaletted(image.Rect(0, 0, 1, 1), color.Palette{color.Black, color.White})
+	paletted.SetColorIndex(0, 0, 1)
+	var pngData bytes.Buffer
+	if err := png.Encode(&pngData, paletted); err != nil {
+		t.Fatal(err)
+	}
+	articleID, _ := domain.NewArticleID(uuid.NewV7())
+	fileID, _ := domain.NewArticleFileID(uuid.NewV7())
+	uploader, _ := domain.NewUserID(uuid.NewV7())
+	now := time.Now()
+	file := domain.RehydrateArticleFile(
+		fileID,
+		articleID,
+		"image.png",
+		"articles/2026/01/01/image.png",
+		"image/png",
+		int64(pngData.Len()),
+		enums.ArticleFileStatusAvailable,
+		"s3",
+		uploader,
+		&now,
+		now,
+		now,
+		nil,
+		false,
+	)
+	files := &fileStoreStub{files: []domain.ArticleFile{file}}
+	storage := &storageStub{data: pngData.Bytes()}
+	exporter := &Exporter{files: files, storage: storage}
+	blocks := []sharedpdf.Block{
+		{Kind: sharedpdf.BlockImage, FileID: fileID.String()},
+		{Kind: sharedpdf.BlockImage, FileID: fileID.String()},
+	}
+
+	exporter.loadImages(context.Background(), articleID, blocks)
+
+	if files.batchCalls != 1 || files.singleCalls != 0 {
+		t.Fatalf("batch=%d single=%d, want 1 and 0", files.batchCalls, files.singleCalls)
+	}
+	if storage.getCalls != 1 {
+		t.Fatalf("storage Get calls = %d, want 1", storage.getCalls)
+	}
+	for index, block := range blocks {
+		if block.ImageType != "png" || len(block.ImageData) == 0 {
+			t.Fatalf("block %d was not loaded: %#v", index, block)
+		}
 	}
 }
 

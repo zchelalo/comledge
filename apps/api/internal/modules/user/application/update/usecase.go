@@ -92,25 +92,31 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if err = uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
 			return err
 		}
-	} else if email != nil {
-		current, loadErr := uc.users.ByID(ctx, target)
-		if loadErr != nil {
-			return loadErr
-		}
-		if current.Email() != *email {
-			if err = uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
-				if errors.Is(err, authorize.ErrForbidden) {
-					return authorize.ErrForbidden
-				}
-				return err
-			}
-		}
 	}
 	now := uc.clock.Now()
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
-		user, err := uc.users.ByIDForUpdateIncludingDeleted(ctx, target)
+		var user domain.User
+		if self {
+			// ByIDForUpdate excludes soft-deleted accounts, so a deactivated
+			// actor cannot keep editing a profile with a still-valid access token.
+			user, err = uc.users.ByIDForUpdate(ctx, target)
+		} else {
+			user, err = uc.users.ByIDForUpdateIncludingDeleted(ctx, target)
+		}
 		if err != nil {
 			return err
+		}
+		if self {
+			// The email gate uses the locked row so a concurrent email change
+			// cannot be bypassed by a stale pre-transaction read.
+			if email != nil && user.Email() != *email {
+				if err = uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
+					if errors.Is(err, authorize.ErrForbidden) {
+						return authorize.ErrForbidden
+					}
+					return err
+				}
+			}
 		}
 		before, err := json.Marshal(profileSnapshot(user))
 		if err != nil {

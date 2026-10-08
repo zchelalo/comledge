@@ -70,7 +70,10 @@ fully denied batches until the first visible article or SQL exhaustion. Only
 exhausting that higher safety budget returns an unavailable error, avoiding both
 unbounded database work and ambiguous empty pages with continuation cursors.
 
-Soft-deleted users and roles do not contribute permissions.
+Soft-deleted users and roles do not contribute permissions. Every authenticated
+request revalidates the account state after the access token is verified, so a
+soft-deleted or deactivated account cannot keep operating with a still-valid
+access token.
 
 `GET /users/me/capabilities` exposes the actor's effective global capabilities
 for navigation and other UI affordances. It is not an authorization boundary;

@@ -3,6 +3,7 @@ package setusertypepermissions
 import (
 	"context"
 	"encoding/json"
+	"time"
 	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
@@ -87,11 +88,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	if err = uc.authorizer.CheckGlobal(ctx, actor, permissions.ArticleTypeManage); err != nil {
 		return err
 	}
-	values, err := uc.prepare(ctx, actor, target, scope, cmd.Grants)
+	now := uc.clock.Now()
+	values, err := uc.prepare(ctx, actor, target, scope, cmd.Grants, now)
 	if err != nil {
 		return err
 	}
-	now := uc.clock.Now()
 	entity := cmd.TypeID
 	return uc.transactions.Within(ctx, func(ctx context.Context) error {
 		if _, err := uc.catalog.ArticleTypeByIDForUpdate(ctx, scope); err != nil {
@@ -141,6 +142,7 @@ func (uc *UseCase) prepare(
 	actor, target domain.UserID,
 	scope domain.ArticleTypeID,
 	input []Grant,
+	now time.Time,
 ) ([]prepared, error) {
 	if len(input) == 0 || len(input) > MaxGrants {
 		return nil, ErrInvalidBatch
@@ -163,7 +165,7 @@ func (uc *UseCase) prepare(
 		if !permissions.AllowsScope(key, permissions.ScopeArticleType) || key == permissions.SystemAdmin {
 			return nil, apperror.ErrInvalidPermissionScope
 		}
-		grant, err := domain.NewUserTypePermission(target, scope, id, item.Effect, actor, uc.clock.Now())
+		grant, err := domain.NewUserTypePermission(target, scope, id, item.Effect, actor, now)
 		if err != nil {
 			return nil, err
 		}

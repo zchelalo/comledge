@@ -2,11 +2,14 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"uuid"
 
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
+	"go.uber.org/zap"
 )
 
 const (
@@ -42,6 +45,16 @@ func (middleware *Middleware) Auth(next http.Handler) http.Handler {
 		}
 		claims, err := middleware.verifier.VerifyAccess(r.Context(), token)
 		if err != nil {
+			var appErr *apperror.Error
+			if errors.As(err, &appErr) && appErr.Kind == apperror.Unavailable {
+				LoggerFrom(r.Context()).Error(
+					"access token verification unavailable",
+					zap.String("stage", "verify_access"),
+					zap.Error(err),
+				)
+				response.WriteAppError(w, err, requestID)
+				return
+			}
 			response.WriteError(
 				w,
 				http.StatusUnauthorized,

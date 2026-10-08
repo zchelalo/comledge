@@ -6,6 +6,7 @@ import {
   requireSession,
 } from '@/app/router-guards'
 import { capabilitiesQueryKey } from '@/modules/user/application/capabilities'
+import { userQueryKey } from '@/modules/user/application/current-user'
 import { Capability } from '@/modules/user/domain/capabilities'
 import { ApiError } from '@/shared/http/api-error'
 import { queryClient } from '@/shared/query/client'
@@ -92,25 +93,50 @@ describe('requireCapability', () => {
     ])
 
     await expect(
-      requireCapability(Capability.UserManage),
+      requireCapability(Capability.UserManage, '/users'),
     ).resolves.toBeUndefined()
   })
 
   it('redirects to home when the capability is missing', async () => {
     vi.spyOn(queryClient, 'ensureQueryData').mockResolvedValue([])
 
-    await expect(requireCapability(Capability.UserManage)).rejects.toSatisfy(
-      isRedirect,
-    )
+    await expect(
+      requireCapability(Capability.UserManage, '/users'),
+    ).rejects.toSatisfy(isRedirect)
   })
 
-  it('leaves authorization to the API when capabilities are unavailable', async () => {
+  it('does not mount an administration route when capabilities are unavailable', async () => {
     vi.spyOn(queryClient, 'ensureQueryData').mockRejectedValue(
       new TypeError('capabilities unavailable'),
     )
 
     await expect(
-      requireCapability(Capability.UserManage),
-    ).resolves.toBeUndefined()
+      requireCapability(Capability.UserManage, '/users'),
+    ).rejects.toThrow(TypeError)
+  })
+
+  it('redirects to sign-in and clears the session on an unauthorized response', async () => {
+    queryClient.setQueryData(userQueryKey, { id: 'user-id' })
+    vi.spyOn(queryClient, 'ensureQueryData').mockRejectedValue(
+      new ApiError({
+        code: 'unauthorized',
+        message: 'unauthorized',
+        status: 401,
+      }),
+    )
+
+    let redirectError: unknown
+    try {
+      await requireCapability(Capability.UserManage, '/users')
+      throw new Error('expected requireCapability to redirect')
+    } catch (error) {
+      redirectError = error
+    }
+
+    expect(isRedirect(redirectError)).toBe(true)
+    expect(redirectError).toMatchObject({
+      options: { search: { redirect: '/users' }, to: '/sign-in' },
+    })
+    expect(queryClient.getQueryData(userQueryKey)).toBeUndefined()
   })
 })

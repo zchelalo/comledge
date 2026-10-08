@@ -22,6 +22,12 @@ SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, statu
 FROM article_files
 WHERE article_id = $1 AND id = ANY(sqlc.arg(file_ids)::uuid[]) AND deleted_at IS NULL;
 
+-- name: ListArticleFilesByIDsForArticle :many
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
+FROM article_files
+WHERE article_id = sqlc.arg(article_id)
+  AND id = ANY(sqlc.arg(file_ids)::uuid[]);
+
 -- name: ListStaleArticleFilesForCleanup :many
 -- Uploading rows keep the plain created_at eligibility. Errored rows only
 -- reappear after the retry cooldown. Ordering by updated_at sends a file that

@@ -24,6 +24,10 @@ type fileQueries interface {
 		context.Context,
 		articledb.ListArticleFilesByIDsParams,
 	) ([]articledb.ArticleFile, error)
+	ListArticleFilesByIDsForArticle(
+		context.Context,
+		articledb.ListArticleFilesByIDsForArticleParams,
+	) ([]articledb.ArticleFile, error)
 	ListStaleArticleFilesForCleanup(
 		context.Context,
 		articledb.ListStaleArticleFilesForCleanupParams,
@@ -70,6 +74,25 @@ func (repository *FileRepository) ByIDForUpdate(
 ) (domain.ArticleFile, error) {
 	row, err := repository.q.GetArticleFileByIDForUpdate(ctx, id.UUID())
 	return mapFileResult("article.FileRepository.ByIDForUpdate", row, err)
+}
+
+func (repository *FileRepository) ByIDsForArticle(
+	ctx context.Context,
+	articleID domain.ArticleID,
+	ids []domain.ArticleFileID,
+) ([]domain.ArticleFile, error) {
+	if len(ids) == 0 {
+		return []domain.ArticleFile{}, nil
+	}
+	rawIDs := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		rawIDs = append(rawIDs, id.UUID())
+	}
+	rows, err := repository.q.ListArticleFilesByIDsForArticle(
+		ctx,
+		articledb.ListArticleFilesByIDsForArticleParams{ArticleID: articleID.UUID(), FileIds: rawIDs},
+	)
+	return mapFiles("article.FileRepository.ByIDsForArticle", rows, err)
 }
 
 func (repository *FileRepository) ListByArticle(
