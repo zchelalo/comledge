@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"strings"
 	"sync"
 	"testing"
@@ -137,6 +138,49 @@ func TestNativeRendererEmbedsPNGImage(t *testing.T) {
 	}
 	if !bytes.HasPrefix(result, []byte("%PDF")) || !bytes.Contains(result, []byte("/Subtype /Image")) {
 		t.Fatal("expected embedded image in PDF")
+	}
+}
+
+func TestFitImageKeepsNaturalSizeAndScalesDown(t *testing.T) {
+	const tolerance = 0.01
+	width, height := fitImage(40, 20, 174, 100)
+	if math.Abs(width-10.583) > tolerance || math.Abs(height-5.292) > tolerance {
+		t.Fatalf("natural size = %.3fx%.3f, want ~10.58x5.29", width, height)
+	}
+	width, height = fitImage(4000, 2000, 174, 100)
+	if math.Abs(width-174) > tolerance || math.Abs(height-87) > tolerance {
+		t.Fatalf("wide image = %.3fx%.3f, want 174x87", width, height)
+	}
+	width, height = fitImage(1000, 4000, 174, 100)
+	if math.Abs(width-25) > tolerance || math.Abs(height-100) > tolerance {
+		t.Fatalf("tall image = %.3fx%.3f, want 25x100", width, height)
+	}
+}
+
+func TestNativeRendererDrawsSmallImageAtNaturalSize(t *testing.T) {
+	var imageBytes bytes.Buffer
+	value := image.NewRGBA(image.Rect(0, 0, 40, 20))
+	if err := png.Encode(&imageBytes, value); err != nil {
+		t.Fatal(err)
+	}
+	state := newRenderState(DefaultStyles(), "en")
+	state.pdf.SetCompression(false)
+	state.pdf.AddPage()
+	state.image(Block{
+		Kind:      BlockImage,
+		FileID:    "small",
+		ImageData: imageBytes.Bytes(),
+		ImageType: "png",
+	})
+	var output bytes.Buffer
+	if err := state.pdf.Output(&output); err != nil {
+		t.Fatal(err)
+	}
+	content := output.String()
+	// A 40x20 px image at 96 px/inch is ~10.58x5.29 mm (30x15 pt), far from the
+	// printable width, so the draw matrix must not stretch it to the page.
+	if !strings.Contains(content, "30.00000 0 0 15.00000") {
+		t.Fatalf("small image was not drawn at its natural size:\n%s", content)
 	}
 }
 

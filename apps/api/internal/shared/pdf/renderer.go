@@ -264,8 +264,14 @@ func (state *renderState) table(rows []TableRow) {
 	state.pdf.Ln(3)
 }
 
+// pdfScreenMMPerPixel renders images at their natural size assuming the common
+// 96 px/inch screen density, so a small image stays small instead of being
+// stretched to the full printable width.
+const pdfScreenMMPerPixel = 25.4 / 96.0
+
 func (state *renderState) image(block Block) {
-	if !validImageData(block.ImageData, block.ImageType) {
+	pixelsWidth, pixelsHeight, ok := imagePixelSize(block.ImageData, block.ImageType)
+	if !ok {
 		state.imagePlaceholder(block.Alt, block.ImageType)
 		return
 	}
@@ -275,16 +281,57 @@ func (state *renderState) image(block Block) {
 	if info == nil || state.pdf.Error() != nil {
 		return
 	}
-	maxWidth, maxHeight := state.width-2*state.styles.Margin, 100.0
-	width, height := maxWidth, maxWidth*info.Height()/info.Width()
-	if height > maxHeight {
-		height = maxHeight
-		width = maxHeight * info.Width() / info.Height()
-	}
+	width, height := fitImage(
+		pixelsWidth,
+		pixelsHeight,
+		state.width-2*state.styles.Margin,
+		100.0,
+	)
 	state.ensureSpace(height + 4)
 	x, y := state.styles.Margin, state.pdf.GetY()
 	state.pdf.ImageOptions(name, x, y, width, height, false, options, 0, "")
 	state.pdf.SetY(y + height + 4)
+}
+
+// fitImage preserves the aspect ratio and never enlarges an image beyond its
+// natural size; it only scales down to fit the printable width or the maximum
+// height.
+func fitImage(pixelsWidth, pixelsHeight int, maxWidth, maxHeight float64) (float64, float64) {
+	width := float64(pixelsWidth) * pdfScreenMMPerPixel
+	height := float64(pixelsHeight) * pdfScreenMMPerPixel
+	if width > maxWidth {
+		height *= maxWidth / width
+		width = maxWidth
+	}
+	if height > maxHeight {
+		width *= maxHeight / height
+		height = maxHeight
+	}
+	return width, height
+}
+
+func imagePixelSize(data []byte, imageType string) (int, int, bool) {
+	if len(data) == 0 {
+		return 0, 0, false
+	}
+	switch imageType {
+	case "png":
+		decoded, err := png.Decode(bytes.NewReader(data))
+		if err != nil {
+			return 0, 0, false
+		}
+		bounds := decoded.Bounds()
+		return bounds.Dx(), bounds.Dy(), true
+	case "jpeg":
+		decoded, err := jpeg.Decode(bytes.NewReader(data))
+		if err != nil {
+			return 0, 0, false
+		}
+		bounds := decoded.Bounds()
+		return bounds.Dx(), bounds.Dy(), true
+	default:
+		return 0, 0, false
+	}
 }
 
 func (state *renderState) imagePlaceholder(alt, imageType string) {
@@ -301,30 +348,6 @@ func (state *renderState) imagePlaceholder(alt, imageType string) {
 		state.styles.BodySize,
 		"",
 	)
-}
-
-func validImageData(data []byte, imageType string) bool {
-	if len(data) == 0 {
-		return false
-	}
-	var width, height int
-	switch imageType {
-	case "png":
-		decoded, err := png.Decode(bytes.NewReader(data))
-		if err != nil {
-			return false
-		}
-		width, height = decoded.Bounds().Dx(), decoded.Bounds().Dy()
-	case "jpeg":
-		decoded, err := jpeg.Decode(bytes.NewReader(data))
-		if err != nil {
-			return false
-		}
-		width, height = decoded.Bounds().Dx(), decoded.Bounds().Dy()
-	default:
-		return false
-	}
-	return width > 0 && height > 0
 }
 
 func (state *renderState) setFont(span Span, size float64) {
