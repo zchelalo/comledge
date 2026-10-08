@@ -4,8 +4,10 @@ import { FileUp } from 'lucide-react'
 import {
   type ChangeEvent,
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -67,6 +69,7 @@ const empty: ArticleInput = {
 }
 
 function ArticleOptionSelect({
+  disabled = false,
   id,
   label,
   onChange,
@@ -76,6 +79,7 @@ function ArticleOptionSelect({
   state,
   value,
 }: {
+  disabled?: boolean
   id: string
   label: string
   onChange: (value: string) => void
@@ -89,6 +93,7 @@ function ArticleOptionSelect({
   return (
     <Select
       id={id}
+      disabled={disabled}
       aria-label={label}
       placeholder={placeholder}
       value={value}
@@ -113,18 +118,108 @@ function ArticleOptionSelect({
   )
 }
 
+export type PendingArticleImage = {
+  file: File
+  tempId: string
+}
+
+export type ArticleSubmissionSnapshot = {
+  document: { json: JSONContent; text: string }
+  outgoing: { json: JSONContent; text: string }
+  images: PendingArticleImage[]
+}
+
 export type ArticleFormHandle = {
   openImport: () => void
+  prepareSubmission: () => ArticleSubmissionSnapshot | null
+  clearPendingImages: () => void
+  // Restores a previously submitted draft into the form without local files,
+  // used to let the person correct a rejected attempt after a reload.
+  hydrate: (input: ArticleInput) => void
+}
+
+export function resolveArticleSubmission(
+  snapshot: ArticleSubmissionSnapshot,
+  fileIdByTempId: Record<string, string>,
+): { json: JSONContent; text: string } | null {
+  const json = replaceTempImages(snapshot.document.json, fileIdByTempId)
+  if (!json) return null
+  return { json, text: snapshot.document.text }
+}
+
+export function collectArticleTempIds(node: JSONContent): Set<string> {
+  return collectTempIds(node, new Set<string>())
+}
+
+export function replaceArticleTempImages(
+  node: JSONContent,
+  fileIdByTempId: Record<string, string>,
+): JSONContent | null {
+  return replaceTempImages(node, fileIdByTempId)
+}
+
+function collectTempIds(node: JSONContent, ids: Set<string>): Set<string> {
+  if (node.type === 'image' && node.attrs?.temp_id) {
+    ids.add(node.attrs.temp_id as string)
+  }
+  for (const child of node.content ?? []) collectTempIds(child, ids)
+  return ids
+}
+
+function stripTempImages(node: JSONContent): JSONContent | null {
+  if (node.type === 'image' && node.attrs?.temp_id) return null
+  if (!node.content) return node
+  return {
+    ...node,
+    content: node.content
+      .map(stripTempImages)
+      .filter((child): child is JSONContent => child !== null),
+  }
+}
+
+function replaceTempImages(
+  node: JSONContent,
+  fileIdByTempId: Record<string, string>,
+): JSONContent | null {
+  if (node.type === 'image' && node.attrs?.temp_id) {
+    const fileId = fileIdByTempId[node.attrs.temp_id as string]
+    if (!fileId) return null
+    return {
+      ...node,
+      attrs: { ...node.attrs, file_id: fileId, temp_id: null },
+    }
+  }
+  if (!node.content) return node
+  const content: JSONContent[] = []
+  for (const child of node.content) {
+    const resolved = replaceTempImages(child, fileIdByTempId)
+    if (!resolved) return null
+    content.push(resolved)
+  }
+  return { ...node, content }
 }
 
 export const ArticleForm = forwardRef<
   ArticleFormHandle,
   {
     availabilityConfirmed: boolean
+    locked?: boolean
     onSubmit: (value: ArticleInput) => Promise<void>
+    onRetry?: () => void
     pending: boolean
+    retrying?: boolean
   }
->(function ArticleForm({ availabilityConfirmed, onSubmit, pending }, ref) {
+>(function ArticleForm(
+  {
+    availabilityConfirmed,
+    locked = false,
+    onSubmit,
+    onRetry,
+    pending,
+    retrying = false,
+  },
+  ref,
+) {
   const { t } = useTranslation(Namespace.Article)
   const form = useForm<ArticleInput>({
     defaultValues: empty,
@@ -133,9 +228,20 @@ export const ArticleForm = forwardRef<
   const editorRef = useRef<RichTextEditorHandle>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const importAttempt = useRef(0)
+  const lockedRef = useRef(false)
+  const pendingImagesRef = useRef(
+    new Map<string, { file: File; url: string }>(),
+  )
   const [importOpen, setImportOpen] = useState(false)
   const [importFailure, setImportFailure] =
     useState<MarkdownImportFailure | null>(null)
+  const [saving, setSaving] = useState(false)
+  lockedRef.current = locked || saving
+  const [previews, setPreviews] = useState<Record<string, string>>({})
+  const imageAdapter = useMemo(
+    () => ({ previews, resolve: async () => '' }),
+    [previews],
+  )
   const typeId = form.watch('article_type_id')
   const levelId = form.watch('article_level_id')
   const types = useCreatableArticleTypeSelectOptions()
@@ -148,28 +254,90 @@ export const ArticleForm = forwardRef<
     !types.isLoading &&
     !levels.isLoading &&
     !pending &&
+    !saving &&
     Boolean(typeId) &&
     Boolean(levelId)
+  const canRetry = Boolean(onRetry) && !pending && !saving
   useEffect(
     () => () => {
       importAttempt.current += 1
+      for (const value of pendingImagesRef.current.values()) {
+        URL.revokeObjectURL(value.url)
+      }
+      pendingImagesRef.current.clear()
     },
     [],
   )
+  const clearPendingImages = useCallback(() => {
+    for (const value of pendingImagesRef.current.values()) {
+      URL.revokeObjectURL(value.url)
+    }
+    pendingImagesRef.current.clear()
+    setPreviews({})
+  }, [])
   useImperativeHandle(
     ref,
     () => ({
+      clearPendingImages,
+      hydrate: (input) => {
+        clearPendingImages()
+        form.reset(input)
+      },
       openImport: () => {
+        if (lockedRef.current) return
         importAttempt.current += 1
         setImportFailure(null)
         setImportOpen(true)
       },
+      prepareSubmission: () => {
+        const document = editorRef.current?.getDocument()
+        if (!document) return null
+        const present = collectTempIds(document.json, new Set<string>())
+        return {
+          document,
+          images: Array.from(pendingImagesRef.current, ([tempId, value]) => ({
+            file: value.file,
+            tempId,
+          })).filter((image) => present.has(image.tempId)),
+          outgoing: {
+            json: stripTempImages(document.json) ?? {
+              type: 'doc',
+              content: [],
+            },
+            text: document.text,
+          },
+        }
+      },
     }),
-    [],
+    [clearPendingImages, form.reset],
   )
-  const submit = form.handleSubmit((value) => {
+  const selectArticleImage = async (
+    file: File,
+    meta: { alt: string; decorative: boolean },
+  ) => {
+    const tempId = crypto.randomUUID()
+    const url = URL.createObjectURL(file)
+    pendingImagesRef.current.set(tempId, { file, url })
+    setPreviews((current) => ({ ...current, [tempId]: url }))
+    return {
+      alt: meta.alt,
+      decorative: meta.decorative,
+      previewUrl: url,
+      tempId,
+    }
+  }
+  const submit = form.handleSubmit(async (value) => {
     if (!canSubmit) return
-    return onSubmit(value)
+    const snapshot = editorRef.current?.getDocument()
+    const cleaned = snapshot
+      ? (stripTempImages(snapshot.json) ?? { type: 'doc', content: [] })
+      : value.content_json
+    setSaving(true)
+    try {
+      await onSubmit({ ...value, content_json: cleaned })
+    } finally {
+      setSaving(false)
+    }
   })
 
   const applyImport = (value: PreparedMarkdownImport) => {
@@ -191,6 +359,7 @@ export const ArticleForm = forwardRef<
   }
 
   const importFile = async (file: File) => {
+    if (lockedRef.current) return
     const attempt = ++importAttempt.current
     setImportFailure(null)
     try {
@@ -231,6 +400,7 @@ export const ArticleForm = forwardRef<
           <InputText
             id='article-title'
             error={Boolean(form.formState.errors.title)}
+            disabled={locked || saving}
             {...form.register('title')}
           />
         </div>
@@ -239,6 +409,7 @@ export const ArticleForm = forwardRef<
           <InputText
             id='article-slug'
             error={Boolean(form.formState.errors.slug)}
+            disabled={locked || saving}
             {...form.register('slug')}
           />
         </div>
@@ -250,6 +421,7 @@ export const ArticleForm = forwardRef<
             render={({ field }) => (
               <ArticleOptionSelect
                 id='article-type'
+                disabled={locked || saving}
                 label={t('articles.form.type')}
                 placeholder={t('articles.form.select')}
                 searchPlaceholder={t('articles.select.searchType')}
@@ -272,6 +444,7 @@ export const ArticleForm = forwardRef<
             render={({ field }) => (
               <ArticleOptionSelect
                 id='article-level'
+                disabled={locked || saving}
                 label={t('articles.form.level')}
                 placeholder={t('articles.form.select')}
                 searchPlaceholder={t('articles.select.searchLevel')}
@@ -291,6 +464,7 @@ export const ArticleForm = forwardRef<
             render={({ field }) => (
               <ArticleOptionSelect
                 id='article-section'
+                disabled={locked || saving}
                 label={t('articles.form.section')}
                 placeholder={t('articles.form.noSection')}
                 searchPlaceholder={t('articles.select.searchSection')}
@@ -316,19 +490,32 @@ export const ArticleForm = forwardRef<
         render={({ field }) => (
           <RichTextEditor
             ref={editorRef}
+            editable={!saving && !locked}
+            imageAdapter={imageAdapter}
             label={t('articles.form.content')}
             content={field.value as JSONContent}
             onChange={(value) => {
               field.onChange(value.json)
               form.setValue('content_text', value.text)
             }}
+            onImageFile={saving || locked ? undefined : selectArticleImage}
           />
         )}
       />
       <div className={styles.actions}>
-        <Button type='submit' disabled={!canSubmit}>
-          {t('articles.actions.create')}
-        </Button>
+        {retrying ? (
+          <Button
+            type='button'
+            disabled={!canRetry}
+            onClick={() => onRetry?.()}
+          >
+            {t('articles.create.retry')}
+          </Button>
+        ) : (
+          <Button type='submit' disabled={!canSubmit}>
+            {t('articles.actions.create')}
+          </Button>
+        )}
       </div>
       <input
         ref={fileRef}

@@ -254,7 +254,17 @@
       "title": "Crear artículo",
       "description": "Define su clasificación y comienza un nuevo borrador.",
       "availabilityError": "No se pudo comprobar si puedes crear artículos. Tu borrador sigue aquí; reintenta antes de crearlo.",
-      "availabilityEmpty": "Ya no tienes permiso para crear con las clasificaciones disponibles. Tu borrador sigue aquí para que puedas copiarlo."
+      "availabilityEmpty": "Ya no tienes permiso para crear con las clasificaciones disponibles. Tu borrador sigue aquí para que puedas copiarlo.",
+      "partial": "El artículo de texto se creó, pero sus imágenes no se pudieron adjuntar. Puedes reintentar con el mismo botón o continuar sin ellas.",
+      "continueWithoutImages": "Continuar sin imágenes",
+      "cleanupFailed": "No se pudieron descartar algunas imágenes: siguen adjuntas al artículo. Revisa el artículo antes de continuar.",
+      "uncertain": "No pudimos confirmar si el artículo se creó (fallo de red o del servidor). Conservamos tu intento: pulsa «Reintentar» para verificarlo con la misma solicitud. No se creará un duplicado.",
+      "recovered": "Recuperamos un intento de creación anterior tras recargar. Pulsa «Reintentar» para completarlo con la misma solicitud. Las imágenes locales no se conservaron: vuelve a insertarlas si faltan.",
+      "resultUnavailable": "Este intento se creó antes de que guardáramos la respuesta original, así que no podemos devolverla sin arriesgar cambios de otro editor. Revisa la lista de artículos antes de continuar.",
+      "resultUnavailableAction": "Ver artículos",
+      "manualCheck": "No pudimos confirmar si tu artículo se creó y el servidor no revela el motivo (permisos o visibilidad). Conservamos tu intento: revisa la lista de artículos o reintenta la misma solicitud.",
+      "manualCheckAction": "Ver artículos",
+      "retry": "Reintentar"
     },
     "detail": { "description": "{{type}} · {{level}} · {{status}}" },
     "table": {

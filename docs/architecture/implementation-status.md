@@ -14,7 +14,7 @@ implemented.
 | Article/version lifecycle | Yes | Partial | Partial (create, publish, authorize) | Yes (list, create, read/edit, publish, archive, delete) |
 | Article exports (Markdown, text, PDF) | N/A | N/A | Yes | Yes (Markdown in web; text/PDF over HTTP) |
 | Markdown article import (web) | N/A | N/A | N/A | Yes (create form) |
-| Article files and object storage | Yes | Yes | Yes | Partial (HTTP) |
+| Article files and object storage | Yes | Yes | Yes | Yes (editor image insertion; HTTP for listing/deletion) |
 | Article collections and contributor credits | Yes | Yes | Yes | Partial (HTTP) |
 | Sections and catalog lists | Yes | Yes | Yes | Sections, types, and levels complete |
 | Search and cursor pagination | Partial | Partial | Partial (ACL-filtered article search) | Yes (articles and administration catalogs) |

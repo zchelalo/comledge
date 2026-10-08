@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
 import type { JSONContent } from '@tiptap/react'
 import { Save } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
@@ -10,14 +10,22 @@ import { Breadcrumbs } from '@/components/molecules/breadcrumbs'
 import { PageHeader } from '@/components/molecules/page-header'
 import { RichTextEditor } from '@/components/organisms/rich-text-editor'
 import { Namespace } from '@/i18n/namespace'
+import { articleApi } from '@/modules/article/adapters/http'
 import {
+  resolveArticleImageUrl,
+  uploadArticleImage,
   useArchiveArticleMutation,
   useArticleQuery,
   useDeleteArticleMutation,
   usePublishArticleMutation,
   useUpdateArticleMutation,
 } from '@/modules/article/application/articles'
+import type { ArticleMutationResult } from '@/modules/article/domain/types'
 import { ArticleActions } from '@/modules/article/presentation/components/article-actions'
+import {
+  collectArticleTempIds,
+  replaceArticleTempImages,
+} from '@/modules/article/presentation/components/article-form'
 import {
   CatalogACLEditor,
   emptyCatalogACLDraft,
@@ -72,6 +80,123 @@ export function ArticleDetailPage() {
       text: version.content_text,
     })
   }, [dirty, query.data])
+  const pendingImagesRef = useRef(
+    new Map<string, { file: File; url: string }>(),
+  )
+  const uploadedRef = useRef<Record<string, string>>({})
+  const [previews, setPreviews] = useState<Record<string, string>>({})
+  const imageAdapter = useMemo(
+    () =>
+      id
+        ? {
+            previews,
+            resolve: (fileId: string) => resolveArticleImageUrl(id, fileId),
+          }
+        : undefined,
+    [id, previews],
+  )
+  const onImageFile = useCallback(
+    async (file: File, meta: { alt: string; decorative: boolean }) => {
+      const tempId = crypto.randomUUID()
+      const url = URL.createObjectURL(file)
+      pendingImagesRef.current.set(tempId, { file, url })
+      setPreviews((current) => ({ ...current, [tempId]: url }))
+      revision.current += 1
+      setDirty(true)
+      return {
+        alt: meta.alt,
+        decorative: meta.decorative,
+        previewUrl: url,
+        tempId,
+      }
+    },
+    [],
+  )
+
+  useEffect(
+    () => () => {
+      for (const value of pendingImagesRef.current.values()) {
+        URL.revokeObjectURL(value.url)
+      }
+      pendingImagesRef.current.clear()
+    },
+    [],
+  )
+  const resolveContent = useCallback(
+    async (source: { json: JSONContent; text: string }) => {
+      const present = collectArticleTempIds(source.json)
+      if (present.size === 0) return source
+      const images = Array.from(
+        pendingImagesRef.current,
+        ([tempId, value]) => ({ file: value.file, tempId }),
+      ).filter((image) => present.has(image.tempId))
+      for (const image of images) {
+        if (uploadedRef.current[image.tempId]) continue
+        const uploaded = await uploadArticleImage(id, image.file)
+        uploadedRef.current[image.tempId] = uploaded.fileId
+      }
+      const json = replaceArticleTempImages(source.json, uploadedRef.current)
+      if (!json) {
+        throw new ApiError({
+          code: 'unresolved_images',
+          message: 'an image could not be attached',
+          status: 409,
+        })
+      }
+      return { json, text: source.text }
+    },
+    [id],
+  )
+  // Cleanup may remove a confirmed inline image while the editor is open. When
+  // the write reports an unavailable file, re-upload it only if its local file
+  // is still present and the endpoint confirms it is gone.
+  const recoverExpiredInlineImages = useCallback(
+    async (source: { json: JSONContent; text: string }) => {
+      const present = collectArticleTempIds(source.json)
+      let recovered = false
+      for (const tempId of present) {
+        const fileId = uploadedRef.current[tempId]
+        if (!fileId) continue
+        let missing = false
+        try {
+          await articleApi.getArticleFile(id, fileId)
+        } catch (error) {
+          if (
+            error instanceof ApiError &&
+            error.code === 'article_file_not_found'
+          ) {
+            missing = true
+          } else {
+            return false
+          }
+        }
+        if (!missing) continue
+        const local = pendingImagesRef.current.get(tempId)
+        if (!local) return false
+        const uploaded = await uploadArticleImage(id, local.file)
+        uploadedRef.current[tempId] = uploaded.fileId
+        recovered = true
+      }
+      return recovered
+    },
+    [id],
+  )
+  const releaseImages = useCallback((json: JSONContent) => {
+    const present = collectArticleTempIds(json)
+    for (const tempId of present) {
+      const value = pendingImagesRef.current.get(tempId)
+      if (value) {
+        URL.revokeObjectURL(value.url)
+        pendingImagesRef.current.delete(tempId)
+      }
+      delete uploadedRef.current[tempId]
+    }
+    setPreviews((current) => {
+      const next = { ...current }
+      for (const tempId of present) delete next[tempId]
+      return next
+    })
+  }, [])
   if (query.isLoading)
     return (
       <main className={styles.root}>
@@ -115,10 +240,17 @@ export function ArticleDetailPage() {
     }
   }
   const saveCurrent = async () => {
-    const snapshot = {
+    const atRevision = revision.current
+    const source = { json: content.json, text: content.text }
+    const baseAtStart = base.current ?? {
+      revision: detail.version.revision,
+      versionId: detail.version.id,
+    }
+    let resolved = await resolveContent(source)
+    let snapshot = {
       title,
-      content_json: content.json,
-      content_text: content.text,
+      content_json: resolved.json,
+      content_text: resolved.text,
     }
     if (
       !dirty &&
@@ -127,14 +259,31 @@ export function ArticleDetailPage() {
       snapshot.content_text === detail.version.content_text
     )
       return
-    const atRevision = revision.current
-    const result = await update.mutateAsync({
-      base: base.current ?? {
-        revision: detail.version.revision,
-        versionId: detail.version.id,
-      },
-      input: snapshot,
-    })
+    let result: ArticleMutationResult
+    try {
+      result = await update.mutateAsync({
+        base: baseAtStart,
+        input: snapshot,
+      })
+    } catch (error) {
+      if (
+        !(error instanceof ApiError) ||
+        error.code !== 'article_file_not_ready'
+      ) {
+        throw error
+      }
+      if (!(await recoverExpiredInlineImages(source))) throw error
+      resolved = await resolveContent(source)
+      snapshot = {
+        title,
+        content_json: resolved.json,
+        content_text: resolved.text,
+      }
+      result = await update.mutateAsync({
+        base: baseAtStart,
+        input: snapshot,
+      })
+    }
     if (!isDraftConfirmed(result, snapshot)) {
       throw new ApiError({
         code: 'draft_not_confirmed',
@@ -155,29 +304,47 @@ export function ArticleDetailPage() {
       })
     }
     if (revision.current === atRevision) setDirty(false)
+    releaseImages(source.json)
   }
   const publishCurrent = async () => {
     const atRevision = revision.current
+    const source = { json: content.json, text: content.text }
+    const baseAtStart = base.current ?? {
+      revision: detail.version.revision,
+      versionId: detail.version.id,
+    }
+    let resolved = await resolveContent(source)
     const changed =
       dirty ||
       title !== detail.version.title ||
-      content.text !== detail.version.content_text ||
-      !jsonEquals(content.json, detail.version.content_json)
-    const snapshot =
+      resolved.text !== detail.version.content_text ||
+      !jsonEquals(resolved.json, detail.version.content_json)
+    let snapshot =
       editable && changed
-        ? { title, content_json: content.json, content_text: content.text }
+        ? { title, content_json: resolved.json, content_text: resolved.text }
         : undefined
-    const result = await publish.mutateAsync(
-      snapshot
-        ? {
-            base: base.current ?? {
-              revision: detail.version.revision,
-              versionId: detail.version.id,
-            },
-            input: snapshot,
-          }
-        : undefined,
-    )
+    let result: ArticleMutationResult
+    try {
+      result = await publish.mutateAsync(
+        snapshot ? { base: baseAtStart, input: snapshot } : undefined,
+      )
+    } catch (error) {
+      if (
+        !snapshot ||
+        !(error instanceof ApiError) ||
+        error.code !== 'article_file_not_ready'
+      ) {
+        throw error
+      }
+      if (!(await recoverExpiredInlineImages(source))) throw error
+      resolved = await resolveContent(source)
+      snapshot = {
+        title,
+        content_json: resolved.json,
+        content_text: resolved.text,
+      }
+      result = await publish.mutateAsync({ base: baseAtStart, input: snapshot })
+    }
     if (!isPublishConfirmed(result, snapshot)) {
       throw new ApiError({
         code: 'publish_not_confirmed',
@@ -198,6 +365,7 @@ export function ArticleDetailPage() {
       })
     }
     if (revision.current === atRevision) setDirty(false)
+    if (snapshot) releaseImages(source.json)
   }
   const crumbs = [
     {
@@ -260,6 +428,7 @@ export function ArticleDetailPage() {
           <InputText
             className={styles.titleInput}
             value={title}
+            disabled={busy}
             onChange={(event) => {
               revision.current += 1
               setTitle(event.target.value)
@@ -270,7 +439,9 @@ export function ArticleDetailPage() {
         ) : null}
         <RichTextEditor
           label={t('articles.form.content')}
-          editable={editable}
+          editable={editable && !busy}
+          imageAdapter={imageAdapter}
+          onImageFile={busy ? undefined : onImageFile}
           variant={editable ? 'editor' : 'reader'}
           content={content.json}
           footer={

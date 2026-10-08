@@ -18,6 +18,7 @@ import type {
   Section,
   ServerArticleExportFormat,
 } from '@/modules/article/domain/types'
+import { ApiError } from '@/shared/http/api-error'
 import { useSelectOptions } from '@/shared/ui/use-select-options'
 
 export const articlesQueryKey = ['article', 'articles'] as const
@@ -76,6 +77,41 @@ export function downloadMarkdownArticle(
   anchor.download = `${slug}.md`
   anchor.click()
   URL.revokeObjectURL(url)
+}
+
+export async function uploadArticleImage(articleId: string, file: File) {
+  const upload = await articleApi.requestArticleFileUpload(articleId, {
+    inline_image: true,
+    mime_type: file.type,
+    original_name: file.name,
+    size_bytes: file.size,
+  })
+  const response = await fetch(upload.upload_url, {
+    body: file,
+    headers: { 'Content-Type': file.type },
+    method: 'PUT',
+  })
+  if (!response.ok) {
+    throw new ApiError({
+      code: 'upload_failed',
+      message: 'image upload failed',
+      status: response.status,
+    })
+  }
+  const confirmed = await articleApi.confirmArticleFileUpload(
+    articleId,
+    upload.id,
+  )
+  return { fileId: confirmed.id, url: confirmed.download_url ?? '' }
+}
+
+export async function resolveArticleImageUrl(
+  articleId: string,
+  fileId: string,
+) {
+  const file = await articleApi.getArticleFile(articleId, fileId)
+  if (!file.download_url) throw new Error('image unavailable')
+  return file.download_url
 }
 
 export function useArticlesQuery(options: ArticleListOptions) {
@@ -156,7 +192,8 @@ function useInvalidateArticles() {
 export function useCreateArticleMutation() {
   const invalidate = useInvalidateArticles()
   return useMutation({
-    mutationFn: (input: ArticleInput) => articleApi.createArticle(input),
+    mutationFn: (variables: { idempotencyKey?: string; input: ArticleInput }) =>
+      articleApi.createArticle(variables.input, variables.idempotencyKey),
     onSuccess: invalidate,
   })
 }

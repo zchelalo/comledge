@@ -254,7 +254,17 @@
       "title": "Create article",
       "description": "Choose its classification and begin a new draft.",
       "availabilityError": "We could not check whether you can create articles. Your draft is still here; retry before creating it.",
-      "availabilityEmpty": "You can no longer create with the available classifications. Your draft is still here so you can copy it."
+      "availabilityEmpty": "You can no longer create with the available classifications. Your draft is still here so you can copy it.",
+      "partial": "The text article was created, but its images could not be attached. You can retry with the same button or continue without them.",
+      "continueWithoutImages": "Continue without images",
+      "cleanupFailed": "Some images could not be discarded: they remain attached to the article. Review the article before continuing.",
+      "uncertain": "We could not confirm whether the article was created (network or server failure). We kept your attempt: press “Retry” to verify it with the same request. No duplicate will be created.",
+      "recovered": "We recovered an earlier creation attempt after a reload. Press “Retry” to finish it with the same request. Local images were not kept: re-insert them if they are missing.",
+      "resultUnavailable": "This attempt was created before we stored the original response, so we cannot return it without risking another editor's changes. Review the article list before continuing.",
+      "resultUnavailableAction": "View articles",
+      "manualCheck": "We could not confirm whether your article was created and the server does not reveal why (permissions or visibility). We kept your attempt: review the article list or retry the same request.",
+      "manualCheckAction": "View articles",
+      "retry": "Retry"
     },
     "detail": { "description": "{{type}} · {{level}} · {{status}}" },
     "table": {

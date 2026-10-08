@@ -243,3 +243,34 @@ export type ArticleListOptions = {
 
 export type ArticleExportFormat = 'markdown' | 'pdf' | 'plain_text'
 export type ServerArticleExportFormat = Exclude<ArticleExportFormat, 'markdown'>
+
+export const articleFileSchema = z.object({
+  id: z.string(),
+  article_id: z.string(),
+  original_name: z.string(),
+  mime_type: z.string(),
+  size_bytes: z.number(),
+  status: z.enum(['uploading', 'available', 'error', 'deleted']),
+  uploaded_by: z.string(),
+  uploaded_at: z.string().nullable().optional(),
+  created_at: z.string(),
+  download_url: z.string().optional(),
+  expires_at: z.string().optional(),
+})
+
+export type ArticleFile = z.infer<typeof articleFileSchema>
+
+export const articleUploadSchema = z.object({
+  id: z.string(),
+  upload_url: z.string(),
+  expires_at: z.string(),
+})
+
+export type ArticleUpload = z.infer<typeof articleUploadSchema>
+
+export type ArticleFileUploadInput = {
+  original_name: string
+  mime_type: string
+  size_bytes: number
+  inline_image?: boolean
+}

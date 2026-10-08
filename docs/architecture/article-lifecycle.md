@@ -32,6 +32,44 @@ base fixed while they have unsaved changes and refresh instead of retrying, so a
 stale view can never overwrite a newer draft. Publishing without a body promotes
 the current draft and does not require the precondition.
 
+Creation accepts an optional `Idempotency-Key` header. The attempt is reserved
+in the same transaction as the article, its initial version, and the audit
+event, and the immutable JSON snapshot of that original response is stored in
+the same transaction. Repeating the same actor, key, and body returns that
+snapshot instead of creating a second article, while reusing the key with a
+different body is rejected as `idempotency_conflict`. The snapshot keeps a
+replay from returning a later, mutable revision of the draft as if it were the
+original response, which could otherwise be used to overwrite another editor's
+work. The body hash is computed from the validated, normalized fields (canonical
+JSON, versioned algorithm), so equivalent serializations of the same request
+match. A replay is authorized by the current visibility of the stored article
+(`article.view`), not by `article.create`: losing the permission to create must
+not prevent recovering a creation that already happened. Attempts persisted
+before snapshots existed cannot reconstruct the original response
+without risking the same overwrite, so they answer
+`idempotency_result_unavailable` instead of the current draft; there is no
+backfill. Requests without the header keep the previous behavior.
+
+The web treats a transport failure or server error on creation as an
+*uncertain* outcome: it freezes the form and retries the exact same key and
+body, so a response lost after the database commit cannot create a duplicate.
+Before starting the POST it persists the key and the exact request body (never
+files, binaries, or signed URLs) in `sessionStorage`, associated with the
+authenticated actor. If the response is lost and the person reloads, the stored
+attempt is recovered, the form stays frozen, and retrying uses the original key
+and body. Only an error the server answers by rolling back the create
+transaction — invalid input such as `invalid_slug`, `invalid_title`, or
+`invalid_idempotency_key`, or a missing level or section that is re-checked
+before the write — proves that no article was created and clears the stored
+attempt. A recovered attempt restores its saved text into the form so the person
+can correct the rejected field, but never the local files. A rejection that
+could follow a committed creation — a lost permission, an article that is no
+longer visible, a missing article type, or an unexpected conflict — keeps the
+key and offers a manual check instead. Because local files do not survive a
+reload, a recovered attempt replays the stored request and does not apply old
+inline content over a draft that another editor may have advanced; missing
+images must be re-inserted.
+
 ## Optional publication
 
 For `requires_publication=false`:
@@ -131,5 +169,64 @@ configured maximum. The confirmed metadata stores the real object size rather
 than the client-declared size. Listing and download URL generation require
 `article.view`; requesting, confirming, and deleting files additionally require
 `article.edit`. File deletion is soft deletion in PostgreSQL and object deletion
-in storage. Unconfirmed uploads older than the configured TTL are marked as
-errors and removed by the cleanup worker.
+in storage; a file referenced by any retained version, including a draft, cannot
+be deleted and returns an `article_file_referenced` conflict. Unconfirmed
+uploads older than the configured TTL are marked as errors and removed by the
+cleanup worker.
+
+Editors insert images from the toolbar. An image node stores the internal
+attachment in `attrs.file_id` and its alternative text in `attrs.alt`; signed
+download URLs and local `blob:` previews are used only for rendering and are
+never persisted to `content_json`. Inserting an image asks for alternative text
+or marks it decorative, and both attributes can be edited later without
+re-uploading the file. The reader and editor resolve each `file_id` through the
+authenticated file endpoint.
+
+Uploads requested for inline insertion are marked as such; the classification is
+stored with the file and is never inferred from the name, mime type, or client
+state. A confirmed inline image that is older than the inline orphan grace and
+is not referenced by any retained version is removed even when the tab that
+created it is gone, while referenced images, normal attachments, and recent
+uploads are preserved. Unconfirmed uploads keep the short abandoned-upload TTL
+(one hour by default); the confirmed inline grace is separate and longer (seven
+days by default) and is measured from the moment the file was confirmed, so a
+late confirmation is not immediately eligible. Cleanup locks the article before
+the file, re-checks the reference under that lock, and moves the file to a
+recoverable state before deleting the object, so a storage failure is retried on
+a later run. A failure while deleting one object never stops the other
+candidates: the worker continues, reports every failure, and counts only the
+deletions that actually finished. A file whose object deletion keeps failing is
+deferred by a short retry cooldown and ordered behind candidates that were not
+attempted recently, so a permanently failing object is retried without regaining
+the front of the queue and starving the rest. Content updates and content-bearing
+publications also verify, inside their transaction, that every referenced file
+is an available file of that article; a write cannot attach a reference to a
+file that cleanup is removing.
+
+References are compared on their normalized UUID form, so a valid reference
+written in uppercase, without hyphens, or wrapped in braces still counts as a
+reference and keeps the file; historical versions are never rewritten. When a
+write reports that an inline file is no longer available, the editor re-uploads
+it only if the local file is still present and the file endpoint confirms it is
+gone, then retries the write once with the same version precondition; an
+uncertain answer never triggers a re-upload.
+
+During article creation a selected image stays local until the article exists:
+the text is created first, the file is uploaded and attached to the new article,
+and the resulting document is saved as the initial draft. The client takes a
+single immutable snapshot when submitting, uploads only images still present in
+the document, and never sends an unresolved temporary node. Uploading files and
+saving the document are independent steps: a retry uploads only missing files
+and still saves the document when the first save did not succeed. If a later
+phase fails, the created article is preserved and the retry reuses it instead of
+creating a second article. Before reporting a save as failed, the client reads
+the article back and compares its content, so a lost response is not mistaken
+for a failure and the attached files are not discarded. Discarding an image
+reports a cleanup failure instead of claiming success when the API refuses to
+delete a referenced file. In an existing article, a selected image is uploaded
+only when the document is saved, so undo, removal, or leaving without saving does
+not leave an unattached object. A local file remains associated with its
+temporary image while undo can still restore it, and is released when the
+creation or edit session ends. Markdown import still rejects embedded images
+because a relative path does not provide the private file; exporting Markdown
+references internal images by `file_id` and does not embed the binaries.

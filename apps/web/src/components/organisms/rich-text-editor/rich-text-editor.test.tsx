@@ -224,6 +224,101 @@ describe('RichTextEditor hydration', () => {
     )
   })
 
+  it('shows grouped block and inline code actions', async () => {
+    await act(async () => {
+      root.render(<RichTextEditor label='content' />)
+    })
+    const toolbar = container.querySelector('[role="toolbar"]')
+    const buttons = Array.from(toolbar?.querySelectorAll('button') ?? [])
+    const block = buttons.findIndex(
+      (button) => button.getAttribute('aria-label') === 'Bloque de código',
+    )
+    const inline = buttons.findIndex(
+      (button) => button.getAttribute('aria-label') === 'Código en línea',
+    )
+    expect(block).toBeGreaterThanOrEqual(0)
+    expect(inline).toBe(block + 1)
+  })
+
+  it('inserts an image node through the image callback', async () => {
+    const onImageFile = vi.fn().mockResolvedValue({
+      alt: 'photo',
+      decorative: false,
+      tempId: 'temp-1',
+    })
+    const ref = createRef<RichTextEditorHandle>()
+    await act(async () => {
+      root.render(
+        <RichTextEditor ref={ref} label='content' onImageFile={onImageFile} />,
+      )
+    })
+    const input = container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File(['x'], 'photo.png', { type: 'image/png' })],
+    })
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    const dialog = document.querySelector('[role="dialog"]')
+    if (!dialog) throw new Error('image dialog did not open')
+    const altInput = dialog.querySelector(
+      'input:not([type="checkbox"])',
+    ) as HTMLInputElement
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )?.set
+    await act(async () => {
+      setter?.call(altInput, 'photo')
+      altInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const insertButton = Array.from(
+      document.querySelectorAll('[role="dialog"] button'),
+    ).find((button) => button.textContent === 'Insertar imagen')
+    await act(async () => {
+      insertButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(onImageFile).toHaveBeenCalledWith(
+      expect.any(File),
+      expect.objectContaining({ alt: 'photo', decorative: false }),
+    )
+    const doc = ref.current?.getDocument()
+    expect(doc?.json.content?.[0]).toMatchObject({
+      type: 'image',
+      attrs: { alt: 'photo', temp_id: 'temp-1' },
+    })
+  })
+
+  it('requires alternative text or a decorative image', async () => {
+    const onImageFile = vi.fn()
+    await act(async () => {
+      root.render(<RichTextEditor label='content' onImageFile={onImageFile} />)
+    })
+    const input = container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File(['x'], 'photo.png', { type: 'image/png' })],
+    })
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    const insertButton = Array.from(
+      document.querySelectorAll('[role="dialog"] button'),
+    ).find((button) => button.textContent === 'Insertar imagen')
+    await act(async () => {
+      insertButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(onImageFile).not.toHaveBeenCalled()
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'Describe la imagen',
+    )
+  })
+
   it('does not auto-detect a language for unlabeled code', async () => {
     await act(async () => {
       root.render(<RichTextEditor content={plainCode} label='content' />)

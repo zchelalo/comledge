@@ -42,6 +42,12 @@
   "editorCode": "Bloque de código",
   "editorCodeLanguage": "Lenguaje del código",
   "editorCodeLanguagePlain": "Texto sin formato",
+  "editorImage": "Imagen",
+  "editorImageFailed": "No se pudo cargar la imagen",
+  "editorImageAlt": "Texto alternativo",
+  "editorImageDecorative": "Imagen decorativa",
+  "editorImageAltRequired": "Describe la imagen o márcala como decorativa.",
+  "editorImageInsert": "Insertar imagen",
   "editorUndo": "Deshacer",
   "editorRedo": "Rehacer",
   "permissions": {

@@ -29,6 +29,7 @@ import {
   Bold,
   Code2,
   Highlighter,
+  ImagePlus,
   Italic,
   Link2,
   List,
@@ -37,12 +38,14 @@ import {
   Minus,
   Quote,
   Redo2,
+  SquareCode,
   Strikethrough,
   Table2,
   Underline as UnderlineIcon,
   Undo2,
 } from 'lucide-react'
 import {
+  type ChangeEvent,
   forwardRef,
   type ReactNode,
   useEffect,
@@ -53,6 +56,14 @@ import {
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
+import { Text } from '@/components/atoms/text'
+import { Dialog } from '@/components/molecules/dialog'
+import {
+  ArticleImage,
+  type ArticleImageAdapter,
+  ArticleImageContext,
+  type ArticleImageInsert,
+} from '@/components/organisms/rich-text-editor/article-image'
 import { CodeBlockView } from '@/components/organisms/rich-text-editor/code-block-view'
 import { Namespace } from '@/i18n/namespace'
 import styles from './rich-text-editor.module.css'
@@ -75,6 +86,7 @@ export type MarkdownParseResult =
 export type RichTextEditorHandle = {
   parseMarkdown: (markdown: string) => MarkdownParseResult
   appendDocument: (content: JSONContent) => { json: JSONContent; text: string }
+  getDocument: () => { json: JSONContent; text: string }
 }
 
 // Only the grammars the language selector offers, to keep the bundle small.
@@ -103,8 +115,13 @@ type RichTextEditorProps = {
   content?: JSONContent
   editable?: boolean
   footer?: ReactNode
+  imageAdapter?: ArticleImageAdapter
   label: string
   onChange?: (value: { json: JSONContent; text: string }) => void
+  onImageFile?: (
+    file: File,
+    meta: { alt: string; decorative: boolean },
+  ) => Promise<ArticleImageInsert | null>
   onMarkdownChange?: (markdown: string) => void
   variant?: 'editor' | 'reader'
 }
@@ -139,8 +156,10 @@ export const RichTextEditor = forwardRef<
     content = emptyDocument,
     editable = true,
     footer,
+    imageAdapter,
     label,
     onChange,
+    onImageFile,
     onMarkdownChange,
     variant = 'editor',
   },
@@ -150,6 +169,12 @@ export const RichTextEditor = forwardRef<
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkHref, setLinkHref] = useState('')
   const hydrated = useRef(false)
+  const imageInput = useRef<HTMLInputElement>(null)
+  const imagePosition = useRef<number | null>(null)
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [imageAlt, setImageAlt] = useState('')
+  const [imageDecorative, setImageDecorative] = useState(false)
+  const [imageAltError, setImageAltError] = useState(false)
   const editor = useEditor({
     content,
     editable,
@@ -159,6 +184,7 @@ export const RichTextEditor = forwardRef<
         heading: { levels: [1, 2, 3] },
       }),
       CodeBlock,
+      ArticleImage,
       Highlight,
       TaskList,
       TaskItem.configure({ nested: false }),
@@ -219,6 +245,10 @@ export const RichTextEditor = forwardRef<
         onMarkdownChange?.(editor.getMarkdown())
         return { json: editor.getJSON(), text: editor.getText() }
       },
+      getDocument: () =>
+        editor
+          ? { json: editor.getJSON(), text: editor.getText() }
+          : { json: emptyDocument, text: '' },
     }),
     [editor, onMarkdownChange],
   )
@@ -274,10 +304,16 @@ export const RichTextEditor = forwardRef<
       run: () => editor.chain().focus().toggleBlockquote().run(),
     },
     {
-      content: <Code2 />,
+      content: <SquareCode />,
       label: t('editorCodeBlock'),
       active: editor.isActive('codeBlock'),
       run: () => editor.chain().focus().toggleCodeBlock().run(),
+    },
+    {
+      content: <Code2 />,
+      label: t('editorInlineCode'),
+      active: editor.isActive('code'),
+      run: () => editor.chain().focus().toggleCode().run(),
     },
     {
       content: <Minus />,
@@ -315,10 +351,13 @@ export const RichTextEditor = forwardRef<
       run: () => editor.chain().focus().toggleHighlight().run(),
     },
     {
-      content: '</>',
-      label: t('editorInlineCode'),
-      active: editor.isActive('code'),
-      run: () => editor.chain().focus().toggleCode().run(),
+      content: <ImagePlus />,
+      label: t('editorImage'),
+      disabled: !onImageFile,
+      run: () => {
+        imagePosition.current = editor.state.selection.from
+        imageInput.current?.click()
+      },
     },
     {
       content: <Link2 />,
@@ -360,6 +399,52 @@ export const RichTextEditor = forwardRef<
     else editor.chain().focus().unsetLink().run()
     setLinkOpen(false)
   }
+  const selectImage = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setImageAlt('')
+    setImageDecorative(false)
+    setImageAltError(false)
+    setImageFile(file)
+  }
+  const cancelImage = () => {
+    setImageFile(null)
+    setImageAltError(false)
+  }
+  const confirmImage = async () => {
+    if (!imageFile || !onImageFile) return
+    const alt = imageAlt.trim()
+    if (!imageDecorative && alt === '') {
+      setImageAltError(true)
+      return
+    }
+    const file = imageFile
+    const meta = {
+      alt: imageDecorative ? '' : alt,
+      decorative: imageDecorative,
+    }
+    setImageFile(null)
+    setImageAltError(false)
+    try {
+      const inserted = await onImageFile(file, meta)
+      if (!inserted) return
+      const node = {
+        type: 'image',
+        attrs: {
+          alt: meta.alt,
+          decorative: meta.decorative,
+          file_id: inserted.fileId ?? null,
+          temp_id: inserted.tempId ?? null,
+        },
+      }
+      const position = imagePosition.current
+      if (position === null) editor.chain().focus().insertContent(node).run()
+      else editor.chain().focus().insertContentAt(position, node).run()
+    } finally {
+      imagePosition.current = null
+    }
+  }
   return (
     <section
       className={`${styles.root} ${variant === 'reader' ? styles.reader : ''}`}
@@ -396,9 +481,60 @@ export const RichTextEditor = forwardRef<
               <Button onClick={applyLink}>{t('editorApplyLink')}</Button>
             </div>
           ) : null}
+          <input
+            ref={imageInput}
+            hidden
+            type='file'
+            accept='image/png,image/jpeg,image/gif,image/webp'
+            onChange={selectImage}
+          />
+          <Dialog
+            open={imageFile !== null}
+            onClose={cancelImage}
+            title={t('editorImage')}
+            description={t('editorImageAlt')}
+          >
+            <div className={styles.imageDialog}>
+              <InputText
+                aria-label={t('editorImageAlt')}
+                disabled={imageDecorative}
+                error={imageAltError}
+                placeholder={t('editorImageAlt')}
+                value={imageAlt}
+                onChange={(event) => {
+                  setImageAlt(event.target.value)
+                  setImageAltError(false)
+                }}
+              />
+              <label className={styles.imageDecorative}>
+                <input
+                  type='checkbox'
+                  checked={imageDecorative}
+                  onChange={(event) => {
+                    setImageDecorative(event.target.checked)
+                    setImageAltError(false)
+                  }}
+                />
+                {t('editorImageDecorative')}
+              </label>
+              {imageAltError ? (
+                <Text role='alert'>{t('editorImageAltRequired')}</Text>
+              ) : null}
+            </div>
+            <div className={styles.imageDialogActions}>
+              <Button appearance='outlined' type='button' onClick={cancelImage}>
+                {t('close')}
+              </Button>
+              <Button type='button' onClick={() => void confirmImage()}>
+                {t('editorImageInsert')}
+              </Button>
+            </div>
+          </Dialog>
         </>
       ) : null}
-      <EditorContent editor={editor} className={styles.content} />
+      <ArticleImageContext.Provider value={imageAdapter ?? null}>
+        <EditorContent editor={editor} className={styles.content} />
+      </ArticleImageContext.Provider>
       {footer ? <footer className={styles.footer}>{footer}</footer> : null}
     </section>
   )

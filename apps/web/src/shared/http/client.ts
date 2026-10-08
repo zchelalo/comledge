@@ -7,6 +7,7 @@ type RequestOptions = {
   path: string
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
+  idempotencyKey?: string
   signal?: AbortSignal
   skipAuthRefresh?: boolean
 }
@@ -57,6 +58,9 @@ async function fetchWithAuth(
       ...(options.body === undefined
         ? {}
         : { 'Content-Type': 'application/json' }),
+      ...(options.idempotencyKey
+        ? { 'Idempotency-Key': options.idempotencyKey }
+        : {}),
     },
     method: options.method ?? 'GET',
     signal: options.signal,

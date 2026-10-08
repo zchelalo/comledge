@@ -7,6 +7,8 @@ import type { MarkdownParseResult } from '@/components/organisms/rich-text-edito
 import {
   ArticleForm,
   type ArticleFormHandle,
+  type ArticleSubmissionSnapshot,
+  resolveArticleSubmission,
 } from '@/modules/article/presentation/components/article-form'
 import type { PreparedMarkdownImport } from '@/modules/article/presentation/utils/markdown-import'
 import type { SelectOptionsController } from '@/shared/ui/use-select-options'
@@ -168,7 +170,7 @@ describe('ArticleForm create action', () => {
 
   async function selectFile(name: string, content: string) {
     const input = container.querySelector(
-      'input[type="file"]',
+      'input[type="file"][accept^=".md"]',
     ) as HTMLInputElement
     Object.defineProperty(input, 'files', {
       configurable: true,
@@ -433,5 +435,148 @@ describe('ArticleForm create action', () => {
 
     await dispatchSubmit()
     expect(onSubmit).not.toHaveBeenCalled()
+  })
+})
+
+describe('locked article form', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    ;(
+      globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true
+    prepareState.impl = null
+    queryState.types = controller([{ label: 'Type 01', value: 'type-1' }])
+    queryState.levels = controller([{ label: 'Level 01', value: 'level-1' }])
+    queryState.sections = controller([])
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+    for (const layer of document.querySelectorAll('[data-select-layer]')) {
+      layer.remove()
+    }
+  })
+
+  it('disables editing while the retry action invokes the operation', async () => {
+    const onSubmit = vi.fn()
+    const onRetry = vi.fn()
+    await act(async () => {
+      root.render(
+        <ArticleForm
+          ref={formRef}
+          availabilityConfirmed
+          onSubmit={onSubmit}
+          pending={false}
+        />,
+      )
+    })
+    await flush()
+    await click(container.querySelector('button[aria-label="Tipo"]') as Element)
+    await click(
+      Array.from(document.querySelectorAll('[role="option"]')).find((option) =>
+        option.textContent?.includes('Type 01'),
+      ) as Element,
+    )
+    await click(
+      container.querySelector('button[aria-label="Nivel"]') as Element,
+    )
+    await click(
+      Array.from(document.querySelectorAll('[role="option"]')).find((option) =>
+        option.textContent?.includes('Level 01'),
+      ) as Element,
+    )
+
+    await act(async () => {
+      root.render(
+        <ArticleForm
+          ref={formRef}
+          availabilityConfirmed
+          locked
+          onSubmit={onSubmit}
+          onRetry={onRetry}
+          pending={false}
+          retrying
+        />,
+      )
+    })
+    await flush()
+
+    expect(
+      (container.querySelector('#article-title') as HTMLInputElement).disabled,
+    ).toBe(true)
+    expect(
+      (
+        container.querySelector(
+          'button[aria-label="Tipo"]',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
+    expect(container.querySelector('button[type="submit"]')).toBeNull()
+
+    const retry = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Reintentar',
+    ) as HTMLButtonElement
+    expect(retry.disabled).toBe(false)
+    await click(retry)
+    expect(onRetry).toHaveBeenCalledTimes(1)
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('keeps retry available when creation options are unavailable', async () => {
+    const onRetry = vi.fn()
+    queryState.types = { ...controller([]), isError: true }
+    await act(async () => {
+      root.render(
+        <ArticleForm
+          ref={formRef}
+          availabilityConfirmed
+          locked
+          onSubmit={vi.fn()}
+          onRetry={onRetry}
+          pending={false}
+          retrying
+        />,
+      )
+    })
+    await flush()
+
+    const retry = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Reintentar',
+    ) as HTMLButtonElement
+    expect(retry.disabled).toBe(false)
+    await click(retry)
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('resolveArticleSubmission', () => {
+  const snapshot: ArticleSubmissionSnapshot = {
+    document: {
+      json: {
+        type: 'doc',
+        content: [{ type: 'image', attrs: { temp_id: 'temp-1' } }],
+      },
+      text: '',
+    },
+    images: [{ file: new File(['x'], 'photo.png'), tempId: 'temp-1' }],
+    outgoing: { json: { type: 'doc', content: [] }, text: '' },
+  }
+
+  it('refuses to resolve while a temporary image has no file id', () => {
+    expect(resolveArticleSubmission(snapshot, {})).toBeNull()
+  })
+
+  it('replaces the temporary node with the persisted file id', () => {
+    const resolved = resolveArticleSubmission(snapshot, { 'temp-1': 'file-1' })
+    expect(resolved?.json.content?.[0]).toMatchObject({
+      type: 'image',
+      attrs: { file_id: 'file-1', temp_id: null },
+    })
   })
 })

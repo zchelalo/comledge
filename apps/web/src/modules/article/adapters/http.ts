@@ -1,16 +1,21 @@
 import {
   type ArticleContentBase,
   type ArticleContentInput,
+  type ArticleFile,
+  type ArticleFileUploadInput,
   type ArticleInput,
   type ArticleLevelInput,
   type ArticleListOptions,
   type ArticleMutationResult,
   type ArticleTypeInput,
+  type ArticleUpload,
   articleDetailSchema,
+  articleFileSchema,
   articleLevelSchema,
   articleListItemSchema,
   articleSchema,
   articleTypeSchema,
+  articleUploadSchema,
   articleVersionSchema,
   catalogACLSchema,
   catalogPermissionSchema,
@@ -91,13 +96,54 @@ export const articleApi = {
     })
     return articleDetailSchema.parse(envelope.data)
   },
-  async createArticle(input: ArticleInput) {
+  async createArticle(input: ArticleInput, idempotencyKey?: string) {
     const envelope = await apiRequest<{ article: unknown; version: unknown }>({
       body: input,
+      idempotencyKey,
       method: 'POST',
       path: '/api/v1/articles',
     })
-    return articleDetailSchema.shape.article.parse(envelope.data?.article)
+    return parseArticleMutation(envelope.data)
+  },
+  async requestArticleFileUpload(
+    articleId: string,
+    input: ArticleFileUploadInput,
+  ): Promise<ArticleUpload> {
+    const envelope = await apiRequest<unknown>({
+      body: input,
+      method: 'POST',
+      path: `/api/v1/articles/${articleId}/files`,
+    })
+    return articleUploadSchema.parse(envelope.data)
+  },
+  async confirmArticleFileUpload(
+    articleId: string,
+    fileId: string,
+    status: 'available' | 'error' = 'available',
+  ): Promise<ArticleFile> {
+    const envelope = await apiRequest<unknown>({
+      body: { status },
+      method: 'POST',
+      path: `/api/v1/articles/${articleId}/files/${fileId}/confirm`,
+    })
+    return articleFileSchema.parse(envelope.data)
+  },
+  async getArticleFile(
+    articleId: string,
+    fileId: string,
+    signal?: AbortSignal,
+  ): Promise<ArticleFile> {
+    const envelope = await apiRequest<unknown>({
+      path: `/api/v1/articles/${articleId}/files/${fileId}`,
+      signal,
+    })
+    return articleFileSchema.parse(envelope.data)
+  },
+  async deleteArticleFile(articleId: string, fileId: string) {
+    await apiRequest({
+      method: 'DELETE',
+      path: `/api/v1/articles/${articleId}/files/${fileId}`,
+    })
   },
   async updateArticle(
     id: string,

@@ -42,6 +42,12 @@
   "editorCode": "Code block",
   "editorCodeLanguage": "Code language",
   "editorCodeLanguagePlain": "Plain text",
+  "editorImage": "Image",
+  "editorImageFailed": "The image could not be loaded",
+  "editorImageAlt": "Alternative text",
+  "editorImageDecorative": "Decorative image",
+  "editorImageAltRequired": "Describe the image or mark it as decorative.",
+  "editorImageInsert": "Insert image",
   "editorUndo": "Undo",
   "editorRedo": "Redo",
   "permissions": {

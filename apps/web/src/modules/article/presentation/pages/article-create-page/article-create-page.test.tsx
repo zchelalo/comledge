@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import type { SelectOption } from '@/components/molecules/select/types'
 import { ArticleCreatePage } from '@/modules/article/presentation/pages/article-create-page'
+import { ApiError } from '@/shared/http/api-error'
 import type { SelectOptionsController } from '@/shared/ui/use-select-options'
 
 const router = vi.hoisted(() => ({ navigate: vi.fn() }))
@@ -14,15 +15,25 @@ const queryState = vi.hoisted(() => ({
   types: null as unknown as SelectOptionsController,
 }))
 
+const createState = vi.hoisted(() => ({ mutateAsync: vi.fn() }))
+
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => router.navigate,
 }))
 
 vi.mock('@/modules/article/application/articles', () => ({
+  uploadArticleImage: vi.fn(),
   useArticleSectionSelectOptions: () => queryState.sections,
-  useCreateArticleMutation: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useCreateArticleMutation: () => ({
+    isPending: false,
+    mutateAsync: createState.mutateAsync,
+  }),
   useCreatableArticleLevelSelectOptions: () => queryState.levels,
   useCreatableArticleTypeSelectOptions: () => queryState.types,
+}))
+
+vi.mock('@/modules/user/application/current-user', () => ({
+  useCurrentUserQuery: () => ({ data: { id: 'user-1' } }),
 }))
 
 function controller(options: SelectOption[]): SelectOptionsController {
@@ -63,6 +74,34 @@ async function click(element: Element) {
   })
 }
 
+function seedStoredAttempt() {
+  window.sessionStorage.setItem(
+    'article.create.attempt.user-1',
+    JSON.stringify({
+      version: 1,
+      actorId: 'user-1',
+      idempotencyKey: 'key-1',
+      input: {
+        title: 'Recovered',
+        slug: 'recovered',
+        article_type_id: 'type-1',
+        article_level_id: 'level-1',
+        section_id: null,
+        content_json: { type: 'doc', content: [] },
+        content_text: '',
+      },
+      uploaded: {},
+      contentSaved: false,
+    }),
+  )
+}
+
+function retryButton(container: HTMLElement) {
+  return Array.from(container.querySelectorAll('button')).find((button) =>
+    button.textContent?.includes('Reintentar'),
+  )
+}
+
 describe('ArticleCreatePage draft retention', () => {
   let container: HTMLDivElement
   let root: Root
@@ -72,6 +111,8 @@ describe('ArticleCreatePage draft retention', () => {
       globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
     router.navigate.mockClear()
+    createState.mutateAsync.mockReset()
+    window.sessionStorage.clear()
     queryState.types = controller([{ label: 'Type 01', value: 'type-1' }])
     queryState.levels = controller([{ label: 'Level 01', value: 'level-1' }])
     queryState.sections = controller([])
@@ -127,6 +168,172 @@ describe('ArticleCreatePage draft retention', () => {
     ).toBe('Draft title')
     expect(container.querySelector('[role="status"]')).not.toBeNull()
     expect(router.navigate).not.toHaveBeenCalled()
+  })
+
+  it('recovers a stored creation attempt after a reload and locks the form', async () => {
+    seedStoredAttempt()
+    await act(async () => {
+      root.render(<ArticleCreatePage />)
+    })
+    await flush()
+
+    expect(container.textContent).toContain('Recuperamos')
+    expect(container.textContent).toContain('Reintentar')
+    expect(container.querySelector('button[type="submit"]')).toBeNull()
+  })
+
+  it('keeps the stored attempt when a rejection may hide a confirmed creation', async () => {
+    seedStoredAttempt()
+    createState.mutateAsync.mockRejectedValue(
+      new ApiError({ code: 'forbidden', message: 'no', status: 403 }),
+    )
+    await act(async () => {
+      root.render(<ArticleCreatePage />)
+    })
+    await flush()
+
+    await click(retryButton(container) as Element)
+    await flush()
+
+    expect(container.textContent).toContain('No pudimos confirmar')
+    expect(
+      window.sessionStorage.getItem('article.create.attempt.user-1'),
+    ).not.toBeNull()
+  })
+
+  it('clears the stored attempt only for a definite input rejection', async () => {
+    seedStoredAttempt()
+    createState.mutateAsync.mockRejectedValue(
+      new ApiError({ code: 'invalid_slug', message: 'bad', status: 400 }),
+    )
+    await act(async () => {
+      root.render(<ArticleCreatePage />)
+    })
+    await flush()
+
+    await click(retryButton(container) as Element)
+    await flush()
+
+    expect(
+      window.sessionStorage.getItem('article.create.attempt.user-1'),
+    ).toBeNull()
+  })
+
+  it('restores the draft text when a corrected rejection unlocks a recovered attempt', async () => {
+    seedStoredAttempt()
+    createState.mutateAsync.mockRejectedValue(
+      new ApiError({
+        code: 'article_level_not_found',
+        message: 'gone',
+        status: 404,
+      }),
+    )
+    await act(async () => {
+      root.render(<ArticleCreatePage />)
+    })
+    await flush()
+
+    await click(retryButton(container) as Element)
+    await flush()
+
+    expect(
+      window.sessionStorage.getItem('article.create.attempt.user-1'),
+    ).toBeNull()
+    expect(
+      (container.querySelector('#article-title') as HTMLInputElement).value,
+    ).toBe('Recovered')
+    expect(
+      (container.querySelector('#article-slug') as HTMLInputElement).value,
+    ).toBe('recovered')
+    expect(container.querySelector('button[type="submit"]')).not.toBeNull()
+  })
+
+  it('unlocks a recovered attempt when the selected section is gone', async () => {
+    seedStoredAttempt()
+    createState.mutateAsync.mockRejectedValue(
+      new ApiError({
+        code: 'section_not_found',
+        message: 'gone',
+        status: 404,
+      }),
+    )
+    await act(async () => {
+      root.render(<ArticleCreatePage />)
+    })
+    await flush()
+
+    await click(retryButton(container) as Element)
+    await flush()
+
+    expect(
+      window.sessionStorage.getItem('article.create.attempt.user-1'),
+    ).toBeNull()
+    expect(container.querySelector('button[type="submit"]')).not.toBeNull()
+  })
+
+  it('clears an uncertain lock when a later rejection is correctable', async () => {
+    seedStoredAttempt()
+    createState.mutateAsync
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockRejectedValueOnce(
+        new ApiError({
+          code: 'section_not_found',
+          message: 'gone',
+          status: 404,
+        }),
+      )
+    await act(async () => {
+      root.render(<ArticleCreatePage />)
+    })
+    await flush()
+
+    await click(retryButton(container) as Element)
+    await flush()
+    expect(container.textContent).toContain('fallo de red')
+
+    await click(retryButton(container) as Element)
+    await flush()
+
+    expect(container.textContent).not.toContain('fallo de red')
+    expect(
+      window.sessionStorage.getItem('article.create.attempt.user-1'),
+    ).toBeNull()
+    expect(
+      (container.querySelector('#article-title') as HTMLInputElement).value,
+    ).toBe('Recovered')
+    expect(container.querySelector('button[type="submit"]')).not.toBeNull()
+  })
+
+  it('clears a manual check lock when a later rejection is correctable', async () => {
+    seedStoredAttempt()
+    createState.mutateAsync
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'forbidden', message: 'no', status: 403 }),
+      )
+      .mockRejectedValueOnce(
+        new ApiError({
+          code: 'article_level_not_found',
+          message: 'gone',
+          status: 404,
+        }),
+      )
+    await act(async () => {
+      root.render(<ArticleCreatePage />)
+    })
+    await flush()
+
+    await click(retryButton(container) as Element)
+    await flush()
+    expect(container.textContent).toContain('revisa la lista de artículos')
+
+    await click(retryButton(container) as Element)
+    await flush()
+
+    expect(container.textContent).not.toContain('revisa la lista de artículos')
+    expect(
+      window.sessionStorage.getItem('article.create.attempt.user-1'),
+    ).toBeNull()
+    expect(container.querySelector('button[type="submit"]')).not.toBeNull()
   })
 
   it('opens the markdown import dialog from the header menu', async () => {

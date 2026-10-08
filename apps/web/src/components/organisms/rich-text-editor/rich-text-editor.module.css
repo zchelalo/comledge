@@ -35,6 +35,22 @@
   gap: var(--spacing-2);
   padding-block: var(--spacing-3);
 }
+.imageDialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+.imageDecorative {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-2);
+}
+.imageDialogActions {
+  display: flex;
+  gap: var(--spacing-3);
+  justify-content: flex-end;
+  margin-top: var(--spacing-4);
+}
 .linkPanel > :first-child {
   flex: 1;
 }
