@@ -12,6 +12,21 @@ type FileStore interface {
 	ByID(ctx context.Context, id domain.ArticleFileID) (domain.ArticleFile, error)
 	ByIDForUpdate(ctx context.Context, id domain.ArticleFileID) (domain.ArticleFile, error)
 	ListByArticle(ctx context.Context, articleID domain.ArticleID, limit int32) ([]domain.ArticleFile, error)
-	ListStaleForCleanup(ctx context.Context, olderThan time.Time, limit int32) ([]domain.ArticleFile, error)
+	ListByArticleAndIDs(
+		ctx context.Context,
+		articleID domain.ArticleID,
+		ids []domain.ArticleFileID,
+	) ([]domain.ArticleFile, error)
+	ListStaleForCleanup(
+		ctx context.Context,
+		olderThan time.Time,
+		retryBefore time.Time,
+		limit int32,
+	) ([]domain.ArticleFile, error)
+	ListStaleInlineImagesForCleanup(
+		ctx context.Context,
+		olderThan time.Time,
+		limit int32,
+	) ([]domain.ArticleFile, error)
 	Update(ctx context.Context, file domain.ArticleFile) error
 }

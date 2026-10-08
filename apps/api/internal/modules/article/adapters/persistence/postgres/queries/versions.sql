@@ -27,6 +27,19 @@ SELECT COALESCE(MAX(version_number), 0) + 1
 FROM article_versions
 WHERE article_id = $1;
 
+-- name: VersionReferencesFile :one
+-- References are compared on their normalized UUID form so that a valid
+-- uppercase, unhyphenated, or braced representation still counts as a
+-- reference instead of being treated as absent.
+SELECT EXISTS (
+  SELECT 1
+  FROM article_versions v,
+       jsonb_path_query(v.content_json, '$.**.attrs.file_id') AS ref(value)
+  WHERE v.article_id = sqlc.arg(article_id)
+    AND replace(replace(replace(lower(ref.value #>> '{}'), '-', ''), '{', ''), '}', '') =
+        replace(lower(sqlc.arg(file_uuid)::text), '-', '')
+) AS references_file;
+
 -- name: UpdateVersion :execrows
 UPDATE article_versions
 SET title = $2,

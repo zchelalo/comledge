@@ -22,6 +22,7 @@ type versionQueries interface {
 	ListVersionsByArticle(context.Context, articledb.ListVersionsByArticleParams) ([]articledb.ArticleVersion, error)
 	NextVersionNumber(context.Context, uuid.UUID) (int32, error)
 	UpdateVersion(context.Context, articledb.UpdateVersionParams) (int64, error)
+	VersionReferencesFile(context.Context, articledb.VersionReferencesFileParams) (bool, error)
 }
 
 type VersionRepository struct{ q versionQueries }
@@ -31,6 +32,8 @@ func NewVersionRepository(db articledb.DBTX) *VersionRepository {
 }
 
 var _ ports.VersionStore = (*VersionRepository)(nil)
+
+var _ ports.VersionReferenceStore = (*VersionRepository)(nil)
 
 func (r *VersionRepository) Create(c context.Context, v domain.Version) error {
 	e := r.q.CreateVersion(
@@ -164,4 +167,22 @@ func (r *VersionRepository) Update(c context.Context, v domain.Version) error {
 		return ports.ErrVersionNotFound
 	}
 	return nil
+}
+
+func (r *VersionRepository) ReferencesFile(
+	c context.Context,
+	articleID domain.ArticleID,
+	fileID domain.ArticleFileID,
+) (bool, error) {
+	referenced, e := r.q.VersionReferencesFile(
+		c,
+		articledb.VersionReferencesFileParams{
+			ArticleID: articleID.UUID(),
+			FileUuid:  fileID.UUID().String(),
+		},
+	)
+	if e != nil {
+		return false, pgerrors.Map("article.VersionRepository.ReferencesFile", e)
+	}
+	return referenced, nil
 }

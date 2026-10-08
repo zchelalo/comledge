@@ -56,6 +56,7 @@ type Config struct {
 	StorageDownloadURLTTL    time.Duration
 	StorageMaxUploadBytes    int64
 	AbandonedUploadTTL       time.Duration
+	InlineImageOrphanTTL     time.Duration
 	AbandonedPollInterval    time.Duration
 	AbandonedUploadBatchSize int
 }
@@ -79,6 +80,7 @@ func LoadConfig(dotenvPath string) (Config, error) {
 			"STORAGE_DOWNLOAD_URL_TTL":       "15m",
 			"STORAGE_MAX_UPLOAD_BYTES":       10485760,
 			"ABANDONED_UPLOAD_TTL":           "1h",
+			"INLINE_IMAGE_ORPHAN_TTL":        "168h",
 			"ABANDONED_UPLOAD_POLL_INTERVAL": "1m",
 			"ABANDONED_UPLOAD_BATCH_SIZE":    100,
 		}, "."), nil)
@@ -190,6 +192,11 @@ func LoadConfig(dotenvPath string) (Config, error) {
 			loadErr = err
 			return
 		}
+		inlineImageOrphanTTL, err := positiveDuration("INLINE_IMAGE_ORPHAN_TTL")
+		if err != nil {
+			loadErr = err
+			return
+		}
 		abandonedPollInterval, err := positiveDuration("ABANDONED_UPLOAD_POLL_INTERVAL")
 		if err != nil {
 			loadErr = err
@@ -249,6 +256,7 @@ func LoadConfig(dotenvPath string) (Config, error) {
 			StorageDownloadURLTTL:    storageDownloadTTL,
 			StorageMaxUploadBytes:    k.Int64("STORAGE_MAX_UPLOAD_BYTES"),
 			AbandonedUploadTTL:       abandonedTTL,
+			InlineImageOrphanTTL:     inlineImageOrphanTTL,
 			AbandonedPollInterval:    abandonedPollInterval,
 			AbandonedUploadBatchSize: k.Int("ABANDONED_UPLOAD_BATCH_SIZE"),
 		}

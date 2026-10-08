@@ -305,6 +305,7 @@ func createOptionsRouter(pool *pgxpool.Pool) *Router {
 			versions,
 			catalog,
 			sections,
+			postgres.NewCreationAttemptRepository(pool),
 			authorizer,
 			noopAudit{},
 			tx.NewPostgresManager(pool),

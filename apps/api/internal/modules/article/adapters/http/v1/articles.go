@@ -240,6 +240,19 @@ func (handler *Handler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	var idempotencyKey *uuid.UUID
+	if raw := strings.TrimSpace(r.Header.Get("Idempotency-Key")); raw != "" {
+		parsed, parseErr := uuid.Parse(raw)
+		if parseErr != nil {
+			response.WriteAppError(
+				w,
+				create.ErrInvalidIdempotencyKey,
+				middleware.RequestIDFrom(r.Context()),
+			)
+			return
+		}
+		idempotencyKey = &parsed
+	}
 	result, err := handler.Create.Execute(
 		r.Context(),
 		create.Command{
@@ -251,6 +264,7 @@ func (handler *Handler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 			Title:          body.Title,
 			ContentJSON:    body.ContentJSON,
 			ContentText:    body.ContentText,
+			IdempotencyKey: idempotencyKey,
 		},
 	)
 	if err != nil {

@@ -11,8 +11,15 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	sharedstorage "github.com/zchelalo/comledge/apps/api/internal/shared/storage"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
+)
+
+var ErrFileReferenced = apperror.New(
+	apperror.Conflict,
+	"article_file_referenced",
+	"the file is referenced by a retained article version",
 )
 
 type UseCase struct {
@@ -22,6 +29,7 @@ type UseCase struct {
 	authorizer   *authorize.Checker
 	storage      sharedstorage.Storage
 	audit        ports.AuditAppender
+	references   ports.VersionReferenceStore
 	transactions tx.Manager
 	clock        clock.Clock
 }
@@ -33,6 +41,7 @@ func New(
 	authorizer *authorize.Checker,
 	storage sharedstorage.Storage,
 	audit ports.AuditAppender,
+	references ports.VersionReferenceStore,
 	transactions tx.Manager,
 	clock clock.Clock,
 ) *UseCase {
@@ -43,6 +52,7 @@ func New(
 		authorizer:   authorizer,
 		storage:      storage,
 		audit:        audit,
+		references:   references,
 		transactions: transactions,
 		clock:        clock,
 	}
@@ -77,6 +87,13 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) error {
 		}
 		if file.ArticleID() != articleID {
 			return ports.ErrArticleFileNotFound
+		}
+		referenced, referenceErr := useCase.references.ReferencesFile(ctx, articleID, fileID)
+		if referenceErr != nil {
+			return referenceErr
+		}
+		if referenced {
+			return ErrFileReferenced
 		}
 		storagePath = file.StoragePath()
 		if !file.SoftDelete(now) {

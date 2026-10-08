@@ -167,6 +167,17 @@ type ArticleContributor struct {
 	LastContributedAt  pgtype.Timestamptz `json:"last_contributed_at"`
 }
 
+type ArticleCreationAttempt struct {
+	ID             uuid.UUID          `json:"id"`
+	ActorID        uuid.UUID          `json:"actor_id"`
+	IdempotencyKey uuid.UUID          `json:"idempotency_key"`
+	BodyHash       string             `json:"body_hash"`
+	ArticleID      uuid.UUID          `json:"article_id"`
+	VersionID      uuid.UUID          `json:"version_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	ResultSnapshot json.RawMessage    `json:"result_snapshot"`
+}
+
 type ArticleFile struct {
 	ID              uuid.UUID               `json:"id"`
 	ArticleID       uuid.UUID               `json:"article_id"`
@@ -181,6 +192,7 @@ type ArticleFile struct {
 	CreatedAt       pgtype.Timestamptz      `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz      `json:"updated_at"`
 	DeletedAt       pgtype.Timestamptz      `json:"deleted_at"`
+	InlineImage     bool                    `json:"inline_image"`
 }
 
 type ArticleLevel struct {

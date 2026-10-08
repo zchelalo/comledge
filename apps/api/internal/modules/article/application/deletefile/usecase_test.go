@@ -2,6 +2,7 @@ package deletefile
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -45,6 +46,19 @@ func (store *fileStore) ByIDForUpdate(context.Context, domain.ArticleFileID) (do
 func (store *fileStore) Update(_ context.Context, file domain.ArticleFile) error {
 	store.file, store.updated = file, true
 	return nil
+}
+
+type referenceStore struct {
+	ports.VersionReferenceStore
+	referenced bool
+}
+
+func (store referenceStore) ReferencesFile(
+	context.Context,
+	domain.ArticleID,
+	domain.ArticleFileID,
+) (bool, error) {
+	return store.referenced, nil
 }
 
 type permissionReader struct{}
@@ -144,6 +158,7 @@ func TestExecuteDeletesObjectAfterTransaction(t *testing.T) {
 		authorize.NewChecker(permissionReader{}),
 		objects,
 		audit,
+		referenceStore{},
 		transactionManager{active: &active},
 		fixedClock{now: time.Now()},
 	)
@@ -166,6 +181,41 @@ func TestExecuteDeletesObjectAfterTransaction(t *testing.T) {
 	}
 	if files.file.Status() != enums.ArticleFileStatusDeleted {
 		t.Fatalf("status=%s", files.file.Status())
+	}
+}
+
+func TestExecuteRejectsFileReferencedByRetainedVersion(t *testing.T) {
+	article, articleType, file := fixture(t)
+	active := false
+	files := &fileStore{file: file}
+	objects := &storage{transactionActive: &active}
+	audit := &auditAppender{}
+	useCase := New(
+		articleStore{article: article},
+		files,
+		catalogStore{articleType: articleType},
+		authorize.NewChecker(permissionReader{}),
+		objects,
+		audit,
+		referenceStore{referenced: true},
+		transactionManager{active: &active},
+		fixedClock{now: time.Now()},
+	)
+
+	err := useCase.Execute(
+		context.Background(),
+		Command{ActorID: article.CreatedBy().UUID(), ArticleID: article.ID().UUID(), FileID: file.ID().UUID()},
+	)
+	if !errors.Is(err, ErrFileReferenced) {
+		t.Fatalf("err=%v", err)
+	}
+	if files.updated || objects.deleteCalls != 0 || audit.events != 0 {
+		t.Fatalf(
+			"updated=%v calls=%d audit=%d",
+			files.updated,
+			objects.deleteCalls,
+			audit.events,
+		)
 	}
 }
 
@@ -204,6 +254,7 @@ func fixture(t *testing.T) (domain.Article, domain.ArticleType, domain.ArticleFi
 		10,
 		"s3",
 		userID,
+		false,
 		now,
 	)
 	file.MarkAvailable(now)

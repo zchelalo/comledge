@@ -207,6 +207,7 @@ func TestExecutePublishesDraftInsideTransaction(t *testing.T) {
 	useCase := New(
 		publishArticleStore{recorder: recorder, article: article},
 		&publishVersionStore{recorder: recorder, version: version},
+		nil,
 		publishCatalogStore{recorder: recorder},
 		authorize.NewChecker(publishReader{recorder}),
 		audit,
@@ -284,6 +285,7 @@ func TestExecuteCreatesAndPublishesVersionWithoutDraft(t *testing.T) {
 	useCase := New(
 		publishArticleStore{recorder: recorder, article: article},
 		store,
+		nil,
 		publishCatalogStore{recorder: recorder},
 		authorize.NewChecker(publishReader{recorder}),
 		audit,
@@ -377,6 +379,7 @@ func TestExecuteUpdatesDraftContentBeforePublishing(t *testing.T) {
 	useCase := New(
 		publishArticleStore{recorder: recorder, article: article},
 		store,
+		nil,
 		publishCatalogStore{recorder: recorder},
 		authorize.NewChecker(publishReader{recorder}),
 		&publishAudit{recorder: recorder},
@@ -457,6 +460,7 @@ func TestExecutePublishesDraftWithoutContentForPublisherWithoutEdit(t *testing.T
 	useCase := New(
 		publishArticleStore{recorder: recorder, article: article},
 		&publishVersionStore{recorder: recorder, version: version},
+		nil,
 		publishCatalogStore{recorder: recorder},
 		authorize.NewChecker(publishScopedReader{
 			recorder: recorder,
@@ -527,6 +531,7 @@ func TestExecuteForbidsContentPublishWithoutEdit(t *testing.T) {
 	useCase := New(
 		publishArticleStore{recorder: recorder, article: article},
 		store,
+		nil,
 		publishCatalogStore{recorder: recorder},
 		authorize.NewChecker(publishScopedReader{
 			recorder: recorder,
@@ -599,6 +604,7 @@ func TestExecuteRejectsStaleContentPublish(t *testing.T) {
 	useCase := New(
 		publishArticleStore{recorder: recorder, article: article},
 		store,
+		nil,
 		publishCatalogStore{recorder: recorder},
 		authorize.NewChecker(publishReader{recorder}),
 		&publishAudit{recorder: recorder},
@@ -674,6 +680,7 @@ func TestExecuteRejectsStaleRevisionOnSameDraft(t *testing.T) {
 	useCase := New(
 		publishArticleStore{recorder: recorder, article: article},
 		store,
+		nil,
 		publishCatalogStore{recorder: recorder},
 		authorize.NewChecker(publishReader{recorder}),
 		&publishAudit{recorder: recorder},
@@ -750,6 +757,7 @@ func TestExecuteRejectsStaleRevisionAfterConcurrentPublish(t *testing.T) {
 	useCase := New(
 		publishArticleStore{recorder: recorder, article: article},
 		store,
+		nil,
 		publishCatalogStore{recorder: recorder},
 		authorize.NewChecker(publishReader{recorder}),
 		&publishAudit{recorder: recorder},
@@ -800,6 +808,7 @@ func TestExecuteRollsBackWhenArticleHasNoDraft(t *testing.T) {
 	article := domain.NewArticle(articleID, slug, typeID, levelID, nil, actorID, actorID, time.Unix(0, 0))
 	useCase := New(
 		publishArticleStore{recorder: recorder, article: article},
+		nil,
 		nil,
 		publishCatalogStore{recorder: recorder},
 		authorize.NewChecker(publishReader{recorder}),

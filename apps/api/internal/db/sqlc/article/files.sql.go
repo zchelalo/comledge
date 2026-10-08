@@ -14,8 +14,8 @@ import (
 )
 
 const createArticleFile = `-- name: CreateArticleFile :exec
-INSERT INTO article_files (id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+INSERT INTO article_files (id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 `
 
 type CreateArticleFileParams struct {
@@ -32,6 +32,7 @@ type CreateArticleFileParams struct {
 	CreatedAt       pgtype.Timestamptz      `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz      `json:"updated_at"`
 	DeletedAt       pgtype.Timestamptz      `json:"deleted_at"`
+	InlineImage     bool                    `json:"inline_image"`
 }
 
 func (q *Queries) CreateArticleFile(ctx context.Context, arg CreateArticleFileParams) error {
@@ -49,12 +50,13 @@ func (q *Queries) CreateArticleFile(ctx context.Context, arg CreateArticleFilePa
 		arg.CreatedAt,
 		arg.UpdatedAt,
 		arg.DeletedAt,
+		arg.InlineImage,
 	)
 	return err
 }
 
 const getArticleFileByID = `-- name: GetArticleFileByID :one
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
 FROM article_files WHERE id = $1
 `
 
@@ -75,12 +77,13 @@ func (q *Queries) GetArticleFileByID(ctx context.Context, id uuid.UUID) (Article
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.InlineImage,
 	)
 	return i, err
 }
 
 const getArticleFileByIDForUpdate = `-- name: GetArticleFileByIDForUpdate :one
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
 FROM article_files WHERE id = $1 FOR UPDATE
 `
 
@@ -101,12 +104,13 @@ func (q *Queries) GetArticleFileByIDForUpdate(ctx context.Context, id uuid.UUID)
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.InlineImage,
 	)
 	return i, err
 }
 
 const listArticleFiles = `-- name: ListArticleFiles :many
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
 FROM article_files
 WHERE article_id = $1 AND status = 'available' AND deleted_at IS NULL
 ORDER BY created_at DESC, id DESC
@@ -141,6 +145,7 @@ func (q *Queries) ListArticleFiles(ctx context.Context, arg ListArticleFilesPara
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.InlineImage,
 		); err != nil {
 			return nil, err
 		}
@@ -152,21 +157,19 @@ func (q *Queries) ListArticleFiles(ctx context.Context, arg ListArticleFilesPara
 	return items, nil
 }
 
-const listStaleArticleFilesForCleanup = `-- name: ListStaleArticleFilesForCleanup :many
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at
+const listArticleFilesByIDs = `-- name: ListArticleFilesByIDs :many
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
 FROM article_files
-WHERE status IN ('uploading', 'error') AND deleted_at IS NULL AND created_at < $1
-ORDER BY created_at, id
-LIMIT $2
+WHERE article_id = $1 AND id = ANY($2::uuid[]) AND deleted_at IS NULL
 `
 
-type ListStaleArticleFilesForCleanupParams struct {
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	Limit     int32              `json:"limit"`
+type ListArticleFilesByIDsParams struct {
+	ArticleID uuid.UUID   `json:"article_id"`
+	FileIds   []uuid.UUID `json:"file_ids"`
 }
 
-func (q *Queries) ListStaleArticleFilesForCleanup(ctx context.Context, arg ListStaleArticleFilesForCleanupParams) ([]ArticleFile, error) {
-	rows, err := q.db.Query(ctx, listStaleArticleFilesForCleanup, arg.CreatedAt, arg.Limit)
+func (q *Queries) ListArticleFilesByIDs(ctx context.Context, arg ListArticleFilesByIDsParams) ([]ArticleFile, error) {
+	rows, err := q.db.Query(ctx, listArticleFilesByIDs, arg.ArticleID, arg.FileIds)
 	if err != nil {
 		return nil, err
 	}
@@ -188,6 +191,126 @@ func (q *Queries) ListStaleArticleFilesForCleanup(ctx context.Context, arg ListS
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.InlineImage,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStaleArticleFilesForCleanup = `-- name: ListStaleArticleFilesForCleanup :many
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
+FROM article_files
+WHERE status IN ('uploading', 'error')
+  AND deleted_at IS NULL
+  AND created_at < $1
+  AND (status = 'uploading' OR updated_at < $2)
+ORDER BY updated_at, id
+LIMIT $3::int
+`
+
+type ListStaleArticleFilesForCleanupParams struct {
+	CreatedBefore pgtype.Timestamptz `json:"created_before"`
+	RetryBefore   pgtype.Timestamptz `json:"retry_before"`
+	LimitCount    int32              `json:"limit_count"`
+}
+
+// Uploading rows keep the plain created_at eligibility. Errored rows only
+// reappear after the retry cooldown. Ordering by updated_at sends a file that
+// just failed to the back of the queue, so a permanently failing object cannot
+// reclaim the front once its cooldown elapses and starve the rest.
+func (q *Queries) ListStaleArticleFilesForCleanup(ctx context.Context, arg ListStaleArticleFilesForCleanupParams) ([]ArticleFile, error) {
+	rows, err := q.db.Query(ctx, listStaleArticleFilesForCleanup, arg.CreatedBefore, arg.RetryBefore, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ArticleFile{}
+	for rows.Next() {
+		var i ArticleFile
+		if err := rows.Scan(
+			&i.ID,
+			&i.ArticleID,
+			&i.OriginalName,
+			&i.StoragePath,
+			&i.MimeType,
+			&i.SizeBytes,
+			&i.Status,
+			&i.StorageProvider,
+			&i.UploadedBy,
+			&i.UploadedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.InlineImage,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStaleInlineImagesForCleanup = `-- name: ListStaleInlineImagesForCleanup :many
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
+FROM article_files
+WHERE article_files.inline_image
+  AND article_files.status = 'available'
+  AND article_files.deleted_at IS NULL
+  AND article_files.uploaded_at IS NOT NULL
+  AND article_files.uploaded_at < $1
+  AND NOT EXISTS (
+    SELECT 1
+    FROM article_versions v,
+         jsonb_path_query(v.content_json, '$.**.attrs.file_id') AS ref(value)
+    WHERE v.article_id = article_files.article_id
+      AND replace(replace(replace(lower(ref.value #>> '{}'), '-', ''), '{', ''), '}', '') =
+          replace(lower(article_files.id::text), '-', '')
+  )
+ORDER BY article_files.uploaded_at, article_files.id
+LIMIT $2
+`
+
+type ListStaleInlineImagesForCleanupParams struct {
+	UploadedAt pgtype.Timestamptz `json:"uploaded_at"`
+	Limit      int32              `json:"limit"`
+}
+
+// Confirmed inline images are aged from uploaded_at, not created_at, so a late
+// confirmation is not immediately eligible. References are normalized so any
+// valid UUID representation keeps the file.
+func (q *Queries) ListStaleInlineImagesForCleanup(ctx context.Context, arg ListStaleInlineImagesForCleanupParams) ([]ArticleFile, error) {
+	rows, err := q.db.Query(ctx, listStaleInlineImagesForCleanup, arg.UploadedAt, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ArticleFile{}
+	for rows.Next() {
+		var i ArticleFile
+		if err := rows.Scan(
+			&i.ID,
+			&i.ArticleID,
+			&i.OriginalName,
+			&i.StoragePath,
+			&i.MimeType,
+			&i.SizeBytes,
+			&i.Status,
+			&i.StorageProvider,
+			&i.UploadedBy,
+			&i.UploadedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.InlineImage,
 		); err != nil {
 			return nil, err
 		}

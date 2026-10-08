@@ -2,6 +2,7 @@ package filecommon
 
 import (
 	"context"
+	"encoding/json"
 	"path"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
+	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 )
 
 var (
@@ -25,6 +27,89 @@ var (
 
 var allowedMimeTypes = map[string]struct{}{
 	"image/png": {}, "image/jpeg": {}, "image/gif": {}, "image/webp": {}, "application/pdf": {},
+}
+
+var inlineImageMimeTypes = map[string]struct{}{
+	"image/png": {}, "image/jpeg": {}, "image/gif": {}, "image/webp": {},
+}
+
+// IsInlineImageMimeType reports whether the mime type can be classified as an
+// inline article image.
+func IsInlineImageMimeType(mimeType string) bool {
+	_, ok := inlineImageMimeTypes[strings.ToLower(strings.TrimSpace(mimeType))]
+	return ok
+}
+
+// ContentFileIDs returns the distinct internal file references present in a
+// TipTap document. Malformed or non-UUID values are ignored.
+func ContentFileIDs(raw json.RawMessage) []domain.ArticleFileID {
+	if len(raw) == 0 {
+		return nil
+	}
+	var root any
+	if err := json.Unmarshal(raw, &root); err != nil {
+		return nil
+	}
+	seen := map[uuid.UUID]struct{}{}
+	ids := make([]domain.ArticleFileID, 0)
+	var visit func(value any)
+	visit = func(value any) {
+		switch typed := value.(type) {
+		case []any:
+			for _, item := range typed {
+				visit(item)
+			}
+		case map[string]any:
+			if attrs, ok := typed["attrs"].(map[string]any); ok {
+				if rawID, ok := attrs["file_id"].(string); ok {
+					if parsed, parseErr := uuid.Parse(rawID); parseErr == nil {
+						if id, idErr := domain.NewArticleFileID(parsed); idErr == nil {
+							if _, exists := seen[parsed]; !exists {
+								seen[parsed] = struct{}{}
+								ids = append(ids, id)
+							}
+						}
+					}
+				}
+			}
+			for _, item := range typed {
+				visit(item)
+			}
+		}
+	}
+	visit(root)
+	return ids
+}
+
+// ValidateContentFileReferences ensures every internal file referenced by a
+// document is an available file owned by the article. It keeps writes from
+// referencing files removed by durable cleanup of abandoned inline images.
+func ValidateContentFileReferences(
+	ctx context.Context,
+	files ports.FileStore,
+	articleID domain.ArticleID,
+	contentJSON json.RawMessage,
+) error {
+	ids := ContentFileIDs(contentJSON)
+	if len(ids) == 0 {
+		return nil
+	}
+	stored, err := files.ListByArticleAndIDs(ctx, articleID, ids)
+	if err != nil {
+		return err
+	}
+	available := make(map[uuid.UUID]struct{}, len(stored))
+	for _, file := range stored {
+		if file.Status() == enums.ArticleFileStatusAvailable {
+			available[file.ID().UUID()] = struct{}{}
+		}
+	}
+	for _, id := range ids {
+		if _, ok := available[id.UUID()]; !ok {
+			return ports.ErrArticleFileNotReady
+		}
+	}
+	return nil
 }
 
 func AuthorizeArticle(

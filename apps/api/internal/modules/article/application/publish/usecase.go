@@ -6,6 +6,7 @@ import (
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/filecommon"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
@@ -20,6 +21,7 @@ import (
 type UseCase struct {
 	articles     ports.ArticleStore
 	versions     ports.VersionStore
+	files        ports.FileStore
 	catalog      ports.CatalogStore
 	authorizer   *authorize.Checker
 	audit        ports.AuditAppender
@@ -31,6 +33,7 @@ type UseCase struct {
 func New(
 	articles ports.ArticleStore,
 	versions ports.VersionStore,
+	files ports.FileStore,
 	catalog ports.CatalogStore,
 	authorizer *authorize.Checker,
 	audit ports.AuditAppender,
@@ -41,6 +44,7 @@ func New(
 	return &UseCase{
 		articles:     articles,
 		versions:     versions,
+		files:        files,
 		catalog:      catalog,
 		authorizer:   authorizer,
 		audit:        audit,
@@ -96,6 +100,9 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		}
 		if cmd.HasContent {
 			if err = uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticleEdit); err != nil {
+				return err
+			}
+			if err = filecommon.ValidateContentFileReferences(ctx, uc.files, articleID, cmd.ContentJSON); err != nil {
 				return err
 			}
 			if cmd.BaseVersionID == nil || cmd.BaseRevision == nil {

@@ -228,3 +228,29 @@ func (q *Queries) UpdateVersion(ctx context.Context, arg UpdateVersionParams) (i
 	}
 	return result.RowsAffected(), nil
 }
+
+const versionReferencesFile = `-- name: VersionReferencesFile :one
+SELECT EXISTS (
+  SELECT 1
+  FROM article_versions v,
+       jsonb_path_query(v.content_json, '$.**.attrs.file_id') AS ref(value)
+  WHERE v.article_id = $1
+    AND replace(replace(replace(lower(ref.value #>> '{}'), '-', ''), '{', ''), '}', '') =
+        replace(lower($2::text), '-', '')
+) AS references_file
+`
+
+type VersionReferencesFileParams struct {
+	ArticleID uuid.UUID `json:"article_id"`
+	FileUuid  string    `json:"file_uuid"`
+}
+
+// References are compared on their normalized UUID form so that a valid
+// uppercase, unhyphenated, or braced representation still counts as a
+// reference instead of being treated as absent.
+func (q *Queries) VersionReferencesFile(ctx context.Context, arg VersionReferencesFileParams) (bool, error) {
+	row := q.db.QueryRow(ctx, versionReferencesFile, arg.ArticleID, arg.FileUuid)
+	var references_file bool
+	err := row.Scan(&references_file)
+	return references_file, err
+}

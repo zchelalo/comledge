@@ -8,4 +8,5 @@ type Command struct {
 	OriginalName string
 	MimeType     string
 	SizeBytes    int64
+	InlineImage  bool
 }

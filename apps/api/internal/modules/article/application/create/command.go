@@ -14,4 +14,5 @@ type Command struct {
 	Title          string
 	ContentJSON    json.RawMessage
 	ContentText    string
+	IdempotencyKey *uuid.UUID
 }

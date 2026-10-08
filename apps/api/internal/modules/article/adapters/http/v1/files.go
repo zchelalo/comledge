@@ -20,6 +20,7 @@ type requestUploadBody struct {
 	OriginalName string `json:"original_name"`
 	MimeType     string `json:"mime_type"`
 	SizeBytes    int64  `json:"size_bytes"`
+	InlineImage  bool   `json:"inline_image"`
 }
 
 type confirmUploadBody struct {
@@ -63,6 +64,7 @@ func (handler *Handler) RequestFileUpload(w http.ResponseWriter, r *http.Request
 			OriginalName: body.OriginalName,
 			MimeType:     body.MimeType,
 			SizeBytes:    body.SizeBytes,
+			InlineImage:  body.InlineImage,
 		},
 	)
 	if err != nil {

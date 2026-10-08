@@ -1,27 +1,61 @@
 -- name: CreateArticleFile :exec
-INSERT INTO article_files (id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13);
+INSERT INTO article_files (id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);
 
 -- name: GetArticleFileByID :one
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
 FROM article_files WHERE id = $1;
 
 -- name: GetArticleFileByIDForUpdate :one
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
 FROM article_files WHERE id = $1 FOR UPDATE;
 
 -- name: ListArticleFiles :many
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
 FROM article_files
 WHERE article_id = $1 AND status = 'available' AND deleted_at IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT $2;
 
--- name: ListStaleArticleFilesForCleanup :many
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at
+-- name: ListArticleFilesByIDs :many
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
 FROM article_files
-WHERE status IN ('uploading', 'error') AND deleted_at IS NULL AND created_at < $1
-ORDER BY created_at, id
+WHERE article_id = $1 AND id = ANY(sqlc.arg(file_ids)::uuid[]) AND deleted_at IS NULL;
+
+-- name: ListStaleArticleFilesForCleanup :many
+-- Uploading rows keep the plain created_at eligibility. Errored rows only
+-- reappear after the retry cooldown. Ordering by updated_at sends a file that
+-- just failed to the back of the queue, so a permanently failing object cannot
+-- reclaim the front once its cooldown elapses and starve the rest.
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
+FROM article_files
+WHERE status IN ('uploading', 'error')
+  AND deleted_at IS NULL
+  AND created_at < sqlc.arg(created_before)
+  AND (status = 'uploading' OR updated_at < sqlc.arg(retry_before))
+ORDER BY updated_at, id
+LIMIT sqlc.arg(limit_count)::int;
+
+-- name: ListStaleInlineImagesForCleanup :many
+-- Confirmed inline images are aged from uploaded_at, not created_at, so a late
+-- confirmation is not immediately eligible. References are normalized so any
+-- valid UUID representation keeps the file.
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
+FROM article_files
+WHERE article_files.inline_image
+  AND article_files.status = 'available'
+  AND article_files.deleted_at IS NULL
+  AND article_files.uploaded_at IS NOT NULL
+  AND article_files.uploaded_at < $1
+  AND NOT EXISTS (
+    SELECT 1
+    FROM article_versions v,
+         jsonb_path_query(v.content_json, '$.**.attrs.file_id') AS ref(value)
+    WHERE v.article_id = article_files.article_id
+      AND replace(replace(replace(lower(ref.value #>> '{}'), '-', ''), '{', ''), '}', '') =
+          replace(lower(article_files.id::text), '-', '')
+  )
+ORDER BY article_files.uploaded_at, article_files.id
 LIMIT $2;
 
 -- name: UpdateArticleFile :execrows

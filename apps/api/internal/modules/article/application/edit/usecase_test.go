@@ -145,6 +145,7 @@ func TestExecuteLocksExistingDraftBeforeUpdatingAndAuditing(t *testing.T) {
 	useCase := New(
 		editArticleStore{recorder: recorder, article: article},
 		editVersionStore{recorder: recorder, version: version},
+		nil,
 		editCatalogStore{recorder: recorder},
 		authorize.NewChecker(editReader{recorder}),
 		editAudit{recorder},
@@ -216,6 +217,7 @@ func TestExecuteRejectsStaleBaseVersion(t *testing.T) {
 	useCase := New(
 		editArticleStore{recorder: recorder, article: article},
 		editVersionStore{recorder: recorder, version: version},
+		nil,
 		editCatalogStore{recorder: recorder},
 		authorize.NewChecker(editReader{recorder}),
 		editAudit{recorder},
@@ -285,6 +287,7 @@ func TestExecuteRejectsStaleRevisionWithoutDraft(t *testing.T) {
 	useCase := New(
 		editArticleStore{recorder: recorder, article: article},
 		editVersionStore{recorder: recorder, version: published},
+		nil,
 		editCatalogStore{recorder: recorder},
 		authorize.NewChecker(editReader{recorder}),
 		editAudit{recorder},
@@ -355,6 +358,7 @@ func TestExecuteRejectsStaleRevisionOnSameDraft(t *testing.T) {
 	useCase := New(
 		editArticleStore{recorder: recorder, article: article},
 		editVersionStore{recorder: recorder, version: version},
+		nil,
 		editCatalogStore{recorder: recorder},
 		authorize.NewChecker(editReader{recorder}),
 		editAudit{recorder},

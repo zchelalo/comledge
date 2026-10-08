@@ -20,9 +20,17 @@ type fileQueries interface {
 	GetArticleFileByID(context.Context, uuid.UUID) (articledb.ArticleFile, error)
 	GetArticleFileByIDForUpdate(context.Context, uuid.UUID) (articledb.ArticleFile, error)
 	ListArticleFiles(context.Context, articledb.ListArticleFilesParams) ([]articledb.ArticleFile, error)
+	ListArticleFilesByIDs(
+		context.Context,
+		articledb.ListArticleFilesByIDsParams,
+	) ([]articledb.ArticleFile, error)
 	ListStaleArticleFilesForCleanup(
 		context.Context,
 		articledb.ListStaleArticleFilesForCleanupParams,
+	) ([]articledb.ArticleFile, error)
+	ListStaleInlineImagesForCleanup(
+		context.Context,
+		articledb.ListStaleInlineImagesForCleanupParams,
 	) ([]articledb.ArticleFile, error)
 	UpdateArticleFile(context.Context, articledb.UpdateArticleFileParams) (int64, error)
 }
@@ -43,6 +51,7 @@ func (repository *FileRepository) Create(ctx context.Context, file domain.Articl
 		UploadedAt: nts(
 			file.UploadedAt(),
 		), CreatedAt: ts(file.CreatedAt()), UpdatedAt: ts(file.UpdatedAt()), DeletedAt: nts(file.DeletedAt()),
+		InlineImage: file.InlineImage(),
 	})
 	if err != nil {
 		return pgerrors.Map("article.FileRepository.Create", err)
@@ -75,16 +84,52 @@ func (repository *FileRepository) ListByArticle(
 	return mapFiles("article.FileRepository.ListByArticle", rows, err)
 }
 
+func (repository *FileRepository) ListByArticleAndIDs(
+	ctx context.Context,
+	articleID domain.ArticleID,
+	ids []domain.ArticleFileID,
+) ([]domain.ArticleFile, error) {
+	fileIDs := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		fileIDs = append(fileIDs, id.UUID())
+	}
+	rows, err := repository.q.ListArticleFilesByIDs(
+		ctx,
+		articledb.ListArticleFilesByIDsParams{
+			ArticleID: articleID.UUID(),
+			FileIds:   fileIDs,
+		},
+	)
+	return mapFiles("article.FileRepository.ListByArticleAndIDs", rows, err)
+}
+
 func (repository *FileRepository) ListStaleForCleanup(
 	ctx context.Context,
 	olderThan time.Time,
+	retryBefore time.Time,
 	limit int32,
 ) ([]domain.ArticleFile, error) {
 	rows, err := repository.q.ListStaleArticleFilesForCleanup(
 		ctx,
-		articledb.ListStaleArticleFilesForCleanupParams{CreatedAt: ts(olderThan), Limit: limit},
+		articledb.ListStaleArticleFilesForCleanupParams{
+			CreatedBefore: ts(olderThan),
+			RetryBefore:   ts(retryBefore),
+			LimitCount:    limit,
+		},
 	)
 	return mapFiles("article.FileRepository.ListStaleForCleanup", rows, err)
+}
+
+func (repository *FileRepository) ListStaleInlineImagesForCleanup(
+	ctx context.Context,
+	olderThan time.Time,
+	limit int32,
+) ([]domain.ArticleFile, error) {
+	rows, err := repository.q.ListStaleInlineImagesForCleanup(
+		ctx,
+		articledb.ListStaleInlineImagesForCleanupParams{UploadedAt: ts(olderThan), Limit: limit},
+	)
+	return mapFiles("article.FileRepository.ListStaleInlineImagesForCleanup", rows, err)
 }
 
 func (repository *FileRepository) Update(ctx context.Context, file domain.ArticleFile) error {
@@ -169,5 +214,6 @@ func fileFrom(row articledb.ArticleFile) (domain.ArticleFile, error) {
 		createdAt,
 		updatedAt,
 		optTime(row.DeletedAt),
+		row.InlineImage,
 	), nil
 }

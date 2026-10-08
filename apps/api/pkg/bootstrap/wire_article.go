@@ -82,6 +82,7 @@ func wireArticle(
 	roleReferences := articlepg.NewRoleReferenceRepository(deps.db)
 	files := articlepg.NewFileRepository(deps.db)
 	contributors := articlepg.NewContributorRepository(deps.db)
+	creationAttempts := articlepg.NewCreationAttemptRepository(deps.db)
 	directory := articlepg.NewDirectoryRepository(deps.db)
 	authorizer := articleauthorize.NewChecker(articlepg.NewAuthorizationReader(deps.db))
 	audit := contribute.New(NewArticleAuditAppender(newAuditStore(deps), deps.ids), contributors)
@@ -101,6 +102,7 @@ func wireArticle(
 			versions,
 			catalog,
 			sections,
+			creationAttempts,
 			authorizer,
 			audit,
 			deps.transactions,
@@ -119,6 +121,7 @@ func wireArticle(
 		Edit: edit.New(
 			articles,
 			versions,
+			files,
 			catalog,
 			authorizer,
 			audit,
@@ -129,6 +132,7 @@ func wireArticle(
 		Publish: publish.New(
 			articles,
 			versions,
+			files,
 			catalog,
 			authorizer,
 			audit,
@@ -206,6 +210,7 @@ func wireArticle(
 			authorizer,
 			deps.storage,
 			audit,
+			versions,
 			deps.transactions,
 			deps.clock,
 		),
@@ -486,8 +491,11 @@ func wireArticle(
 	}
 	cleanup := markabandoned.New(
 		cfg.AbandonedUploadTTL,
+		cfg.InlineImageOrphanTTL,
 		cfg.AbandonedUploadBatchSize,
+		articles,
 		files,
+		versions,
 		deps.storage,
 		deps.transactions,
 		deps.clock,

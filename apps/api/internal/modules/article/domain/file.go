@@ -20,6 +20,7 @@ type ArticleFile struct {
 	createdAt       time.Time
 	updatedAt       time.Time
 	deletedAt       *time.Time
+	inlineImage     bool
 }
 
 func NewArticleFile(
@@ -31,6 +32,7 @@ func NewArticleFile(
 	sizeBytes int64,
 	provider string,
 	uploadedBy UserID,
+	inlineImage bool,
 	now time.Time,
 ) ArticleFile {
 	return ArticleFile{
@@ -43,6 +45,7 @@ func NewArticleFile(
 		status:          enums.ArticleFileStatusUploading,
 		storageProvider: provider,
 		uploadedBy:      uploadedBy,
+		inlineImage:     inlineImage,
 		createdAt:       now,
 		updatedAt:       now,
 	}
@@ -62,6 +65,7 @@ func RehydrateArticleFile(
 	createdAt time.Time,
 	updatedAt time.Time,
 	deletedAt *time.Time,
+	inlineImage bool,
 ) ArticleFile {
 	return ArticleFile{
 		id:              id,
@@ -77,6 +81,7 @@ func RehydrateArticleFile(
 		createdAt:       createdAt,
 		updatedAt:       updatedAt,
 		deletedAt:       deletedAt,
+		inlineImage:     inlineImage,
 	}
 }
 
@@ -106,6 +111,10 @@ func (file ArticleFile) UpdatedAt() time.Time { return file.updatedAt }
 
 func (file ArticleFile) DeletedAt() *time.Time { return file.deletedAt }
 
+// InlineImage reports whether the file was uploaded for insertion into article
+// content rather than as a normal attachment.
+func (file ArticleFile) InlineImage() bool { return file.inlineImage }
+
 func (file *ArticleFile) SetSizeBytes(sizeBytes int64) bool {
 	if sizeBytes <= 0 || file.sizeBytes == sizeBytes {
 		return false
@@ -127,6 +136,16 @@ func (file *ArticleFile) MarkError(now time.Time) bool {
 		return false
 	}
 	file.status, file.updatedAt = enums.ArticleFileStatusError, now
+	return true
+}
+
+// MarkCleanupRetried records a failed cleanup attempt so an errored file is not
+// selected again until the retry cooldown elapses.
+func (file *ArticleFile) MarkCleanupRetried(now time.Time) bool {
+	if file.status != enums.ArticleFileStatusError {
+		return false
+	}
+	file.updatedAt = now
 	return true
 }
 

@@ -14,8 +14,15 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
 	sharedstorage "github.com/zchelalo/comledge/apps/api/internal/shared/storage"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
+)
+
+var ErrInlineImageNotImage = apperror.New(
+	apperror.InvalidArgument,
+	"invalid_inline_image",
+	"inline images must be a supported image mime type",
 )
 
 type Config struct {
@@ -72,6 +79,10 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 		log.Warn("invalid article file upload", zap.String("stage", "validate_upload"), zap.Error(err))
 		return Result{}, err
 	}
+	if command.InlineImage && !filecommon.IsInlineImageMimeType(command.MimeType) {
+		log.Warn("invalid inline article image upload", zap.String("stage", "validate_inline_image"))
+		return Result{}, ErrInlineImageNotImage
+	}
 	actor, err := domain.NewUserID(command.ActorID)
 	if err != nil {
 		log.Warn("invalid upload actor", zap.String("stage", "validate_actor"), zap.Error(err))
@@ -96,6 +107,7 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 		command.SizeBytes,
 		useCase.config.Provider,
 		actor,
+		command.InlineImage,
 		now,
 	)
 

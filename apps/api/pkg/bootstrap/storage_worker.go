@@ -22,16 +22,16 @@ func runAbandonedUploadWorker(
 			return
 		case <-ticker.C:
 			processed, err := useCase.Execute(ctx)
+			if processed > 0 {
+				log.Info("cleaned abandoned uploads", zap.Int("processed", processed))
+			}
 			if err != nil {
 				log.Error(
 					"failed to clean abandoned uploads",
 					zap.String("stage", "clean_abandoned_uploads"),
+					zap.Int("processed", processed),
 					zap.Error(err),
 				)
-				continue
-			}
-			if processed > 0 {
-				log.Info("cleaned abandoned uploads", zap.Int("processed", processed))
 			}
 		}
 	}

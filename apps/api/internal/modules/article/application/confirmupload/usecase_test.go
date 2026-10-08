@@ -448,6 +448,7 @@ func fixture(t *testing.T) (domain.Article, domain.ArticleType, domain.ArticleFi
 		10,
 		"s3",
 		userID,
+		false,
 		now,
 	)
 	return article, articleType, file
