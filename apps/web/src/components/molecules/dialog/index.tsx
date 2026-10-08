@@ -23,13 +23,22 @@ export function Dialog({
   const descriptionId = useId()
   const closeRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLElement>(null)
+  // Keep the latest callbacks without making the focus trap depend on them.
+  // Otherwise every keystroke that re-creates onClose would re-run the effect
+  // and steal focus back to the close button.
+  const onCloseRef = useRef(onClose)
+  const dismissibleRef = useRef(dismissible)
+  useEffect(() => {
+    onCloseRef.current = onClose
+    dismissibleRef.current = dismissible
+  }, [dismissible, onClose])
 
   useEffect(() => {
     if (!open) return
     const previous = document.activeElement as HTMLElement | null
     ;(closeRef.current ?? dialogRef.current)?.focus()
     const onKeyDown = (event: KeyboardEvent) => {
-      if (dismissible && event.key === 'Escape') onClose()
+      if (dismissibleRef.current && event.key === 'Escape') onCloseRef.current()
       if (event.key !== 'Tab' || !dialogRef.current) return
       const selector =
         'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]'
@@ -89,7 +98,7 @@ export function Dialog({
       document.removeEventListener('keydown', onKeyDown)
       previous?.focus()
     }
-  }, [dismissible, onClose, open])
+  }, [open])
 
   if (!open) return null
 

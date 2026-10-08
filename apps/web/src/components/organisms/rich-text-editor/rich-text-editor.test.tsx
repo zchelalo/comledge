@@ -319,6 +319,68 @@ describe('RichTextEditor hydration', () => {
     )
   })
 
+  it('keeps focus in the alternative text field while typing', async () => {
+    const onImageFile = vi.fn()
+    await act(async () => {
+      root.render(<RichTextEditor label='content' onImageFile={onImageFile} />)
+    })
+    const fileInput = container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement
+    Object.defineProperty(fileInput, 'files', {
+      configurable: true,
+      value: [new File(['x'], 'photo.png', { type: 'image/png' })],
+    })
+    await act(async () => {
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    const dialog = document.querySelector('[role="dialog"]')
+    if (!dialog) throw new Error('image dialog did not open')
+    const altInput = dialog.querySelector(
+      'input:not([type="checkbox"])',
+    ) as HTMLInputElement
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )?.set
+    await act(async () => {
+      altInput.focus()
+    })
+    const text = 'Imagen de prueba'
+    for (let index = 0; index < text.length; index += 1) {
+      await act(async () => {
+        setter?.call(altInput, text.slice(0, index + 1))
+        altInput.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      expect(document.activeElement).toBe(altInput)
+    }
+    expect(altInput.value).toBe(text)
+  })
+
+  it('closes the image dialog with Escape', async () => {
+    const onImageFile = vi.fn()
+    await act(async () => {
+      root.render(<RichTextEditor label='content' onImageFile={onImageFile} />)
+    })
+    const fileInput = container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement
+    Object.defineProperty(fileInput, 'files', {
+      configurable: true,
+      value: [new File(['x'], 'photo.png', { type: 'image/png' })],
+    })
+    await act(async () => {
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    await act(async () => {
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),
+      )
+    })
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+  })
+
   it('does not auto-detect a language for unlabeled code', async () => {
     await act(async () => {
       root.render(<RichTextEditor content={plainCode} label='content' />)
