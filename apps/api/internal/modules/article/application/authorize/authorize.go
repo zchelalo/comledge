@@ -334,7 +334,10 @@ func articleAllowed(
 	); decision != "" {
 		return decision == enums.PermissionEffectAllow
 	}
-	return decideGlobal(actor, permission) == enums.PermissionEffectAllow
+	if decideGlobal(actor, permission) == enums.PermissionEffectAllow {
+		return true
+	}
+	return ownerOwnAllowed(actor, actorID, article, permission)
 }
 
 func checkArticle(
@@ -378,6 +381,9 @@ func checkArticle(
 		return ErrForbidden
 	}
 	if decideGlobal(actor, permission) == enums.PermissionEffectAllow {
+		return nil
+	}
+	if ownerOwnAllowed(actor, actorID, article, permission) {
 		return nil
 	}
 	logDenied(ctx, "global", actorID, permission, article.ID().String())
@@ -487,6 +493,34 @@ func ownerAllows(articleType domain.ArticleType, permission string) bool {
 	default:
 		return false
 	}
+}
+
+// ownerOwnPermissions maps an article operation to the global capability that
+// allows it only for the current owner.
+var ownerOwnPermissions = map[string]string{
+	permissions.ArticlePublish:       permissions.ArticlePublishOwn,
+	permissions.ArticleArchive:       permissions.ArticleArchiveOwn,
+	permissions.ArticleDelete:        permissions.ArticleDeleteOwn,
+	permissions.ArticleReassignOwner: permissions.ArticleReassignOwnerOwn,
+}
+
+// ownerOwnAllowed grants an own-only operation for the current owner when the
+// actor holds the matching global capability. It is evaluated after article,
+// type and level rules, so an explicit deny at those scopes still wins.
+func ownerOwnAllowed(
+	actor Actor,
+	actorID domain.UserID,
+	article domain.Article,
+	permission string,
+) bool {
+	ownPermission, ok := ownerOwnPermissions[permission]
+	if !ok {
+		return false
+	}
+	if article.OwnerID() != actorID {
+		return false
+	}
+	return decideGlobal(actor, ownPermission) == enums.PermissionEffectAllow
 }
 
 func logDenied(ctx context.Context, scope string, actorID domain.UserID, permission, resourceID string) {

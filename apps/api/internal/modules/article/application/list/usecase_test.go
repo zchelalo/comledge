@@ -240,6 +240,39 @@ func TestExecuteShowsUnpublishedRequiredArticlesToEditors(t *testing.T) {
 	}
 }
 
+func TestExecuteShowsPublishedArticlesToReaders(t *testing.T) {
+	t.Parallel()
+
+	articleTypeID, _ := domain.NewArticleTypeID(uuid.NewV7())
+	articleLevelID, _ := domain.NewArticleLevelID(uuid.NewV7())
+	articleType := domain.NewArticleType(
+		articleTypeID,
+		"guide",
+		"Guide",
+		"",
+		false,
+		false,
+		true,
+		time.Now(),
+	)
+	article := newArticle(t, articleTypeID, articleLevelID)
+	store := &listStore{batches: []ports.ArticleListResult{{
+		Items: []ports.ArticleListItem{listItem(article, articleType, "Published")},
+	}}}
+	useCase := New(store, authorize.NewChecker(authorizationReader{}))
+
+	result, err := useCase.Execute(context.Background(), Command{
+		ActorID: uuid.NewV7(),
+		Limit:   10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Items) != 1 {
+		t.Fatalf("items=%d, want 1", len(result.Items))
+	}
+}
+
 func TestExecutePassesOwnedAndContributedCollectionsToStore(t *testing.T) {
 	articleTypeID, _ := domain.NewArticleTypeID(uuid.NewV7())
 	articleLevelID, _ := domain.NewArticleLevelID(uuid.NewV7())

@@ -16,11 +16,15 @@ var catalogOrder = []string{
 	ArticleView,
 	ArticleEdit,
 	ArticlePublish,
+	ArticlePublishOwn,
 	ArticleArchive,
+	ArticleArchiveOwn,
 	ArticleDelete,
+	ArticleDeleteOwn,
 	ArticleManagePermissions,
 	ArticleViewAudit,
 	ArticleReassignOwner,
+	ArticleReassignOwnerOwn,
 	ArticleExport,
 	ArticleAssign,
 	ArticleChangeStatus,
@@ -45,11 +49,15 @@ const (
 	ArticleView              = "article.view"
 	ArticleEdit              = "article.edit"
 	ArticlePublish           = "article.publish"
+	ArticlePublishOwn        = "article.publish_own"
 	ArticleArchive           = "article.archive"
+	ArticleArchiveOwn        = "article.archive_own"
 	ArticleDelete            = "article.delete"
+	ArticleDeleteOwn         = "article.delete_own"
 	ArticleManagePermissions = "article.manage_permissions"
 	ArticleViewAudit         = "article.view_audit"
 	ArticleReassignOwner     = "article.reassign_owner"
+	ArticleReassignOwnerOwn  = "article.reassign_owner_own"
 	ArticleExport            = "article.export"
 	ArticleAssign            = "article.assign"
 	ArticleChangeStatus      = "article.change_status"
@@ -89,6 +97,26 @@ var scopes = map[string]map[Scope]struct{}{
 		ScopeArticleType,
 		ScopeArticleLevel,
 		ScopeArticle,
+	),
+	// Publishing your own articles is a global capability: ownership is checked
+	// against the article, not granted per article/type/level.
+	ArticlePublishOwn: scopeSet(
+		ScopeGlobalUser,
+		ScopeGlobalRole,
+	),
+	// Owning a destructive action is likewise global; the owner check happens
+	// against the article at authorization time.
+	ArticleArchiveOwn: scopeSet(
+		ScopeGlobalUser,
+		ScopeGlobalRole,
+	),
+	ArticleDeleteOwn: scopeSet(
+		ScopeGlobalUser,
+		ScopeGlobalRole,
+	),
+	ArticleReassignOwnerOwn: scopeSet(
+		ScopeGlobalUser,
+		ScopeGlobalRole,
 	),
 	ArticleArchive: scopeSet(
 		ScopeGlobalUser,

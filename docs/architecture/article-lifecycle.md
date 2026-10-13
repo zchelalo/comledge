@@ -18,7 +18,8 @@ Before the first publication, authorized editors may see the draft, while normal
 readers cannot see content that has not been published. Publishing with content
 is an edit as well as a publication, so it requires `article.edit` in addition to
 `article.publish`; an actor that may only publish promotes the existing draft
-without sending a body.
+without sending a body. An actor holding only `article.publish_own` may publish
+the article it currently owns, subject to the same content requirements.
 
 Edits and content publication require the version they were loaded from as
 `base_version_id` **and** `base_revision`; a content request without both is
@@ -90,6 +91,9 @@ effective version.
 - Version numbers are unique per article and allocated transactionally.
 - A selected draft or published version must belong to its article.
 - Article ownership changes do not change the historical creator.
+- Archiving, deleting and reassigning an article may be restricted to the
+  current owner through the `*_own` capabilities, which never grant access to
+  other users' articles.
 - Archive, publish, owner, and permission changes are auditable.
 - Soft-deleted articles are excluded from normal lists and reads.
 - Archived articles are excluded from normal lists and reads; their selected

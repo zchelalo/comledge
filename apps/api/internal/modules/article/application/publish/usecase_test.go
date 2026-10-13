@@ -495,6 +495,60 @@ func TestExecutePublishesDraftWithoutContentForPublisherWithoutEdit(t *testing.T
 	}
 }
 
+func TestExecuteForbidsPublishingOthersDraft(t *testing.T) {
+	recorder := &publishRecorder{}
+	actorID, _ := domain.NewUserID(uuid.MustParse("00000000-0000-7000-8000-000000000001"))
+	ownerID, _ := domain.NewUserID(uuid.MustParse("00000000-0000-7000-8000-000000000009"))
+	articleID, _ := domain.NewArticleID(uuid.MustParse("00000000-0000-7000-8000-000000000002"))
+	typeID, _ := domain.NewArticleTypeID(uuid.MustParse("00000000-0000-7000-8000-000000000003"))
+	levelID, _ := domain.NewArticleLevelID(uuid.MustParse("00000000-0000-7000-8000-000000000004"))
+	versionID, _ := domain.NewVersionID(uuid.MustParse("00000000-0000-7000-8000-000000000005"))
+	slug, _ := domain.NewSlug("article")
+	title, _ := domain.NewTitle("Title")
+	now := time.Unix(0, 0).UTC()
+	article := domain.NewArticle(articleID, slug, typeID, levelID, nil, ownerID, ownerID, now)
+	if err := article.SetDraftVersion(versionID, now); err != nil {
+		t.Fatal(err)
+	}
+	version, err := domain.NewVersion(
+		versionID,
+		articleID,
+		1,
+		title,
+		[]byte(`{"type":"doc"}`),
+		"content",
+		enums.ArticleVersionStatusDraft,
+		ownerID,
+		ownerID,
+		now,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	useCase := New(
+		publishArticleStore{recorder: recorder, article: article},
+		&publishVersionStore{recorder: recorder, version: version},
+		nil,
+		publishCatalogStore{recorder: recorder},
+		authorize.NewChecker(publishScopedReader{
+			recorder: recorder,
+			allowed:  []string{permissions.ArticleView},
+		}),
+		&publishAudit{recorder: recorder},
+		publishTx{recorder},
+		publishIDs{},
+		publishClock{},
+	)
+
+	_, err = useCase.Execute(context.Background(), Command{
+		ActorID:   actorID.UUID(),
+		ArticleID: articleID.UUID(),
+	})
+	if !errors.Is(err, authorize.ErrForbidden) {
+		t.Fatalf("error = %v, want %v", err, authorize.ErrForbidden)
+	}
+}
+
 func TestExecuteForbidsContentPublishWithoutEdit(t *testing.T) {
 	recorder := &publishRecorder{}
 	actorID, _ := domain.NewUserID(uuid.MustParse("00000000-0000-7000-8000-000000000001"))

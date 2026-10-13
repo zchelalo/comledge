@@ -90,6 +90,121 @@ func TestCheckVisibleArticleRequiresOperationPermission(t *testing.T) {
 	}
 }
 
+func TestCheckVisibleArticleAllowsOwnerOwnLifecycleActions(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		permission string
+		own        string
+	}{
+		{"archive", permissions.ArticleArchive, permissions.ArticleArchiveOwn},
+		{"delete", permissions.ArticleDelete, permissions.ArticleDeleteOwn},
+		{"reassign owner", permissions.ArticleReassignOwner, permissions.ArticleReassignOwnerOwn},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx, _ := contextWithLogger(t)
+			article, articleType, ownerID := checkPermissionFixture(t)
+			reader := &staticReader{actor: Actor{Global: []Rule{
+				{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
+				{Permission: test.own, Effect: enums.PermissionEffectAllow},
+			}}}
+			checker := NewChecker(reader)
+
+			if err := checker.CheckVisibleArticle(ctx, ownerID, article, articleType, test.permission); err != nil {
+				t.Fatalf("owner %s error = %v, want nil", test.permission, err)
+			}
+		})
+	}
+}
+
+func TestCheckVisibleArticleDeniesNonOwnerOwnLifecycleActions(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		permission string
+		own        string
+	}{
+		{"archive", permissions.ArticleArchive, permissions.ArticleArchiveOwn},
+		{"delete", permissions.ArticleDelete, permissions.ArticleDeleteOwn},
+		{"reassign owner", permissions.ArticleReassignOwner, permissions.ArticleReassignOwnerOwn},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx, observed := contextWithLogger(t)
+			article, articleType, _ := checkPermissionFixture(t)
+			otherID, _ := domain.NewUserID(uuid.NewV7())
+			reader := &staticReader{actor: Actor{Global: []Rule{
+				{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
+				{Permission: test.own, Effect: enums.PermissionEffectAllow},
+			}}}
+			checker := NewChecker(reader)
+
+			err := checker.CheckVisibleArticle(ctx, otherID, article, articleType, test.permission)
+			if !errors.Is(err, ErrForbidden) {
+				t.Fatalf("error = %v, want %v", err, ErrForbidden)
+			}
+			requireDenial(t, observed, test.permission)
+		})
+	}
+}
+
+func TestCheckVisibleArticleSpecificDenyBeatsOwnArchive(t *testing.T) {
+	t.Parallel()
+
+	ctx, observed := contextWithLogger(t)
+	article, articleType, ownerID := checkPermissionFixture(t)
+	reader := &staticReader{actor: Actor{
+		Global: []Rule{
+			{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
+			{Permission: permissions.ArticleArchiveOwn, Effect: enums.PermissionEffectAllow},
+		},
+		ArticleUser: map[domain.ArticleID][]Rule{
+			article.ID(): {
+				{Permission: permissions.ArticleArchive, Effect: enums.PermissionEffectDeny},
+			},
+		},
+	}}
+	checker := NewChecker(reader)
+
+	err := checker.CheckVisibleArticle(ctx, ownerID, article, articleType, permissions.ArticleArchive)
+	if !errors.Is(err, ErrForbidden) {
+		t.Fatalf("error = %v, want %v", err, ErrForbidden)
+	}
+	requireDenial(t, observed, permissions.ArticleArchive)
+}
+
+func TestEffectiveArticleCapabilitiesIncludesOwnerArchiveOwn(t *testing.T) {
+	t.Parallel()
+
+	article, articleType, ownerID := checkPermissionFixture(t)
+	reader := &staticReader{actor: Actor{Global: []Rule{
+		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
+		{Permission: permissions.ArticleArchiveOwn, Effect: enums.PermissionEffectAllow},
+	}}}
+	checker := NewChecker(reader)
+
+	capabilities, err := checker.EffectiveArticleCapabilities(
+		context.Background(),
+		ownerID,
+		article,
+		articleType,
+		[]string{permissions.ArticleArchive},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(capabilities) != 1 || capabilities[0] != permissions.ArticleArchive {
+		t.Fatalf("capabilities = %v", capabilities)
+	}
+}
+
 func TestEffectiveArticleCapabilitiesLoadsRulesOnceAndPreservesViewGate(t *testing.T) {
 	actorID, _ := domain.NewUserID(uuid.NewV7())
 	articleID, _ := domain.NewArticleID(uuid.NewV7())
@@ -393,3 +508,171 @@ func checkPermissionFixture(t *testing.T) (domain.Article, domain.ArticleType, d
 }
 
 func now() time.Time { return time.Unix(0, 0) }
+
+func ownerEditableArticleType(
+	t *testing.T,
+	articleType domain.ArticleType,
+	ownerCanEdit bool,
+) domain.ArticleType {
+	t.Helper()
+	return domain.NewArticleType(
+		articleType.ID(),
+		articleType.Key(),
+		articleType.Name(),
+		articleType.Description(),
+		ownerCanEdit,
+		articleType.OwnerCanManagePermissions(),
+		articleType.RequiresPublication(),
+		now(),
+	)
+}
+
+func TestCheckVisibleArticleAllowsOwnerEditWhenTypeAllows(t *testing.T) {
+	t.Parallel()
+
+	ctx, _ := contextWithLogger(t)
+	article, articleType, ownerID := checkPermissionFixture(t)
+	reader := &staticReader{actor: Actor{Global: []Rule{
+		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
+	}}}
+	checker := NewChecker(reader)
+
+	err := checker.CheckVisibleArticle(
+		ctx,
+		ownerID,
+		article,
+		ownerEditableArticleType(t, articleType, true),
+		permissions.ArticleEdit,
+	)
+	if err != nil {
+		t.Fatalf("owner edit error = %v, want nil", err)
+	}
+}
+
+func TestCheckVisibleArticleDeniesNonOwnerEdit(t *testing.T) {
+	t.Parallel()
+
+	ctx, observed := contextWithLogger(t)
+	article, articleType, _ := checkPermissionFixture(t)
+	otherID, _ := domain.NewUserID(uuid.NewV7())
+	reader := &staticReader{actor: Actor{Global: []Rule{
+		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
+	}}}
+	checker := NewChecker(reader)
+
+	err := checker.CheckVisibleArticle(
+		ctx,
+		otherID,
+		article,
+		ownerEditableArticleType(t, articleType, true),
+		permissions.ArticleEdit,
+	)
+	if !errors.Is(err, ErrForbidden) {
+		t.Fatalf("error = %v, want %v", err, ErrForbidden)
+	}
+	requireDenial(t, observed, permissions.ArticleEdit)
+}
+
+func TestCheckVisibleArticleAllowsOwnerPublishWithPublishOwn(t *testing.T) {
+	t.Parallel()
+
+	ctx, _ := contextWithLogger(t)
+	article, articleType, ownerID := checkPermissionFixture(t)
+	reader := &staticReader{actor: Actor{Global: []Rule{
+		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
+		{Permission: permissions.ArticlePublishOwn, Effect: enums.PermissionEffectAllow},
+	}}}
+	checker := NewChecker(reader)
+
+	err := checker.CheckVisibleArticle(ctx, ownerID, article, articleType, permissions.ArticlePublish)
+	if err != nil {
+		t.Fatalf("owner publish error = %v, want nil", err)
+	}
+}
+
+func TestCheckVisibleArticleDeniesNonOwnerPublishWithPublishOwn(t *testing.T) {
+	t.Parallel()
+
+	ctx, observed := contextWithLogger(t)
+	article, articleType, _ := checkPermissionFixture(t)
+	otherID, _ := domain.NewUserID(uuid.NewV7())
+	reader := &staticReader{actor: Actor{Global: []Rule{
+		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
+		{Permission: permissions.ArticlePublishOwn, Effect: enums.PermissionEffectAllow},
+	}}}
+	checker := NewChecker(reader)
+
+	err := checker.CheckVisibleArticle(ctx, otherID, article, articleType, permissions.ArticlePublish)
+	if !errors.Is(err, ErrForbidden) {
+		t.Fatalf("error = %v, want %v", err, ErrForbidden)
+	}
+	requireDenial(t, observed, permissions.ArticlePublish)
+}
+
+func TestCheckVisibleArticleSpecificDenyBeatsPublishOwn(t *testing.T) {
+	t.Parallel()
+
+	ctx, observed := contextWithLogger(t)
+	article, articleType, ownerID := checkPermissionFixture(t)
+	reader := &staticReader{actor: Actor{
+		Global: []Rule{
+			{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
+			{Permission: permissions.ArticlePublishOwn, Effect: enums.PermissionEffectAllow},
+		},
+		ArticleUser: map[domain.ArticleID][]Rule{
+			article.ID(): {
+				{Permission: permissions.ArticlePublish, Effect: enums.PermissionEffectDeny},
+			},
+		},
+	}}
+	checker := NewChecker(reader)
+
+	err := checker.CheckVisibleArticle(ctx, ownerID, article, articleType, permissions.ArticlePublish)
+	if !errors.Is(err, ErrForbidden) {
+		t.Fatalf("error = %v, want %v", err, ErrForbidden)
+	}
+	requireDenial(t, observed, permissions.ArticlePublish)
+}
+
+func TestCheckVisibleArticleAllowsEditorialPublishForNonOwner(t *testing.T) {
+	t.Parallel()
+
+	ctx, _ := contextWithLogger(t)
+	article, articleType, _ := checkPermissionFixture(t)
+	otherID, _ := domain.NewUserID(uuid.NewV7())
+	reader := &staticReader{actor: Actor{Global: []Rule{
+		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
+		{Permission: permissions.ArticlePublish, Effect: enums.PermissionEffectAllow},
+	}}}
+	checker := NewChecker(reader)
+
+	err := checker.CheckVisibleArticle(ctx, otherID, article, articleType, permissions.ArticlePublish)
+	if err != nil {
+		t.Fatalf("editorial publish error = %v, want nil", err)
+	}
+}
+
+func TestEffectiveArticleCapabilitiesIncludesOwnerPublishOwn(t *testing.T) {
+	t.Parallel()
+
+	article, articleType, ownerID := checkPermissionFixture(t)
+	reader := &staticReader{actor: Actor{Global: []Rule{
+		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
+		{Permission: permissions.ArticlePublishOwn, Effect: enums.PermissionEffectAllow},
+	}}}
+	checker := NewChecker(reader)
+
+	capabilities, err := checker.EffectiveArticleCapabilities(
+		context.Background(),
+		ownerID,
+		article,
+		articleType,
+		[]string{permissions.ArticlePublish},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(capabilities) != 1 || capabilities[0] != permissions.ArticlePublish {
+		t.Fatalf("capabilities = %v", capabilities)
+	}
+}

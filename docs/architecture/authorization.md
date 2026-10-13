@@ -39,6 +39,23 @@ Publishing with content additionally modifies the draft, so it requires both
 body is all-or-nothing: it must carry `title`, `content_json`, and `content_text`
 together, and a partial body is rejected as invalid.
 
+`article.publish_own` is a separate global capability that allows publishing an
+article **only when the actor is its current owner**. It never grants view or
+edit, and it is evaluated after article, type and level rules, so an explicit
+deny at those scopes still wins. `article.publish` keeps its broader editorial
+meaning for reviewers and publishing roles. Reassigning the owner transfers the
+effective own-publish capability immediately, without per-article grants.
+
+`article.archive_own`, `article.delete_own` and `article.reassign_owner_own`
+follow the same rule for their operations: global-only grants that become
+effective solely for the current owner, evaluated after the more specific
+scopes. They do not replace the broad `article.archive`, `article.delete` or
+`article.reassign_owner` capabilities, which remain available to editorial and
+administrative roles. A `deny` of the broad permission at article, type or level
+still blocks the owner. Reassigning ownership removes these capabilities from
+the previous owner and grants them to the new one only when that user's role
+holds the matching own capability.
+
 ## Exceptional administrator
 
 `system.admin` is an application-controlled permission assigned directly to
@@ -52,6 +69,12 @@ exceptional users. It bypasses normal ACL resolution, but does not bypass:
 
 Granting or removing this permission requires an existing `system.admin` user and
 must be audited.
+
+Initial provisioning is the only exception to the previous rule:
+`comledge-bootstrap-admin` may create the first direct `system.admin` grant, but
+only while the database has zero users. It is idempotent: once an active direct
+superadmin exists it makes no changes. It never restores or elevates an existing
+account, and a database with users but no superadmin requires manual recovery.
 
 ## Security requirements
 
@@ -120,9 +143,12 @@ controls only; API authorization remains mandatory for every operation.
 The application owns the catalog. The initial intended keys are:
 
 - `system.admin`
-- `article.create`, `article.view`, `article.edit`, `article.publish`
-- `article.archive`, `article.delete`, `article.export`
-- `article.manage_permissions`, `article.reassign_owner`
+- `article.create`, `article.view`, `article.edit`, `article.publish`,
+  `article.publish_own`
+- `article.archive`, `article.archive_own`, `article.delete`,
+  `article.delete_own`, `article.export`
+- `article.manage_permissions`, `article.reassign_owner`,
+  `article.reassign_owner_own`
 - `article.view_audit`, `article.assign`, `article.change_status`
 - `section.manage`, `article_type.manage`, `article_level.manage`
 - `user.manage`, `role.manage`
