@@ -45,6 +45,22 @@ export function HomePage() {
         <Text typographySize='large' className={styles.description}>
           {t('welcomeDescription')}
         </Text>
+        <Link
+          className={styles.explore}
+          to='/articles'
+          search={{
+            articleLevelId: undefined,
+            articleTypeId: undefined,
+            collection: undefined,
+            cursor: undefined,
+            inContent: false,
+            limit: 20,
+            q: undefined,
+            sectionId: undefined,
+          }}
+        >
+          {t('exploreArticles')}
+        </Link>
       </header>
       <div className={styles.collections}>
         {collections.map((collection) => (

@@ -17,6 +17,19 @@
   margin-top: var(--spacing-3);
 }
 
+.explore {
+  color: var(--color-accent);
+  display: inline-block;
+  font-weight: 600;
+  margin-top: var(--spacing-4);
+  text-decoration: none;
+}
+
+.explore:hover,
+.explore:focus-visible {
+  text-decoration: underline;
+}
+
 .collections {
   display: grid;
   gap: var(--spacing-12);

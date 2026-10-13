@@ -12,6 +12,7 @@ import {
   type JSONContent,
   ReactNodeViewRenderer,
   useEditor,
+  useEditorState,
 } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import bash from 'highlight.js/lib/languages/bash'
@@ -41,6 +42,7 @@ import {
   SquareCode,
   Strikethrough,
   Table2,
+  Trash2,
   Underline as UnderlineIcon,
   Undo2,
 } from 'lucide-react'
@@ -265,54 +267,89 @@ export const RichTextEditor = forwardRef<
     hydrated.current = true
   }, [content, editor, onMarkdownChange])
 
-  if (!editor) return null
+  const toolbar = useEditorState({
+    editor,
+    selector: ({ editor: instance }) => {
+      if (!instance) return null
+      const can = instance.can()
+      return {
+        blockquote: instance.isActive('blockquote'),
+        bold: instance.isActive('bold'),
+        bulletList: instance.isActive('bulletList'),
+        canDeleteTable: can.chain().focus().deleteTable().run(),
+        canRedo: can.chain().focus().redo().run(),
+        canUndo: can.chain().focus().undo().run(),
+        code: instance.isActive('code'),
+        codeBlock: instance.isActive('codeBlock'),
+        heading1: instance.isActive('heading', { level: 1 }),
+        heading2: instance.isActive('heading', { level: 2 }),
+        heading3: instance.isActive('heading', { level: 3 }),
+        highlight: instance.isActive('highlight'),
+        italic: instance.isActive('italic'),
+        link: instance.isActive('link'),
+        orderedList: instance.isActive('orderedList'),
+        paragraph: instance.isActive('paragraph'),
+        strike: instance.isActive('strike'),
+        table: instance.isActive('table'),
+        taskList: instance.isActive('taskList'),
+        underline: instance.isActive('underline'),
+      }
+    },
+  })
+
+  if (!editor || !toolbar) return null
+  const headingActive = {
+    1: toolbar.heading1,
+    2: toolbar.heading2,
+    3: toolbar.heading3,
+  }
   const actions: ToolbarAction[] = [
     {
       content: 'P',
       label: t('editorParagraph'),
-      active: editor.isActive('paragraph'),
+      active: toolbar.paragraph,
       run: () => editor.chain().focus().setParagraph().run(),
     },
     ...([1, 2, 3] as const).map((level) => ({
       content: `H${level}`,
       label: t(`editorHeading${level}`),
-      active: editor.isActive('heading', { level }),
+      active: headingActive[level],
       run: () => editor.chain().focus().toggleHeading({ level }).run(),
     })),
     {
       content: <List />,
       label: t('editorBulletList'),
-      active: editor.isActive('bulletList'),
+      active: toolbar.bulletList,
       run: () => editor.chain().focus().toggleBulletList().run(),
     },
     {
       content: <ListOrdered />,
       label: t('editorOrderedList'),
-      active: editor.isActive('orderedList'),
+      active: toolbar.orderedList,
       run: () => editor.chain().focus().toggleOrderedList().run(),
     },
     {
       content: <ListChecks />,
       label: t('editorTaskList'),
-      active: editor.isActive('taskList'),
+      active: toolbar.taskList,
       run: () => editor.chain().focus().toggleTaskList().run(),
     },
     {
       content: <Quote />,
       label: t('editorQuote'),
-      active: editor.isActive('blockquote'),
+      active: toolbar.blockquote,
       run: () => editor.chain().focus().toggleBlockquote().run(),
     },
     {
       content: <SquareCode />,
       label: t('editorCodeBlock'),
-      active: editor.isActive('codeBlock'),
+      active: toolbar.codeBlock,
       run: () => editor.chain().focus().toggleCodeBlock().run(),
     },
     {
       content: <Code2 />,
       label: t('editorInlineCode'),
-      active: editor.isActive('code'),
+      active: toolbar.code,
       run: () => editor.chain().focus().toggleCode().run(),
     },
     {
@@ -323,31 +360,31 @@ export const RichTextEditor = forwardRef<
     {
       content: <Bold />,
       label: t('editorBold'),
-      active: editor.isActive('bold'),
+      active: toolbar.bold,
       run: () => editor.chain().focus().toggleBold().run(),
     },
     {
       content: <Italic />,
       label: t('editorItalic'),
-      active: editor.isActive('italic'),
+      active: toolbar.italic,
       run: () => editor.chain().focus().toggleItalic().run(),
     },
     {
       content: <UnderlineIcon />,
       label: t('editorUnderline'),
-      active: editor.isActive('underline'),
+      active: toolbar.underline,
       run: () => editor.chain().focus().toggleUnderline().run(),
     },
     {
       content: <Strikethrough />,
       label: t('editorStrike'),
-      active: editor.isActive('strike'),
+      active: toolbar.strike,
       run: () => editor.chain().focus().toggleStrike().run(),
     },
     {
       content: <Highlighter />,
       label: t('editorHighlight'),
-      active: editor.isActive('highlight'),
+      active: toolbar.highlight,
       run: () => editor.chain().focus().toggleHighlight().run(),
     },
     {
@@ -362,7 +399,7 @@ export const RichTextEditor = forwardRef<
     {
       content: <Link2 />,
       label: t('editorLink'),
-      active: editor.isActive('link') || linkOpen,
+      active: toolbar.link || linkOpen,
       run: () => {
         setLinkHref(editor.getAttributes('link').href ?? '')
         setLinkOpen((value) => !value)
@@ -371,7 +408,7 @@ export const RichTextEditor = forwardRef<
     {
       content: <Table2 />,
       label: t('editorTable'),
-      active: editor.isActive('table'),
+      active: toolbar.table,
       run: () =>
         editor
           .chain()
@@ -380,15 +417,21 @@ export const RichTextEditor = forwardRef<
           .run(),
     },
     {
+      content: <Trash2 />,
+      label: t('editorTableDelete'),
+      disabled: !toolbar.canDeleteTable,
+      run: () => editor.chain().focus().deleteTable().run(),
+    },
+    {
       content: <Undo2 />,
       label: t('editorUndo'),
-      disabled: !editor.can().chain().focus().undo().run(),
+      disabled: !toolbar.canUndo,
       run: () => editor.chain().focus().undo().run(),
     },
     {
       content: <Redo2 />,
       label: t('editorRedo'),
-      disabled: !editor.can().chain().focus().redo().run(),
+      disabled: !toolbar.canRedo,
       run: () => editor.chain().focus().redo().run(),
     },
   ]

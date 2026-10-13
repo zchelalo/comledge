@@ -160,6 +160,34 @@ export function useCreatableArticleLevelSelectOptions(articleTypeId?: string) {
   })
 }
 
+export function useArticleTypeSelectOptions() {
+  return useSelectOptions({
+    queryFn: async ({ cursor, limit, search, signal }) => {
+      const page = await articleApi.articleTypeOptionsPage(
+        { cursor, limit, search },
+        signal,
+      )
+      return { items: page.articleTypes, nextCursor: page.meta.next_cursor }
+    },
+    queryKey: [...articleOptionsQueryKey, 'select', 'types'] as const,
+    toOption: toArticleTypeOption,
+  })
+}
+
+export function useArticleLevelSelectOptions() {
+  return useSelectOptions({
+    queryFn: async ({ cursor, limit, search, signal }) => {
+      const page = await articleApi.articleLevelOptionsPage(
+        { cursor, limit, search },
+        signal,
+      )
+      return { items: page.articleLevels, nextCursor: page.meta.next_cursor }
+    },
+    queryKey: [...articleOptionsQueryKey, 'select', 'levels'] as const,
+    toOption: toArticleLevelOption,
+  })
+}
+
 export function useArticleSectionSelectOptions() {
   return useSelectOptions({
     queryFn: async ({ cursor, limit, search, signal }) => {

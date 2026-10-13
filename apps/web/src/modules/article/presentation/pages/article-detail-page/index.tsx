@@ -235,7 +235,9 @@ export function ArticleDetailPage() {
         const fileId = uploadedRef.current[tempId]
         const value = pendingImagesRef.current.get(tempId)
         if (value) pendingImagesRef.current.delete(tempId)
-        delete uploadedRef.current[tempId]
+        // Keep the temporary-id -> confirmed-file mapping so an editor update
+        // that still carries the temporary node (or a later publish) can resolve
+        // it to the same confirmed file instead of failing.
         if (!value) continue
         if (fileId && visibleFileIds.has(fileId)) {
           moved[fileId] = value.url
@@ -554,7 +556,16 @@ export function ArticleDetailPage() {
           onMarkdownChange={setMarkdown}
           onChange={(value) => {
             revision.current += 1
-            setContent(value)
+            // Confirmed images keep their file id even when an editor update
+            // still carries the temporary node, so saving and publishing always
+            // reference the same confirmed file.
+            setContent({
+              json: replaceKnownArticleTempImages(
+                value.json,
+                uploadedRef.current,
+              ),
+              text: value.text,
+            })
             setDirty(true)
           }}
         />

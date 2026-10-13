@@ -53,9 +53,11 @@
   margin-top: var(--spacing-4);
 }
 .tree {
+  border-top: 1px solid var(--color-border);
   margin-top: var(--spacing-4);
   min-height: 0;
   overflow-y: auto;
+  padding-block-start: var(--spacing-4);
   padding-inline-end: var(--spacing-2);
 }
 .node {

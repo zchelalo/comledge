@@ -10,6 +10,18 @@ const queryState = vi.hoisted(() => ({
     isError: false,
     options: [] as SelectOption[],
   },
+  filter: {
+    hasMore: false,
+    isError: false,
+    isFetchingNextPage: false,
+    isLoading: false,
+    labelFor: () => undefined,
+    loadMore: () => {},
+    options: [] as SelectOption[],
+    refetch: () => {},
+    searchInput: '',
+    setSearchInput: () => {},
+  },
 }))
 
 vi.mock('@tanstack/react-router', () => ({
@@ -23,8 +35,10 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 
 vi.mock('@/modules/article/application/articles', () => ({
+  useArticleLevelSelectOptions: () => queryState.filter,
   useArticleQuery: () => ({ data: undefined }),
   useArticleSectionOptions: () => ({ data: { sections: [] } }),
+  useArticleTypeSelectOptions: () => queryState.filter,
   useArticlesQuery: () => ({ data: { articles: [] }, isLoading: false }),
   useCreatableArticleTypeSelectOptions: () => queryState.creatable,
 }))

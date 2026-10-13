@@ -19,15 +19,20 @@ import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
 import { Text } from '@/components/atoms/text'
 import { CheckboxField } from '@/components/molecules/checkbox-field'
+import { Select } from '@/components/molecules/select'
+import type { SelectOption } from '@/components/molecules/select/types'
 import { Namespace } from '@/i18n/namespace'
 import {
+  useArticleLevelSelectOptions,
   useArticleQuery,
   useArticleSectionOptions,
   useArticlesQuery,
+  useArticleTypeSelectOptions,
   useCreatableArticleTypeSelectOptions,
 } from '@/modules/article/application/articles'
 import type { Section } from '@/modules/article/domain/types'
 import { emptyArticleSearch } from '@/modules/article/presentation/utils/article-search'
+import type { SelectOptionsController } from '@/shared/ui/use-select-options'
 import styles from './article-workspace.module.css'
 
 export function ArticleWorkspace() {
@@ -43,8 +48,14 @@ export function ArticleWorkspace() {
   const [search, setSearch] = useState('')
   const [settledSearch, setSettledSearch] = useState('')
   const [inContent, setInContent] = useState(false)
+  const [typeFilter, setTypeFilter] = useState('')
+  const [levelFilter, setLevelFilter] = useState('')
   const sectionsQuery = useArticleSectionOptions()
   const creatableTypes = useCreatableArticleTypeSelectOptions()
+  const typeOptions = useArticleTypeSelectOptions()
+  const levelOptions = useArticleLevelSelectOptions()
+  const articleTypeId = typeFilter || undefined
+  const articleLevelId = levelFilter || undefined
   // Retained options from a previous load must not keep the action visible when
   // the availability query now fails: authorization is unknown again.
   const canCreate = !creatableTypes.isError && creatableTypes.options.length > 0
@@ -152,12 +163,34 @@ export function ArticleWorkspace() {
             label={t('articles.filters.inContent')}
             onChange={(event) => setInContent(event.target.checked)}
           />
+          <FilterSelect
+            id='article-filter-type'
+            label={t('articles.filters.type')}
+            allLabel={t('articles.filters.allTypes')}
+            placeholder={t('articles.filters.allTypes')}
+            searchPlaceholder={t('articles.select.searchType')}
+            value={typeFilter}
+            onChange={setTypeFilter}
+            state={typeOptions}
+          />
+          <FilterSelect
+            id='article-filter-level'
+            label={t('articles.filters.level')}
+            allLabel={t('articles.filters.allLevels')}
+            placeholder={t('articles.filters.allLevels')}
+            searchPlaceholder={t('articles.select.searchLevel')}
+            value={levelFilter}
+            onChange={setLevelFilter}
+            state={levelOptions}
+          />
         </div>
         <div className={styles.tree}>
           {settledSearch ? (
             <ArticleSearchResults
               search={settledSearch}
               inContent={inContent}
+              articleTypeId={articleTypeId}
+              articleLevelId={articleLevelId}
               activeSlug={articleSlug}
               onNavigate={close}
             />
@@ -174,6 +207,8 @@ export function ArticleWorkspace() {
                   }
                   activeSlug={articleSlug}
                   activeTitle={activeArticle.data?.version.title}
+                  articleTypeId={articleTypeId}
+                  articleLevelId={articleLevelId}
                   onNavigate={close}
                 />
               ))}
@@ -187,6 +222,8 @@ export function ArticleWorkspace() {
                     ? activeArticle.data?.version.title
                     : undefined
                 }
+                articleTypeId={articleTypeId}
+                articleLevelId={articleLevelId}
                 onNavigate={close}
               />
             </>
@@ -209,6 +246,8 @@ function SectionNode({
   activeSectionId,
   activeSlug,
   activeTitle,
+  articleTypeId,
+  articleLevelId,
   onNavigate,
 }: {
   section: Section
@@ -217,6 +256,8 @@ function SectionNode({
   activeSectionId?: string
   activeSlug?: string
   activeTitle?: string
+  articleTypeId?: string
+  articleLevelId?: string
   onNavigate: () => void
 }) {
   const navigate = useNavigate()
@@ -241,7 +282,12 @@ function SectionNode({
           onNavigate()
           void navigate({
             to: '/articles',
-            search: { ...emptyArticleSearch(), sectionId: section.id },
+            search: {
+              ...emptyArticleSearch(),
+              sectionId: section.id,
+              articleTypeId,
+              articleLevelId,
+            },
           })
         }}
       />
@@ -256,6 +302,8 @@ function SectionNode({
               activeSectionId={activeSectionId}
               activeSlug={activeSlug}
               activeTitle={activeTitle}
+              articleTypeId={articleTypeId}
+              articleLevelId={articleLevelId}
               onNavigate={onNavigate}
             />
           ))}
@@ -266,6 +314,8 @@ function SectionNode({
               activeTitle={
                 section.id === activeSectionId ? activeTitle : undefined
               }
+              articleTypeId={articleTypeId}
+              articleLevelId={articleLevelId}
               onNavigate={onNavigate}
             />
           ) : null}
@@ -281,6 +331,8 @@ function ArticleBranch({
   initiallyExpanded = false,
   activeSlug,
   activeTitle,
+  articleTypeId,
+  articleLevelId,
   onNavigate,
 }: {
   label: string
@@ -288,6 +340,8 @@ function ArticleBranch({
   initiallyExpanded?: boolean
   activeSlug?: string
   activeTitle?: string
+  articleTypeId?: string
+  articleLevelId?: string
   onNavigate: () => void
 }) {
   const [expanded, setExpanded] = useState(initiallyExpanded)
@@ -306,7 +360,12 @@ function ArticleBranch({
           onNavigate()
           void navigate({
             to: '/articles',
-            search: { ...emptyArticleSearch(), sectionId },
+            search: {
+              ...emptyArticleSearch(),
+              sectionId,
+              articleTypeId,
+              articleLevelId,
+            },
           })
         }}
       />
@@ -316,6 +375,8 @@ function ArticleBranch({
             sectionId={sectionId}
             activeSlug={activeSlug}
             activeTitle={activeTitle}
+            articleTypeId={articleTypeId}
+            articleLevelId={articleLevelId}
             onNavigate={onNavigate}
           />
         </div>
@@ -357,18 +418,30 @@ function ArticlePages({
   sectionId,
   activeSlug,
   activeTitle,
+  articleTypeId,
+  articleLevelId,
   onNavigate,
 }: {
   sectionId: string
   activeSlug?: string
   activeTitle?: string
+  articleTypeId?: string
+  articleLevelId?: string
   onNavigate: () => void
 }) {
   const { t } = useTranslation(Namespace.Article)
-  const query = useArticlesQuery({ limit: 5, sectionId, sort: 'updated' })
+  const query = useArticlesQuery({
+    limit: 5,
+    sectionId,
+    sort: 'updated',
+    articleTypeId,
+    articleLevelId,
+  })
   const articles = query.data?.articles ?? []
   const hasActiveFallback = Boolean(
-    activeSlug &&
+    !articleTypeId &&
+      !articleLevelId &&
+      activeSlug &&
       activeTitle &&
       !articles.some((article) => article.slug === activeSlug),
   )
@@ -409,16 +482,26 @@ function ArticlePages({
 function ArticleSearchResults({
   search,
   inContent,
+  articleTypeId,
+  articleLevelId,
   activeSlug,
   onNavigate,
 }: {
   search: string
   inContent: boolean
+  articleTypeId?: string
+  articleLevelId?: string
   activeSlug?: string
   onNavigate: () => void
 }) {
   const { t } = useTranslation(Namespace.Article)
-  const query = useArticlesQuery({ limit: 100, search, inContent })
+  const query = useArticlesQuery({
+    limit: 100,
+    search,
+    inContent,
+    articleTypeId,
+    articleLevelId,
+  })
   if (query.isLoading)
     return (
       <Text className={styles.muted}>{t('articles.feedback.loading')}</Text>
@@ -468,5 +551,56 @@ function ArticleTreeLink({
       <FileText />
       <span>{title}</span>
     </button>
+  )
+}
+
+function FilterSelect({
+  id,
+  label,
+  allLabel,
+  placeholder,
+  searchPlaceholder,
+  value,
+  onChange,
+  state,
+}: {
+  id: string
+  label: string
+  allLabel: string
+  placeholder: string
+  searchPlaceholder: string
+  value: string
+  onChange: (value: string) => void
+  state: SelectOptionsController
+}) {
+  const { t } = useTranslation(Namespace.Article)
+  const options: SelectOption[] = [
+    { label: allLabel, value: '', local: true },
+    ...state.options,
+  ]
+  return (
+    <Select
+      id={id}
+      aria-label={label}
+      placeholder={placeholder}
+      value={value}
+      onChange={onChange}
+      options={options}
+      selectedLabel={value ? state.labelFor(value) : allLabel}
+      searchable
+      searchPlaceholder={searchPlaceholder}
+      searchValue={state.searchInput}
+      onSearchChange={state.setSearchInput}
+      hasMore={state.hasMore}
+      isLoading={state.isLoading}
+      isLoadingMore={state.isFetchingNextPage}
+      isError={state.isError}
+      onRetry={() => void state.refetch()}
+      onLoadMore={state.loadMore}
+      emptyLabel={t('articles.select.empty')}
+      loadingLabel={t('articles.select.loading')}
+      errorLabel={t('articles.select.error')}
+      retryLabel={t('articles.select.retry')}
+    />
   )
 }

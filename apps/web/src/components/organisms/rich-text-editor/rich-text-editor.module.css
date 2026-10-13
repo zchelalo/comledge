@@ -7,6 +7,7 @@
 }
 
 .toolbar {
+  background: var(--color-canvas);
   display: flex;
   flex-wrap: nowrap;
   gap: var(--spacing-2);
@@ -15,7 +16,10 @@
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   padding-block: var(--spacing-3);
+  position: sticky;
   scrollbar-width: thin;
+  top: 0;
+  z-index: var(--z-index-first);
 }
 
 .toolbar button {
@@ -163,13 +167,28 @@
 }
 
 .footer {
+  bottom: 0;
   display: flex;
   justify-content: flex-end;
   padding-block: var(--spacing-4);
+  pointer-events: none;
+  position: sticky;
+  z-index: var(--z-index-first);
+}
+.footer > * {
+  pointer-events: auto;
 }
 
 @media (max-width: 768px) {
   .content {
     min-height: 14rem;
+  }
+  /* Keep wide tables inside the viewport instead of overflowing the page. */
+  .content :global(table) {
+    table-layout: fixed;
+  }
+  .content :global(td),
+  .content :global(th) {
+    overflow-wrap: anywhere;
   }
 }

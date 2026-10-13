@@ -277,6 +277,8 @@
     },
     "filters": {
       "all": "Todos",
+      "allLevels": "Todos los niveles",
+      "allTypes": "Todos los tipos",
       "collection": "Colección",
       "type": "Tipo de artículo",
       "level": "Nivel de artículo",

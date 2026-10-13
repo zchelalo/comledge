@@ -240,6 +240,33 @@ describe('RichTextEditor hydration', () => {
     expect(inline).toBe(block + 1)
   })
 
+  it('enables table deletion only inside a table and removes it', async () => {
+    const ref = createRef<RichTextEditorHandle>()
+    await act(async () => {
+      root.render(<RichTextEditor ref={ref} label='content' />)
+    })
+    const toolbar = container.querySelector('[role="toolbar"]')
+    const buttonByLabel = (label: string) =>
+      Array.from(toolbar?.querySelectorAll('button') ?? []).find(
+        (button) => button.getAttribute('aria-label') === label,
+      ) as HTMLButtonElement | undefined
+
+    expect(buttonByLabel('Eliminar tabla')?.disabled).toBe(true)
+
+    await click(buttonByLabel('Tabla') as Element)
+    await act(async () => {})
+    expect(JSON.stringify(ref.current?.getDocument().json)).toContain('"table"')
+
+    const remove = buttonByLabel('Eliminar tabla')
+    expect(remove?.disabled).toBe(false)
+    await click(remove as Element)
+    await act(async () => {})
+    expect(JSON.stringify(ref.current?.getDocument().json)).not.toContain(
+      '"table"',
+    )
+    expect(buttonByLabel('Eliminar tabla')?.disabled).toBe(true)
+  })
+
   it('inserts an image node through the image callback', async () => {
     const onImageFile = vi.fn().mockResolvedValue({
       alt: 'photo',
