@@ -15,6 +15,11 @@ At minimum, audit:
 - confirmed article uploads and article file deletion;
 - granting or removing `system.admin`.
 
+Initial superadmin provisioning records `user.created` and
+`user.permission_set` events with a null actor and `origin=initial_bootstrap`
+metadata, because no authenticated actor exists yet. These events commit in the
+same transaction as the user and its `system.admin` grant.
+
 Events should include the actor when known, entity type and ID, action, creation
 time, and structured metadata such as old and new values.
 

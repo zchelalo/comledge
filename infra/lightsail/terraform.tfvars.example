@@ -1,0 +1,37 @@
+# Copy to terraform.tfvars (gitignored). Do NOT commit real values.
+
+organization = "coen"
+project      = "comledge"
+environment  = "production"
+cost_center  = "coen-comledge"
+aws_region   = "us-east-1"
+
+# Dedicated COEN AWS account. Replace with the 12-digit account ID.
+expected_aws_account_id = "000000000000"
+
+instance_name     = "comledge-app"
+instance_bundle   = "micro_3_0" # 1 GiB, USD 7/mo. Verify with `aws lightsail get-bundles`.
+key_pair_name     = "comledge-deploy"
+availability_zone = "us-east-1a"
+static_ip_name    = "comledge-app-ip"
+
+app_domain        = "comledge.coen.mx"
+tls_email         = ""           # Optional ACME contact address.
+ssh_allowed_cidrs = []           # Empty disables public SSH.
+
+data_disk_name    = "comledge-data"
+data_disk_size_gb = 8            # USD 0.80/mo.
+data_disk_path    = "/dev/xvdf"
+
+storage_bucket_name  = null      # derives comledge-production-files-<account-id>
+backup_bucket_name   = null      # derives comledge-production-backups-<account-id>
+backup_retention_days = 14
+
+# Conservative USD ceiling for the 200-250 MXN target. Adjust with the
+# exchange rate and taxes before apply.
+budget_limit_usd = 15
+alert_email      = "you@example.com"
+
+tags = {
+  Owner = "coen"
+}

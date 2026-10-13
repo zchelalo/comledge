@@ -14,10 +14,17 @@ func PostgresDSN(cfg Config) (string, error) {
 	}
 
 	query := url.Values{}
-	if cfg.Environment == "production" {
-		query.Set("sslmode", "require")
-	} else {
-		query.Set("sslmode", "disable")
+	sslMode := cfg.DBSSLMode
+	if sslMode == "" {
+		if cfg.Environment == "production" {
+			sslMode = "require"
+		} else {
+			sslMode = "disable"
+		}
+	}
+	query.Set("sslmode", sslMode)
+	if cfg.DBSSLRootCert != "" {
+		query.Set("sslrootcert", cfg.DBSSLRootCert)
 	}
 	u.RawQuery = query.Encode()
 

@@ -1,0 +1,287 @@
+# Producción en Lightsail (COEN)
+
+Runbook operativo de la instalación de Comledge en una sola instancia Lightsail
+con PostgreSQL en disco adjunto, adjuntos en S3 y respaldos en S3. La topología y
+el costo están en [`infra/README.md`](../../infra/README.md).
+
+## 1. Requisitos previos
+
+- Cuenta AWS **exclusiva de COEN** con tarjeta configurada en Billing.
+- Credenciales AWS con permiso para crear Lightsail, S3, IAM y Budgets.
+- `terraform >= 1.10`, `aws`, `pnpm`, `node`, `go` y un par de llaves Lightsail.
+- El subdominio `comledge.coen.mx` se administra fuera de AWS; solo necesitas la
+  IP estática que entrega Terraform.
+
+Acceso SSH: crea el key pair en Lightsail antes del `apply` y pasa su nombre en
+`key_pair_name`. La instancia no abre el puerto 22 por defecto
+(`ssh_allowed_cidrs = []`); habilítalo temporalmente solo desde una IP conocida.
+
+## 2. Backend de estado
+
+```bash
+cd infra/bootstrap
+cp terraform.tfvars.example terraform.tfvars
+# expected_aws_account_id y state_bucket_name con la cuenta COEN real
+terraform init -backend=false
+terraform plan -out=tfplan
+terraform apply tfplan
+
+cp backend.s3.tf.example backend.tf
+terraform init -migrate-state \
+  -backend-config="bucket=<state_bucket>" \
+  -backend-config="key=bootstrap/terraform.tfstate" \
+  -backend-config="region=us-east-1" \
+  -backend-config="encrypt=true"
+terraform state list
+```
+
+`use_lockfile = true` guarda el bloqueo como `<key>.tflock` en el mismo bucket
+versionado. No uses `dynamodb_table`.
+
+## 3. Infraestructura de producción
+
+```bash
+cd infra/lightsail
+cp terraform.tfvars.example terraform.tfvars
+# expected_aws_account_id, key_pair_name, availability_zone, alert_email
+terraform init \
+  -backend-config="bucket=<state_bucket>" \
+  -backend-config="key=production/lightsail/terraform.tfstate" \
+  -backend-config="region=us-east-1" \
+  -backend-config="encrypt=true"
+terraform fmt -check
+terraform validate
+terraform plan -out=tfplan
+terraform apply tfplan
+```
+
+Revisa en el `plan` que el disco y los buckets tengan `prevent_destroy` y que
+solo se abran 80/443. Toma nota de:
+
+- `static_ip` → registro `A` de `comledge.coen.mx` fuera de AWS.
+- `files_bucket` y `backups_bucket`.
+- `runtime_iam_user`.
+- `bootstrap_command`.
+
+## 4. Preparar la instancia
+
+El script de bootstrap es idempotente y no borra datos: si el disco ya tiene un
+clúster, solo recarga configuración, roles y `systemd`.
+
+```bash
+scp -i <key>.pem \
+  infra/lightsail/scripts/bootstrap-instance.sh \
+  ubuntu@<static_ip>:/tmp/
+scp -i <key>.pem \
+  infra/lightsail/runtime/scripts/deploy-release.sh \
+  infra/lightsail/runtime/scripts/restore-postgres.sh \
+  ubuntu@<static_ip>:/tmp/
+ssh -i <key>.pem ubuntu@<static_ip>
+
+# En la instancia (copia la salida de `terraform output bootstrap_command`)
+sudo -E bash /tmp/bootstrap-instance.sh
+```
+
+El script:
+
+1. instala PostgreSQL 17, Caddy y AWS CLI;
+2. monta el disco adjunto por etiqueta `comledge-data` y lo agrega a `/etc/fstab`;
+3. niega el arranque de PostgreSQL si el disco no está montado
+   (`/usr/local/sbin/comledge-postgres-guard.sh`);
+4. crea la base `comledge`, los roles `comledge_migrate` y `comledge_app` y
+   habilita `pg_trgm`;
+5. genera contraseñas y llaves JWT **en el disco**, y escribe
+   `/etc/comledge/{api,db,storage,backup}.env`;
+6. habilita `comledge-postgres`, `caddy`, `comledge-api` y el timer diario de
+   respaldo.
+
+Verifica:
+
+```bash
+systemctl is-active comledge-postgres caddy
+sudo -u postgres psql -d comledge -c "SELECT extname FROM pg_extension;"
+```
+
+## 5. Credencial S3
+
+Terraform crea el usuario IAM pero nunca su access key.
+
+```bash
+aws iam create-access-key --user-name <runtime_iam_user>
+```
+
+En la instancia, rellena `/etc/comledge/storage.env` (root:comledge 0640) con
+ambos pares `STORAGE_*` y `AWS_*`, y reinicia:
+
+```bash
+sudo systemctl restart comledge-api
+sudo systemctl start comledge-pg-backup.timer
+```
+
+Si falta la credencial, la API arranca pero las cargas prefirmadas fallan.
+
+## 6. Desplegar un release
+
+El release es un tar con `comledge-api`, `comledge-bootstrap-admin`, `migrate`,
+`web/` y `migrations/` en la raíz. Ejemplo de construcción:
+
+```bash
+pnpm install
+pnpm nx run api:build
+pnpm nx run web:build
+(cd apps/api && go build -o bin/comledge-bootstrap-admin ./cmd/bootstrap-admin)
+(cd apps/api && GOBIN="$PWD/bin" go install -tags postgres \
+  github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3)
+
+release_id=$(git rev-parse --short=12 HEAD)
+staging=$(mktemp -d)
+cp apps/api/bin/comledge-api apps/api/bin/comledge-bootstrap-admin apps/api/bin/migrate "$staging/"
+cp -r apps/web/dist "$staging/web"
+cp -r apps/api/internal/db/migrations "$staging/migrations"
+tar -czf "/tmp/comledge-${release_id}.tar.gz" -C "$staging" .
+```
+
+Despliegue (en la instancia):
+
+```bash
+scp -i <key>.pem /tmp/comledge-<release_id>.tar.gz ubuntu@<static_ip>:/tmp/
+ssh -i <key>.pem ubuntu@<static_ip>
+sudo bash /tmp/deploy-release.sh /tmp/comledge-<release_id>.tar.gz <release_id>
+```
+
+`deploy-release.sh` ejecuta migraciones, cambia el symlink `current`, reinicia
+la API, comprueba `/api/health` y revierte al release anterior si falla. **Las
+migraciones no se revierten automáticamente**: deben ser compatibles con el
+release anterior. Tras un despliegue correcto conserva únicamente el release
+activo y el anterior (identificados por su ruta, no por antigüedad), borra
+staging sobrante y los `.tar.gz` en `/tmp`; nunca toca PostgreSQL ni S3.
+
+### Primer superadministrador
+
+La base nueva no tiene usuarios. Copia `first-admin.env.example` a
+`first-admin.env`, rellénalo y transfiérelo como secreto temporal antes de
+desplegar:
+
+```bash
+scp -i <key>.pem first-admin.env ubuntu@<static_ip>:/tmp/first-admin.env
+ssh -i <key>.pem ubuntu@<static_ip> \
+  "sudo install -o root -g root -m 0600 /tmp/first-admin.env /etc/comledge/first-admin.env && rm -f /tmp/first-admin.env"
+```
+
+`deploy-release.sh` ejecuta `comledge-bootstrap-admin` después de las
+migraciones: si la base está vacía crea el usuario con `system.admin` directo y
+auditoría; si ya existe un superadmin activo no cambia nada y **no lee la
+contraseña**. La API repite la comprobación en cada arranque (`ExecStartPre`),
+de modo que recrear la VM con el disco existente no duplica ni restablece la
+cuenta.
+
+Verifica el login sobre HTTPS y el grant directo; después **retira el archivo de
+la VM**:
+
+```bash
+sudo rm -f /etc/comledge/first-admin.env
+sudo systemctl restart comledge-api
+```
+
+El reinicio debe seguir siendo saludable sin el archivo. No coloques este
+archivo en Git, Terraform, S3 ni en el release.
+
+## 7. Verificación en línea
+
+Con el registro `A` propagado:
+
+```bash
+curl -fsS https://comledge.coen.mx/api/health
+curl -fsSI https://comledge.coen.mx/
+```
+
+Comprueba en el navegador: login, una ruta profunda de la SPA, y una carga y
+descarga de adjunto prefirmada contra S3.
+
+### Diagnóstico TLS
+
+Caddy emite el certificado automáticamente cuando el registro `A` ya resuelve.
+Si el navegador da `ERR_SSL_PROTOCOL_ERROR` con el DNS correcto, revisa los
+logs antes de cambiar nada:
+
+```bash
+sudo systemctl status caddy --no-pager
+sudo journalctl -u caddy --since "2 hours ago" --no-pager | grep -iE 'acme|tls|certificate|error'
+```
+
+Let's Encrypt puede responder `HTTP 404 Certificate not found` de forma
+transitoria aunque el reto se haya validado: Caddy falla el intento y espera
+mucho antes de reintentar, aunque el certificado ya exista. En ese caso **no**
+cambies el Caddyfile ni el firewall; fuerza un reintento de emisión:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl reload caddy
+sudo journalctl -u caddy --since "2 minutes ago" --no-pager | grep -i 'certificate obtained'
+```
+
+Verifica sin `-k` (un certificado autofirmado no cuenta):
+
+```bash
+curl -fsS -o /dev/null -w '%{http_code}\n' https://comledge.coen.mx/api/health
+echo | openssl s_client -connect comledge.coen.mx:443 -servername comledge.coen.mx 2>/dev/null |
+  openssl x509 -noout -subject -issuer -dates
+```
+
+No reinicies Caddy en bucle: cada intento fallido consume límites de la CA.
+
+## 8. Respaldos y restauración
+
+El timer `comledge-pg-backup.timer` ejecuta `comledge-pg-backup.sh` a las 04:15
+UTC y sube `s3://<backups_bucket>/postgres/comledge-<timestamp>.dump`. El ciclo
+de vida expira los objetos después de `backup_retention_days`.
+
+```bash
+systemctl list-timers comledge-pg-backup.timer
+sudo systemctl start comledge-pg-backup.service
+aws s3 ls s3://<backups_bucket>/postgres/ --human-readable
+```
+
+**Prueba de restauración** (obligatoria antes de considerar el despliegue
+completo). Es destructiva:
+
+```bash
+sudo bash /tmp/restore-postgres.sh \
+  s3://<backups_bucket>/postgres/comledge-<timestamp>.dump
+```
+
+Un `pg_restore` de prueba en un PostgreSQL compatible valida además que la
+migración futura a RDS es viable.
+
+## 9. Recrear la instancia
+
+Si se destruye la VM:
+
+1. `terraform apply` vuelve a crear la instancia, la IP es la misma y el disco
+   conserva los datos. Si además hubo que recrear el disco, restaura desde S3.
+2. Reaplica el bootstrap; reutiliza contraseñas y llaves JWT del disco.
+3. `deploy-release.sh` con el último release.
+4. Rellena `/etc/comledge/storage.env` con una access key nueva y rota la
+   anterior.
+5. Verifica `/api/health` y un login.
+
+## 10. Migrar PostgreSQL a RDS (futuro)
+
+La API ya admite TLS verificado y no requiere cambios de código.
+
+1. Crea una instancia RDS PostgreSQL privada con `pg_trgm` disponible,
+   `publicly_accessible = false` y `deletion_protection`.
+2. Abre 5432 solo desde la VPC/peering autorizado; no la expongas a Internet.
+3. En una ventana de mantenimiento, detén escrituras (`systemctl stop comledge-api`)
+   y genera un dump consistente con `comledge-pg-backup.sh` o `pg_dump -Fc`.
+4. Restaura el dump en RDS.
+5. Actualiza `/etc/comledge/db.env` (`DB_HOST`, `DB_SSLMODE=verify-full`,
+   `DB_SSLROOTCERT=/etc/comledge/rds-ca.pem`) y reinicia la API.
+6. Verifica `/api/health` y un flujo real. **Conserva el disco y el dump**
+   hasta confirmar el cambio.
+
+## 11. Costos y cuenta
+
+- El Budget de la cuenta COEN avisa al 50/80/100 %. No bloquea el gasto.
+- Activa las etiquetas de costos en Billing después del primer `apply`.
+- Revisa el costo total (Lightsail + disco + S3 + transferencia), no solo la VM.

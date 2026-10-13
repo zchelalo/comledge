@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars (gitignored). Do NOT commit real values.
+
+organization = "coen"
+project      = "comledge"
+cost_center  = "coen-comledge"
+aws_region   = "us-east-1"
+
+# Dedicated COEN AWS account. Replace with the 12-digit account ID.
+expected_aws_account_id = "000000000000"
+
+# Globally unique. Keep it in a COEN-controlled bucket.
+state_bucket_name = "comledge-terraform-state-000000000000"
+
+tags = {
+  Owner = "coen"
+}

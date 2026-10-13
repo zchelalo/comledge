@@ -32,6 +32,9 @@ type Config struct {
 	DBName string
 	DBPort int
 
+	DBSSLMode     string
+	DBSSLRootCert string
+
 	PaginatorLimitDefault int
 
 	AllowedOrigins string
@@ -139,6 +142,16 @@ func LoadConfig(dotenvPath string) (Config, error) {
 			return
 		}
 
+		sslMode := k.String("DB_SSLMODE")
+		switch sslMode {
+		case "", "disable", "allow", "prefer", "require", "verify-ca", "verify-full":
+		default:
+			loadErr = fmt.Errorf(
+				"DB_SSLMODE must be one of disable, allow, prefer, require, verify-ca, verify-full",
+			)
+			return
+		}
+
 		paginatorLimitDefault := k.Int("PAGINATOR_LIMIT_DEFAULT")
 		if paginatorLimitDefault <= 0 {
 			loadErr = fmt.Errorf("PAGINATOR_LIMIT_DEFAULT must be a valid number > 0")
@@ -236,6 +249,8 @@ func LoadConfig(dotenvPath string) (Config, error) {
 			DBPass:                   k.String("DB_PASS"),
 			DBName:                   k.String("DB_NAME"),
 			DBPort:                   dbPort,
+			DBSSLMode:                sslMode,
+			DBSSLRootCert:            k.String("DB_SSLROOTCERT"),
 			PaginatorLimitDefault:    paginatorLimitDefault,
 			AllowedOrigins:           k.String("ALLOWED_ORIGINS"),
 			AccessTokenTTL:           accessTTL,

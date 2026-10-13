@@ -14,3 +14,10 @@ apps/api/keys/
 *.pem
 terraform.tfstate*
 .terraform/
+crash.log
+*.tfplan
+tfplan
+*.tfvars
+!*.tfvars.example
+infra/bootstrap/backend.tf
+first-admin.env
