@@ -25,5 +25,29 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: 1.27.1
+      - uses: hashicorp/setup-terraform@v3
+      - name: Resolve comparison base
+        id: base
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            base="$(git rev-parse HEAD~1 2>/dev/null || git rev-parse HEAD)"
+          fi
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm nx affected -t lint,typecheck,build,test --base=origin/main --head=HEAD
+      - name: Validate Terraform and scripts
+        run: |
+          terraform -chdir=infra/bootstrap init -backend=false
+          terraform -chdir=infra/bootstrap fmt -check -recursive
+          terraform -chdir=infra/bootstrap validate
+          terraform -chdir=infra/lightsail init -backend=false
+          terraform -chdir=infra/lightsail fmt -check -recursive
+          terraform -chdir=infra/lightsail validate
+          bash -n infra/lightsail/scripts/bootstrap-instance.sh
+          bash -n infra/lightsail/runtime/scripts/deploy-release.sh
+          bash -n infra/lightsail/runtime/scripts/restore-postgres.sh
+      - run: pnpm nx affected -t lint,typecheck,build,test --base=${{ steps.base.outputs.sha }} --head=${{ github.sha }}
