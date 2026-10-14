@@ -41,6 +41,17 @@ export function ArticleWorkspace() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
+  const routeSearch = useRouterState({
+    select: (state) => state.location.search,
+  }) as {
+    articleLevelId?: string
+    articleTypeId?: string
+    collection?: 'owned' | 'continue' | 'contributed'
+    inContent?: boolean
+    limit?: number
+    q?: string
+    sectionId?: string
+  }
   const { articleSlug } = useParams({ strict: false }) as {
     articleSlug?: string
   }
@@ -48,14 +59,37 @@ export function ArticleWorkspace() {
   const [search, setSearch] = useState('')
   const [settledSearch, setSettledSearch] = useState('')
   const [inContent, setInContent] = useState(false)
-  const [typeFilter, setTypeFilter] = useState('')
-  const [levelFilter, setLevelFilter] = useState('')
+  const [typeFilter, setTypeFilter] = useState(
+    () => routeSearch.articleTypeId ?? '',
+  )
+  const [levelFilter, setLevelFilter] = useState(
+    () => routeSearch.articleLevelId ?? '',
+  )
   const sectionsQuery = useArticleSectionOptions()
   const creatableTypes = useCreatableArticleTypeSelectOptions()
   const typeOptions = useArticleTypeSelectOptions()
   const levelOptions = useArticleLevelSelectOptions()
   const articleTypeId = typeFilter || undefined
   const articleLevelId = levelFilter || undefined
+  const navigateWithFilters = (next: {
+    articleTypeId?: string
+    articleLevelId?: string
+  }) => {
+    if (pathname !== '/articles') return
+    void navigate({
+      to: '/articles',
+      search: {
+        ...emptyArticleSearch(),
+        articleLevelId: next.articleLevelId,
+        articleTypeId: next.articleTypeId,
+        collection: routeSearch.collection,
+        inContent: routeSearch.inContent ?? false,
+        limit: routeSearch.limit ?? 10,
+        q: routeSearch.q,
+        sectionId: routeSearch.sectionId,
+      },
+    })
+  }
   // Retained options from a previous load must not keep the action visible when
   // the availability query now fails: authorization is unknown again.
   const canCreate = !creatableTypes.isError && creatableTypes.options.length > 0
@@ -71,6 +105,14 @@ export function ArticleWorkspace() {
     const timer = window.setTimeout(() => setSettledSearch(search.trim()), 300)
     return () => window.clearTimeout(timer)
   }, [search])
+  // While the list route is active, its validated search params are the source
+  // of truth, so Back/Forward and external links keep the tree filters in sync.
+  // On the detail route the local selection is preserved instead.
+  useEffect(() => {
+    if (pathname !== '/articles') return
+    setTypeFilter(routeSearch.articleTypeId ?? '')
+    setLevelFilter(routeSearch.articleLevelId ?? '')
+  }, [pathname, routeSearch.articleTypeId, routeSearch.articleLevelId])
   const sections = sectionsQuery.data?.sections ?? []
   const roots = useMemo(
     () => sections.filter((section) => !section.parent_id),
@@ -170,7 +212,13 @@ export function ArticleWorkspace() {
             placeholder={t('articles.filters.allTypes')}
             searchPlaceholder={t('articles.select.searchType')}
             value={typeFilter}
-            onChange={setTypeFilter}
+            onChange={(value) => {
+              setTypeFilter(value)
+              navigateWithFilters({
+                articleTypeId: value || undefined,
+                articleLevelId,
+              })
+            }}
             state={typeOptions}
           />
           <FilterSelect
@@ -180,7 +228,13 @@ export function ArticleWorkspace() {
             placeholder={t('articles.filters.allLevels')}
             searchPlaceholder={t('articles.select.searchLevel')}
             value={levelFilter}
-            onChange={setLevelFilter}
+            onChange={(value) => {
+              setLevelFilter(value)
+              navigateWithFilters({
+                articleTypeId,
+                articleLevelId: value || undefined,
+              })
+            }}
             state={levelOptions}
           />
         </div>
