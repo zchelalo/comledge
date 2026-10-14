@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	userdomain "github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/crypto/password"
+	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"uuid"
 )
 
@@ -221,9 +222,10 @@ func Provision(
 	if _, err = tx.Exec(
 		ctx,
 		`INSERT INTO user_permissions (user_id, permission_id, effect, granted_by)
-		 VALUES ($1, $2, 'allow', $1)`,
+		 VALUES ($1, $2, $3, $1)`,
 		userID,
 		permissionID,
+		enums.PermissionEffectAllow,
 	); err != nil {
 		return Result{}, fmt.Errorf("grant system.admin: %w", err)
 	}
