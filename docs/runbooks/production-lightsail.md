@@ -242,12 +242,35 @@ sudo systemctl start comledge-pg-backup.service
 aws s3 ls s3://<backups_bucket>/postgres/ --human-readable
 ```
 
+**No hay alarma externa.** La verificación es operativa y obligatoria:
+**revisa a diario** (y tras cada recreación de la VM o despliegue) que el timer
+sigue activo, que el último `comledge-pg-backup.service` terminó en éxito y que
+existe un objeto reciente:
+
+```bash
+systemctl is-active comledge-pg-backup.timer
+systemctl show comledge-pg-backup.service -p Result
+journalctl -u comledge-pg-backup.service --since '2 days ago' --no-pager | tail
+```
+
+Si el timer está inactivo o el último resultado no es `success`, ejecuta el
+servicio, revisa `journalctl` y corrige antes de dar por buenos los respaldos.
+
 **Prueba de restauración** (obligatoria antes de considerar el despliegue
-completo). Es destructiva:
+completo). El script descarga y valida el dump, lo restaura en una base temporal
+y solo entonces detiene la API y cambia los nombres; conserva la base anterior
+como `comledge_previous` hasta que la API vuelve a estar sana. Si el disco no
+tiene espacio para las dos bases, se detiene **antes** de tocar producción:
 
 ```bash
 sudo bash /tmp/restore-postgres.sh \
   s3://<backups_bucket>/postgres/comledge-<timestamp>.dump
+```
+
+Tras confirmar el resultado, elimina la base anterior para liberar espacio:
+
+```bash
+sudo -u postgres psql -c 'DROP DATABASE comledge_previous'
 ```
 
 Un `pg_restore` de prueba en un PostgreSQL compatible valida además que la

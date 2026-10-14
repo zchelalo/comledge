@@ -601,6 +601,10 @@ EOF
 systemctl daemon-reload
 systemctl enable caddy comledge-api.service comledge-pg-backup.timer >/dev/null
 systemctl restart caddy
+# Start the timer now, not only at boot, so a recreated instance resumes backups
+# without waiting for a reboot. The first run needs S3 credentials in
+# /etc/comledge/storage.env; the runbook covers the verification backup.
+systemctl start comledge-pg-backup.timer
 
 log "bootstrap complete"
 log "next: create the IAM access key for ${COMLEGDE_STORAGE_BUCKET} and fill /etc/comledge/storage.env"

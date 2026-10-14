@@ -47,7 +47,7 @@ cleanup_on_exit() {
       [ "$(readlink -f "${release_dir}")" != "${active}" ]; then
       rm -rf "${release_dir}"
     fi
-    find /tmp -maxdepth 1 -type f -name 'comledge-*.tar.gz' -delete
+    rm -f "${archive}"
   fi
   return "${status}"
 }
@@ -123,41 +123,19 @@ wait_for_health() {
   return 1
 }
 
-if [ -e "${release_dir}" ]; then
-  echo "release ${release_id} already exists at ${release_dir}" >&2
-  exit 1
-fi
-
-rm -rf "${staging}"
-mkdir -p "${staging}"
-tar -xzf "${archive}" -C "${staging}"
-validate_release "${staging}"
-install_release "${staging}"
-mv -Tf "${staging}" "${release_dir}"
-
-previous_release="$(readlink -f "${current_link}" 2>/dev/null || true)"
-
-run_migrations "${release_dir}"
-
-provision_first_admin
-
-systemctl stop comledge-api.service 2>/dev/null || true
-switch_current "${release_dir}"
-systemctl start comledge-api.service
-systemctl reload caddy 2>/dev/null || systemctl restart caddy
-
-if ! wait_for_health; then
-  echo "health check failed after activating ${release_id}" >&2
-  if [ -n "${previous_release}" ] && [ -d "${previous_release}" ]; then
-    echo "rolling back to ${previous_release}" >&2
-    switch_current "${previous_release}"
-    systemctl restart comledge-api.service
-  fi
-  exit 1
-fi
+# Switches the active release and verifies it. Any failure (start, Caddy reload,
+# or health) returns non-zero so the caller can roll back.
+activate_release() {
+  local target="$1"
+  systemctl stop comledge-api.service 2>/dev/null || true
+  switch_current "${target}"
+  systemctl start comledge-api.service || return 1
+  systemctl reload caddy 2>/dev/null || systemctl restart caddy || return 1
+  wait_for_health || return 1
+}
 
 # Keeps only the active release and the previous one for rollback, identified by
-# their resolved paths rather than by age, and removes stale staging/tarballs.
+# their resolved paths rather than by age, and removes stale staging directories.
 prune_releases() {
   local keep_current keep_previous candidate resolved
   keep_current="$(readlink -f "${current_link}" 2>/dev/null || true)"
@@ -175,9 +153,55 @@ prune_releases() {
   done < <(find "${root}/releases" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -print)
 
   find "${root}/releases" -mindepth 1 -maxdepth 1 -type d -name '.staging-*' -exec rm -rf {} +
-  find /tmp -maxdepth 1 -type f -name 'comledge-*.tar.gz' -delete
 }
 
+if [ -e "${release_dir}" ]; then
+  echo "release ${release_id} already exists at ${release_dir}" >&2
+  exit 1
+fi
+
+# Prevent two concurrent deployments from racing on the same symlinks.
+exec 9>"${root}/.deploy.lock"
+if ! flock -n 9; then
+  echo "another deployment is already running" >&2
+  exit 1
+fi
+
+# Keep the previous stable helper so a rollback restores it too.
+previous_helper="${root}/releases/.previous-bootstrap-admin"
+if [ -f /usr/local/bin/comledge-bootstrap-admin ]; then
+  cp -p /usr/local/bin/comledge-bootstrap-admin "${previous_helper}"
+fi
+
+rm -rf "${staging}"
+mkdir -p "${staging}"
+tar -xzf "${archive}" -C "${staging}"
+validate_release "${staging}"
+install_release "${staging}"
+mv -Tf "${staging}" "${release_dir}"
+
+previous_release="$(readlink -f "${current_link}" 2>/dev/null || true)"
+
+run_migrations "${release_dir}"
+
+provision_first_admin
+
+if ! activate_release "${release_dir}"; then
+  echo "activation of ${release_id} failed" >&2
+  if [ -n "${previous_release}" ] && [ -d "${previous_release}" ]; then
+    if [ -f "${previous_helper}" ]; then
+      install -m 0755 "${previous_helper}" /usr/local/bin/comledge-bootstrap-admin
+    fi
+    if activate_release "${previous_release}"; then
+      echo "rolled back to ${previous_release}" >&2
+    else
+      echo "manual intervention required: neither release is healthy" >&2
+    fi
+  fi
+  exit 1
+fi
+
 prune_releases
+rm -f "${archive}"
 
 echo "release ${release_id} deployed and healthy"
