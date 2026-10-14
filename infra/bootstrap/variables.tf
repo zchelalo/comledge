@@ -47,3 +47,14 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "noncurrent_retention_days" {
+  description = "Days that noncurrent Terraform state versions are kept before expiring. Current versions never expire."
+  type        = number
+  default     = 90
+
+  validation {
+    condition     = var.noncurrent_retention_days >= 1 && var.noncurrent_retention_days <= 3650
+    error_message = "noncurrent_retention_days must be between 1 and 3650."
+  }
+}

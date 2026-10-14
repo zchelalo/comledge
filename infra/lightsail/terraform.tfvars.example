@@ -27,10 +27,12 @@ storage_bucket_name  = null      # derives comledge-production-files-<account-id
 backup_bucket_name   = null      # derives comledge-production-backups-<account-id>
 backup_retention_days = 14
 
-# Conservative USD ceiling for the 200-250 MXN target. Adjust with the
-# exchange rate and taxes before apply.
-budget_limit_usd = 15
+# Keep this below the MXN ceiling after exchange rate and taxes; AWS Budget
+# only alerts, it does not cap spending.
+budget_limit_usd = 10
 alert_email      = "you@example.com"
+
+noncurrent_retention_days = 90
 
 tags = {
   Owner = "coen"

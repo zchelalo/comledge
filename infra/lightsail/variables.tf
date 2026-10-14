@@ -145,10 +145,21 @@ variable "backup_retention_days" {
   }
 }
 
-variable "budget_limit_usd" {
-  description = "Monthly account budget in USD. 15 USD is a conservative ceiling for the 200-250 MXN target; adjust with the exchange rate."
+variable "noncurrent_retention_days" {
+  description = "Days that noncurrent S3 object versions are kept before expiring. Current versions never expire."
   type        = number
-  default     = 15
+  default     = 90
+
+  validation {
+    condition     = var.noncurrent_retention_days >= 1 && var.noncurrent_retention_days <= 3650
+    error_message = "noncurrent_retention_days must be between 1 and 3650."
+  }
+}
+
+variable "budget_limit_usd" {
+  description = "Monthly account budget in USD. Keep it below the MXN ceiling after exchange rate and taxes; AWS Budget only alerts."
+  type        = number
+  default     = 10
 
   validation {
     condition     = var.budget_limit_usd > 0
