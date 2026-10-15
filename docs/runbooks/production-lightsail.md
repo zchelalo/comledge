@@ -222,6 +222,108 @@ respaldos) antes de darlo por recuperado. No lances `comledge-pg-backup.service`
 a mano mientras haya un despliegue en curso: el script antiguo no participa del
 lock de mantenimiento.
 
+### Actualizar producción existente
+
+Para desplegar sobre la VM ya en producción, no para la primera instalación. El
+deploy se hace **después** de que el código esté revisado, versionado y con CI
+verde en `main`; el release se construye **fuera de Lightsail**, porque la VM de
+1 GiB no compila Go ni Vite.
+
+1. Validar y construir en tu máquina. Con todos los cambios versionados y el
+   árbol limpio:
+
+   ```bash
+   pnpm nx run-many -t lint,typecheck,build,test
+   git status -sb
+
+   pnpm nx run api:build
+   pnpm nx run web:build
+   (cd apps/api && go build -o bin/comledge-bootstrap-admin ./cmd/bootstrap-admin)
+   (cd apps/api && GOBIN="$PWD/bin" go install -tags postgres \
+     github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3)
+   ```
+
+2. Empaquetar el release con el SHA de `main` ya publicado. El ID debe ser nuevo:
+   el script rechaza uno que ya exista en `/opt/comledge/releases`.
+
+   ```bash
+   release_id=$(git rev-parse --short=12 HEAD)
+   staging=$(mktemp -d)
+   cp apps/api/bin/comledge-api apps/api/bin/comledge-bootstrap-admin \
+     apps/api/bin/migrate "$staging/"
+   cp infra/lightsail/runtime/scripts/restore-postgres.sh "$staging/"
+   cp infra/lightsail/runtime/scripts/backup-postgres.sh "$staging/"
+   cp -r apps/web/dist "$staging/web"
+   cp -r apps/api/internal/db/migrations "$staging/migrations"
+   tar -czf "/tmp/comledge-${release_id}.tar.gz" -C "$staging" .
+   tar -tzf "/tmp/comledge-${release_id}.tar.gz"
+   rm -rf "$staging"
+   ```
+
+   El tar debe contener esos archivos en su raíz, además de `web/index.html` y
+   `migrations/`. No incluir `.env`, `first-admin.env`, `*.tfvars` ni claves.
+
+3. Comprobar cuenta y estado remoto. Terraform y AWS CLI usan el mismo perfil
+   `coen`; `--profile` en un comando `aws` no configura las llamadas de Terraform.
+
+   ```bash
+   export AWS_PROFILE=coen
+   aws sts get-caller-identity
+   terraform -chdir=infra/lightsail init
+   terraform -chdir=infra/lightsail plan -out=tfplan
+   ```
+
+   Antes de abrir SSH el plan debe mostrar **ningún cambio**. Si propone crear,
+   reemplazar o destruir recursos, detente.
+
+4. Abrir SSH **solo temporalmente**. En `infra/lightsail/terraform.tfvars` (no
+   versionado) pon tu IP pública `/32` en `ssh_allowed_cidrs`, revisa que el plan
+   **solo** abra el puerto 22 y aplícalo:
+
+   ```bash
+   terraform -chdir=infra/lightsail plan -out=tfplan
+   terraform -chdir=infra/lightsail apply tfplan
+   terraform -chdir=infra/lightsail output -raw static_ip
+   ```
+
+5. Copiar el tar **y la versión nueva de `deploy-release.sh`** (no reutilices un
+   script antiguo que haya quedado en la VM) y desplegar:
+
+   ```bash
+   scp -i ~/.ssh/comledge-deploy.pem \
+     infra/lightsail/runtime/scripts/deploy-release.sh \
+     "/tmp/comledge-${release_id}.tar.gz" \
+     ubuntu@<static_ip>:/tmp/
+   ssh -i ~/.ssh/comledge-deploy.pem ubuntu@<static_ip> \
+     "sudo bash /tmp/deploy-release.sh /tmp/comledge-${release_id}.tar.gz ${release_id}"
+   ```
+
+   `deploy-release.sh` exige el timer de backups activo, **aborta si hay un backup
+   en curso** (no espera a que termine) y toma el lock de mantenimiento antes de
+   migrar. Si informa timer inactivo, backup en ejecución o lock ocupado, detente
+   y diagnostica; no te saltes el preflight. Las migraciones no se revierten
+   automáticamente.
+
+6. Verificar: `current` apunta al SHA desplegado, `/api/health`, login y el flujo
+   afectado; en la VM, estado de la API, timer y respaldos. Tras un despliegue
+   correcto quedan el release activo y el anterior; la poda no borra PostgreSQL ni
+   S3, y no limpia tarballs antiguos de `/tmp` ni directorios `.attempt-*`. No
+   borres releases, `.attempt-*`, `comledge_previous` ni respaldos a mano.
+
+7. **Cerrar SSH siempre**, incluso si el despliegue falla. Devuelve
+   `ssh_allowed_cidrs = []`, revisa que el plan **solo** cierre el puerto 22 y
+   aplícalo:
+
+   ```bash
+   terraform -chdir=infra/lightsail plan -out=tfplan
+   terraform -chdir=infra/lightsail apply tfplan
+   ```
+
+8. Auditar costos: una sola instancia, el disco de datos previsto y la IP estática
+   **adjunta**; sin discos, snapshots, IP huérfanas ni buckets de prueba sobrantes.
+   No uses `terraform destroy` ni borres recursos protegidos para reducir el gasto;
+   si aparece un recurso facturable inesperado, investígalo antes de eliminarlo.
+
 ### Primer superadministrador
 
 La base nueva no tiene usuarios. Copia `first-admin.env.example` a
