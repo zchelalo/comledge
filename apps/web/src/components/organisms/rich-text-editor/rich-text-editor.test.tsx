@@ -19,12 +19,30 @@ import {
 // jsdom has no layout engine, so ProseMirror's scroll-to-selection throws when a
 // command focuses the editor. These rect APIs are all it needs to stay quiet.
 beforeAll(() => {
+  const emptyRect = () =>
+    ({
+      bottom: 0,
+      height: 0,
+      left: 0,
+      right: 0,
+      toJSON: () => ({}),
+      top: 0,
+      width: 0,
+      x: 0,
+      y: 0,
+    }) as DOMRect
   const emptyRects = () => [] as unknown as DOMRectList
   if (!Element.prototype.getClientRects) {
     Element.prototype.getClientRects = emptyRects
   }
+  if (!Element.prototype.getBoundingClientRect) {
+    Element.prototype.getBoundingClientRect = emptyRect
+  }
   if (!Range.prototype.getClientRects) {
     Range.prototype.getClientRects = emptyRects
+  }
+  if (!Range.prototype.getBoundingClientRect) {
+    Range.prototype.getBoundingClientRect = emptyRect
   }
 })
 
