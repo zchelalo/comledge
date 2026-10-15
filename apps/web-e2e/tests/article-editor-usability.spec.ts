@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 const now = '2026-09-19T10:00:00Z'
 const slug = 'editor-usability'
@@ -19,8 +19,7 @@ function paragraph(text: string) {
   return { type: 'paragraph', content: [{ type: 'text', text }] }
 }
 
-function contentJson() {
-  const paragraphCount = 60
+function contentJson(paragraphCount: number) {
   return {
     type: 'doc',
     content: [
@@ -46,14 +45,8 @@ function contentJson() {
           {
             type: 'tableRow',
             content: [
-              {
-                type: 'tableHeader',
-                content: [paragraph('Cabecera A')],
-              },
-              {
-                type: 'tableHeader',
-                content: [paragraph('Cabecera B')],
-              },
+              { type: 'tableHeader', content: [paragraph('Cabecera A')] },
+              { type: 'tableHeader', content: [paragraph('Cabecera B')] },
             ],
           },
           ...Array.from({ length: 3 }, () => ({
@@ -80,7 +73,7 @@ function contentJson() {
   }
 }
 
-async function mockArticle(page: Page) {
+async function mockArticle(page: Page, paragraphCount: number) {
   await page.addInitScript(() => {
     window.localStorage.setItem('comledge.web.language', 'es')
   })
@@ -118,7 +111,7 @@ async function mockArticle(page: Page) {
               version_number: 1,
               revision: 1,
               title: 'Editor usability',
-              content_json: contentJson(),
+              content_json: contentJson(paragraphCount),
               content_text: '',
               status: 'draft',
               created_by: admin.id,
@@ -166,71 +159,121 @@ async function setTheme(page: Page, theme: 'dark' | 'light') {
   }, theme)
 }
 
-test('editor stays usable and the toolbar never covers the save button', async ({
+async function topOf(locator: Locator) {
+  const box = await locator.boundingBox()
+  expect(box).not.toBeNull()
+  return box!.y
+}
+
+async function bottomOf(locator: Locator) {
+  const box = await locator.boundingBox()
+  expect(box).not.toBeNull()
+  return box!.y + box!.height
+}
+
+// Assumes the page already shows the article editor.
+async function checkDockedSave(page: Page) {
+  await expect(page.locator('.tiptap')).toBeVisible({ timeout: 15000 })
+
+  const link = page.locator('.tiptap a').first()
+  await expect(link).toBeVisible()
+  const decoration = await link.evaluate(
+    (element) => getComputedStyle(element).textDecorationLine,
+  )
+  expect(decoration).toContain('underline')
+  await expect(
+    page.locator('.tiptap pre code .hljs-keyword').first(),
+  ).toBeVisible()
+
+  const toolbar = page.getByRole('toolbar')
+  const save = page.getByRole('button', { name: 'Guardar borrador' })
+
+  // The dock is visible before scrolling anywhere: no scrollIntoViewIfNeeded.
+  await expect(save).toBeVisible()
+  await save.click({ trial: true })
+  expect(await bottomOf(toolbar)).toBeLessThanOrEqual((await topOf(save)) + 1)
+
+  // Scroll to the table and open the contextual controls.
+  const table = page.locator('.tiptap table')
+  await table.scrollIntoViewIfNeeded()
+  const cells = table.locator('td, th')
+  await cells.nth(0).click()
+  const controls = page.getByRole('group', { name: 'Edición de tabla' })
+  await expect(controls).toBeVisible()
+
+  // Selecting more than one cell must not throw.
+  await page.keyboard.down('Shift')
+  await cells.nth(3).click()
+  await page.keyboard.up('Shift')
+  await expect(controls).toBeVisible()
+
+  // Toolbar and contextual controls stay above the dock, which is still
+  // reachable without scrolling it into view.
+  await expect(save).toBeVisible()
+  await save.click({ trial: true })
+  const dockTop = await topOf(save)
+  expect(await bottomOf(toolbar)).toBeLessThanOrEqual(dockTop + 1)
+  expect(await bottomOf(controls)).toBeLessThanOrEqual(dockTop + 1)
+
+  // At the very end the button still floats above the closing content.
+  await save.scrollIntoViewIfNeeded()
+  await expect(save).toBeVisible()
+  expect(await bottomOf(toolbar)).toBeLessThanOrEqual((await topOf(save)) + 1)
+
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  )
+  expect(overflow).toBeLessThanOrEqual(1)
+}
+
+const viewports = [
+  { height: 900, name: 'desktop', width: 1440 },
+  { height: 900, name: 'tablet', width: 768 },
+  { height: 844, name: 'mobile', width: 390 },
+]
+
+for (const viewport of viewports) {
+  test(`the save button stays docked (${viewport.name})`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await mockArticle(page, 60)
+    await page.setViewportSize({
+      height: viewport.height,
+      width: viewport.width,
+    })
+    await page.goto(`/articles/${slug}`)
+    await checkDockedSave(page)
+    expect(errors).toEqual([])
+  })
+}
+
+test('the save button never covers the toolbar on a short article and low viewport', async ({
   page,
 }) => {
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
+  await mockArticle(page, 1)
+  await page.setViewportSize({ height: 520, width: 1280 })
+  await page.goto(`/articles/${slug}`)
+  await expect(page.locator('.tiptap')).toBeVisible({ timeout: 15000 })
 
-  await mockArticle(page)
+  const save = page.getByRole('button', { name: 'Guardar borrador' })
+  await expect(save).toBeVisible()
+  const table = page.locator('.tiptap table')
+  await table.scrollIntoViewIfNeeded()
+  await table.locator('td, th').nth(0).click()
+  await expect(
+    page.getByRole('group', { name: 'Edición de tabla' }),
+  ).toBeVisible()
 
-  for (const viewport of [
-    { height: 900, width: 1440 },
-    { height: 900, width: 768 },
-    { height: 844, width: 390 },
-  ]) {
-    await page.setViewportSize(viewport)
-    await page.goto(`/articles/${slug}`)
-    await expect(page.locator('.tiptap')).toBeVisible()
-
-    const link = page.locator('.tiptap a').first()
-    await expect(link).toBeVisible()
-    const decoration = await link.evaluate(
-      (element) => getComputedStyle(element).textDecorationLine,
-    )
-    expect(decoration).toContain('underline')
-
-    const keywords = page.locator('.tiptap pre code .hljs-keyword')
-    await expect(keywords.first()).toBeVisible()
-
-    const table = page.locator('.tiptap table')
-    await table.scrollIntoViewIfNeeded()
-    const cells = table.locator('td, th')
-    await cells.nth(0).click()
-    const controls = page.getByRole('group', { name: 'Edición de tabla' })
-    await expect(controls).toBeVisible()
-
-    // Selecting more than one cell must not throw.
-    await page.keyboard.down('Shift')
-    await cells.nth(3).click()
-    await page.keyboard.up('Shift')
-    await expect(controls).toBeVisible()
-
-    const save = page.getByRole('button', { name: 'Guardar borrador' })
-    await save.scrollIntoViewIfNeeded()
-    await expect(save).toBeVisible()
-    const header = page.getByRole('toolbar')
-    const headerBox = await header.boundingBox()
-    const saveBox = await save.boundingBox()
-    expect(headerBox).not.toBeNull()
-    expect(saveBox).not.toBeNull()
-    expect(headerBox!.y + headerBox!.height).toBeLessThanOrEqual(saveBox!.y + 1)
-
-    const overflow = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    )
-    expect(overflow).toBeLessThanOrEqual(1)
-  }
-
-  expect(errors).toEqual([])
+  const toolbar = page.getByRole('toolbar')
+  expect(await bottomOf(toolbar)).toBeLessThanOrEqual((await topOf(save)) + 1)
 })
 
 test('links and C# highlighting keep working in dark mode', async ({
   page,
 }) => {
-  await mockArticle(page)
+  await mockArticle(page, 60)
   await setTheme(page, 'dark')
   await page.setViewportSize({ height: 900, width: 1440 })
   await page.goto(`/articles/${slug}`)

@@ -533,7 +533,7 @@ export const RichTextEditor = forwardRef<
   }
   return (
     <section
-      className={`${styles.root} ${variant === 'reader' ? styles.reader : ''}`}
+      className={`${styles.root} ${variant === 'reader' ? styles.reader : ''} ${footer ? styles.withFooter : ''}`}
       aria-label={label}
     >
       <div className={styles.body}>
