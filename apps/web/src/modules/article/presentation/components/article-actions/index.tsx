@@ -1,4 +1,11 @@
-import { Archive, Download, Send, Trash2, UserRoundCog } from 'lucide-react'
+import {
+  Archive,
+  Download,
+  FileUp,
+  Send,
+  Trash2,
+  UserRoundCog,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
@@ -39,6 +46,7 @@ export function ArticleActions({
   title,
   onArchive,
   onDelete,
+  onImport,
   onOwnerUpdated,
   onPublish,
 }: {
@@ -52,6 +60,7 @@ export function ArticleActions({
   title: string
   onArchive: () => Promise<void>
   onDelete: () => Promise<void>
+  onImport?: () => void
   onOwnerUpdated: () => Promise<unknown>
   onPublish: () => Promise<void>
 }) {
@@ -61,7 +70,7 @@ export function ArticleActions({
   const [name, setName] = useState('')
   const [pendingExport, setPendingExport] = useState(false)
   const can = articleActionVisibility(capabilities, hasDraft)
-  const hasAnyAction = Object.values(can).some(Boolean)
+  const hasAnyAction = Object.values(can).some(Boolean) || Boolean(onImport)
   const exportServer = async (format: 'pdf' | 'plain_text') => {
     try {
       setPendingExport(true)
@@ -103,6 +112,11 @@ export function ArticleActions({
           {can.publish ? (
             <button type='button' onClick={() => void onPublish()}>
               <Send /> {t('articles.actions.publish')}
+            </button>
+          ) : null}
+          {onImport ? (
+            <button type='button' onClick={onImport}>
+              <FileUp /> {t('articles.import.action')}
             </button>
           ) : null}
           {can.archive ? (

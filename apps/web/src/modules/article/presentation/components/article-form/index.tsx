@@ -1,8 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { JSONContent } from '@tiptap/react'
-import { FileUp } from 'lucide-react'
 import {
-  type ChangeEvent,
   forwardRef,
   useCallback,
   useEffect,
@@ -17,12 +15,9 @@ import { z } from 'zod'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
 import { Label } from '@/components/atoms/label'
-import { Text } from '@/components/atoms/text'
-import { Dialog } from '@/components/molecules/dialog'
 import { Select } from '@/components/molecules/select'
 import type { SelectOption } from '@/components/molecules/select/types'
 import {
-  type MarkdownParseResult,
   RichTextEditor,
   type RichTextEditorHandle,
 } from '@/components/organisms/rich-text-editor'
@@ -34,11 +29,10 @@ import {
 } from '@/modules/article/application/articles'
 import type { ArticleInput } from '@/modules/article/domain/types'
 import {
-  MarkdownImportError,
-  type MarkdownImportFailure,
-  type PreparedMarkdownImport,
-  prepareMarkdownImport,
-} from '@/modules/article/presentation/utils/markdown-import'
+  MarkdownImportDialog,
+  type MarkdownImportOutcome,
+} from '@/modules/article/presentation/components/markdown-import-dialog'
+import type { PreparedMarkdownImport } from '@/modules/article/presentation/utils/markdown-import'
 import type { SelectOptionsController } from '@/shared/ui/use-select-options'
 import styles from './article-form.module.css'
 
@@ -262,15 +256,11 @@ export const ArticleForm = forwardRef<
     resolver: zodResolver(schema),
   })
   const editorRef = useRef<RichTextEditorHandle>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
-  const importAttempt = useRef(0)
   const lockedRef = useRef(false)
   const pendingImagesRef = useRef(
     new Map<string, { file: File; url: string }>(),
   )
   const [importOpen, setImportOpen] = useState(false)
-  const [importFailure, setImportFailure] =
-    useState<MarkdownImportFailure | null>(null)
   const [saving, setSaving] = useState(false)
   lockedRef.current = locked || saving
   const [previews, setPreviews] = useState<Record<string, string>>({})
@@ -297,7 +287,6 @@ export const ArticleForm = forwardRef<
   const canRetry = Boolean(onRetry) && !pending && !saving
   useEffect(
     () => () => {
-      importAttempt.current += 1
       for (const value of pendingImagesRef.current.values()) {
         URL.revokeObjectURL(value.url)
       }
@@ -322,8 +311,6 @@ export const ArticleForm = forwardRef<
       },
       openImport: () => {
         if (lockedRef.current) return
-        importAttempt.current += 1
-        setImportFailure(null)
         setImportOpen(true)
       },
       prepareSubmission: () => {
@@ -377,56 +364,20 @@ export const ArticleForm = forwardRef<
     }
   })
 
-  const applyImport = (value: PreparedMarkdownImport) => {
+  const applyImport = (
+    value: PreparedMarkdownImport,
+  ): MarkdownImportOutcome => {
+    if (lockedRef.current) return 'cancelled'
     const useProposedTitle = form.getValues('title').trim() === ''
     const applied = editorRef.current?.appendDocument(
       useProposedTitle ? value.documentWithoutTitle : value.document,
     )
-    if (!applied) {
-      setImportFailure({ key: 'articles.import.convertFailed' })
-      return
-    }
-    importAttempt.current += 1
+    if (!applied) return 'failed'
     if (useProposedTitle) form.setValue('title', value.title)
     if (form.getValues('slug').trim() === '') form.setValue('slug', value.slug)
     form.setValue('content_json', applied.json)
     form.setValue('content_text', applied.text)
-    setImportFailure(null)
-    setImportOpen(false)
-  }
-
-  const importFile = async (file: File) => {
-    if (lockedRef.current) return
-    const attempt = ++importAttempt.current
-    setImportFailure(null)
-    try {
-      const prepared = await prepareMarkdownImport(
-        file,
-        (markdown): MarkdownParseResult =>
-          editorRef.current?.parseMarkdown(markdown) ?? { status: 'failed' },
-      )
-      if (importAttempt.current !== attempt) return
-      applyImport(prepared)
-    } catch (error) {
-      if (importAttempt.current !== attempt) return
-      setImportFailure(
-        error instanceof MarkdownImportError
-          ? error.failure
-          : { key: 'articles.import.unreadable' },
-      )
-    }
-  }
-
-  const selectFile = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (file) void importFile(file)
-  }
-
-  const closeImport = () => {
-    importAttempt.current += 1
-    setImportOpen(false)
-    setImportFailure(null)
+    return 'applied'
   }
 
   return (
@@ -554,34 +505,15 @@ export const ArticleForm = forwardRef<
           </Button>
         )}
       </div>
-      <input
-        ref={fileRef}
-        hidden
-        type='file'
-        accept='.md,.markdown,text/markdown'
-        onChange={selectFile}
-      />
-      <Dialog
+      <MarkdownImportDialog
         open={importOpen}
-        onClose={closeImport}
-        title={t('articles.import.title')}
-        description={t('articles.import.scope')}
-      >
-        {importFailure ? (
-          <div className={styles.importError} role='alert'>
-            <Text>{t(importFailure.key, importFailure.options)}</Text>
-          </div>
-        ) : null}
-        <div className={styles.dialogActions}>
-          <Button appearance='outlined' type='button' onClick={closeImport}>
-            {t('articles.actions.cancel')}
-          </Button>
-          <Button type='button' onClick={() => fileRef.current?.click()}>
-            <FileUp size={16} aria-hidden='true' />
-            {t('articles.import.selectFile')}
-          </Button>
-        </div>
-      </Dialog>
+        resetKey='create'
+        onClose={() => setImportOpen(false)}
+        onImport={applyImport}
+        parseMarkdown={(markdown) =>
+          editorRef.current?.parseMarkdown(markdown) ?? { status: 'failed' }
+        }
+      />
     </form>
   )
 })

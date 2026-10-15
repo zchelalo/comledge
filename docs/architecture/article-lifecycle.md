@@ -149,20 +149,23 @@ falls back to `content_text`; invalid TipTap JSON remains an error.
 
 ## Imports
 
-Markdown import happens entirely in the web client during article creation. A
-`.md` or `.markdown` file is parsed with the editor's configured Markdown
-extension and appended to the current draft as TipTap blocks, separated from
-existing content by one empty paragraph. The resulting document and plain text
-populate `content_json` and `content_text` like any other draft input. An empty
-title or slug is seeded from the file: a leading H1, otherwise the file name,
-for the title, and the file name for the slug; existing values are never
-overwritten. A leading H1 is removed from the body only when it supplies the
+Markdown import happens entirely in the web client, both while creating an
+article and while editing an existing one. A `.md` or `.markdown` file is parsed
+with the editor's configured Markdown extension and appended to the current draft
+as TipTap blocks, separated from existing content by one empty paragraph. The
+resulting document and plain text populate `content_json` and `content_text` like
+any other draft input; importing never saves or publishes on its own. During
+creation an empty title or slug is seeded from the file: a leading H1, otherwise
+the file name, for the title, and the file name for the slug; existing values are
+never overwritten. A leading H1 is removed from the body only when it supplies the
 title; when the title already exists the heading stays in the appended content.
-Import does not bypass creation authorization, does not upload the original
-file, and does not interpret file metadata as type, level, or section. Embedded
-images and frontmatter are rejected before the draft changes because the editor
-cannot represent them; importing several files in sequence therefore keeps the
-title and slug proposed by the first file.
+When editing an existing article the title and slug are always preserved and a
+leading H1 stays in the appended content. Import does not bypass the edit
+authorization, does not upload the original file, and does not interpret file
+metadata as type, level, or section. Embedded images and frontmatter are rejected
+before the draft changes because the editor cannot represent them; importing
+several files in sequence therefore keeps the title and slug proposed by the
+first file.
 
 ## Article files
 

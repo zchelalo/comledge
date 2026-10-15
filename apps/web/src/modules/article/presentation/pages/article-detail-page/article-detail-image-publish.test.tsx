@@ -81,10 +81,18 @@ function makeDetail() {
   }
 }
 
+const importState = vi.hoisted(() => ({
+  impl: null as
+    | null
+    | ((file: File, parse: (markdown: string) => unknown) => Promise<unknown>),
+}))
+
+const navState = vi.hoisted(() => ({ slug: 'getting-started' }))
+
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children?: never }) => <span>{children}</span>,
   useNavigate: () => vi.fn(),
-  useParams: () => ({ articleSlug: 'getting-started' }),
+  useParams: () => ({ articleSlug: navState.slug }),
 }))
 
 vi.mock('@/modules/article/application/articles', () => ({
@@ -105,6 +113,23 @@ vi.mock('@/modules/article/application/articles', () => ({
     mutateAsync: mutationState.save,
   }),
 }))
+
+vi.mock(
+  '@/modules/article/presentation/utils/markdown-import',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@/modules/article/presentation/utils/markdown-import')
+      >()
+    return {
+      ...actual,
+      prepareMarkdownImport: (
+        file: File,
+        parse: Parameters<typeof actual.prepareMarkdownImport>[1],
+      ) => (importState.impl ?? actual.prepareMarkdownImport)(file, parse),
+    }
+  },
+)
 
 async function flush() {
   await act(async () => {
@@ -160,6 +185,7 @@ describe('ArticleDetailPage image publish flow', () => {
     ;(
       globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
+    navState.slug = 'getting-started'
     queryState.detail = makeDetail()
     mutationState.refetch = () => Promise.resolve({ data: queryState.detail })
     mutationState.publish.mockReset()
@@ -291,5 +317,317 @@ describe('ArticleDetailPage image publish flow', () => {
 
     expect(toastState.error).not.toHaveBeenCalled()
     expect(mutationState.publish).toHaveBeenCalledTimes(1)
+  })
+
+  it('appends imported markdown to an existing article without saving', async () => {
+    await act(async () => {
+      root.render(<ArticleDetailPage />)
+    })
+    await flush()
+
+    const menuTrigger = container.querySelector(
+      'button[aria-haspopup="menu"]',
+    ) as HTMLButtonElement
+    await act(async () => {
+      menuTrigger.click()
+    })
+    const importButton = Array.from(
+      document.querySelectorAll('[role="menu"] button'),
+    ).find((button) => button.textContent?.includes('Importar Markdown'))
+    expect(importButton).toBeTruthy()
+    await act(async () => {
+      ;(importButton as HTMLButtonElement).click()
+    })
+    await flush()
+
+    const input = container.querySelector(
+      'input[type="file"][accept^=".md"]',
+    ) as HTMLInputElement
+    expect(input).toBeTruthy()
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [
+        new File(['# Heading\n\nImported body'], 'guide.md', {
+          type: 'text/markdown',
+        }),
+      ],
+    })
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await flush()
+    await flush()
+
+    expect(container.querySelector('.tiptap')?.textContent).toContain(
+      'Imported body',
+    )
+    expect(mutationState.save).not.toHaveBeenCalled()
+    expect(mutationState.publish).not.toHaveBeenCalled()
+  })
+
+  it('saves imported markdown together with the existing content', async () => {
+    mutationState.save.mockImplementation(async (variables: unknown) => {
+      const input = (variables as { input: Record<string, unknown> }).input
+      const version = {
+        article_id: 'article',
+        content_json: input.content_json,
+        content_text: input.content_text,
+        id: 'draft',
+        revision: 2,
+        status: 'draft',
+        title: input.title,
+      }
+      const detail = makeDetail()
+      detail.version = {
+        ...detail.version,
+        ...version,
+      } as typeof detail.version
+      queryState.detail = detail
+      return { article: { draft_version_id: 'draft' }, version }
+    })
+
+    await act(async () => {
+      root.render(<ArticleDetailPage />)
+    })
+    await flush()
+
+    const menuTrigger = container.querySelector(
+      'button[aria-haspopup="menu"]',
+    ) as HTMLButtonElement
+    await act(async () => {
+      menuTrigger.click()
+    })
+    const importButton = Array.from(
+      document.querySelectorAll('[role="menu"] button'),
+    ).find((button) => button.textContent?.includes('Importar Markdown'))
+    await act(async () => {
+      ;(importButton as HTMLButtonElement).click()
+    })
+    await flush()
+
+    const input = container.querySelector(
+      'input[type="file"][accept^=".md"]',
+    ) as HTMLInputElement
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [
+        new File(['# Heading\n\nImported body'], 'guide.md', {
+          type: 'text/markdown',
+        }),
+      ],
+    })
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await flush()
+    await flush()
+
+    const save = findButton(container, 'Guardar')
+    await act(async () => {
+      save?.click()
+    })
+    await flush()
+
+    expect(mutationState.save).toHaveBeenCalledTimes(1)
+    const savedInput = mutationState.save.mock.calls[0]?.[0] as {
+      input: { content_json: unknown }
+    }
+    expect(JSON.stringify(savedInput.input.content_json)).toContain(
+      'Imported body',
+    )
+  })
+
+  it('does not offer import without article.edit', async () => {
+    const detail = makeDetail()
+    detail.capabilities = ['article.view']
+    queryState.detail = detail
+    await act(async () => {
+      root.render(<ArticleDetailPage />)
+    })
+    await flush()
+    const trigger = container.querySelector(
+      'button[aria-haspopup="menu"]',
+    ) as HTMLButtonElement | null
+    if (trigger) {
+      await act(async () => {
+        trigger.click()
+      })
+    }
+    expect(
+      Array.from(document.querySelectorAll('[role="menu"] button')).some(
+        (button) => button.textContent?.includes('Importar Markdown'),
+      ),
+    ).toBe(false)
+  })
+
+  it('discards an import that resolves after the dialog closes', async () => {
+    let resolveImport: ((value: unknown) => void) | undefined
+    importState.impl = () =>
+      new Promise((resolve) => {
+        resolveImport = resolve
+      })
+    await act(async () => {
+      root.render(<ArticleDetailPage />)
+    })
+    await flush()
+
+    const menuTrigger = container.querySelector(
+      'button[aria-haspopup="menu"]',
+    ) as HTMLButtonElement
+    await act(async () => {
+      menuTrigger.click()
+    })
+    const importButton = Array.from(
+      document.querySelectorAll('[role="menu"] button'),
+    ).find((button) => button.textContent?.includes('Importar Markdown'))
+    await act(async () => {
+      ;(importButton as HTMLButtonElement).click()
+    })
+    await flush()
+
+    const input = container.querySelector(
+      'input[type="file"][accept^=".md"]',
+    ) as HTMLInputElement
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File(['x'], 'x.md', { type: 'text/markdown' })],
+    })
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+
+    const cancel = Array.from(
+      document.querySelectorAll('[role="dialog"] button'),
+    ).find((button) => button.textContent === 'Cancelar')
+    await act(async () => {
+      ;(cancel as HTMLButtonElement).click()
+    })
+    await flush()
+
+    await act(async () => {
+      resolveImport?.({
+        title: 'x',
+        slug: 'x',
+        document: {
+          type: 'doc',
+          content: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'LATE' }] },
+          ],
+        },
+        documentWithoutTitle: { type: 'doc', content: [] },
+      })
+    })
+    await flush()
+
+    expect(container.querySelector('.tiptap')?.textContent).not.toContain(
+      'LATE',
+    )
+    importState.impl = null
+  })
+
+  it('does not apply an import to another article after navigating', async () => {
+    let resolveImport: ((value: unknown) => void) | undefined
+    importState.impl = () =>
+      new Promise((resolve) => {
+        resolveImport = resolve
+      })
+    await act(async () => {
+      root.render(<ArticleDetailPage />)
+    })
+    await flush()
+
+    const menuTrigger = container.querySelector(
+      'button[aria-haspopup="menu"]',
+    ) as HTMLButtonElement
+    await act(async () => {
+      menuTrigger.click()
+    })
+    const importButton = Array.from(
+      document.querySelectorAll('[role="menu"] button'),
+    ).find((button) => button.textContent?.includes('Importar Markdown'))
+    await act(async () => {
+      ;(importButton as HTMLButtonElement).click()
+    })
+    await flush()
+
+    const input = container.querySelector(
+      'input[type="file"][accept^=".md"]',
+    ) as HTMLInputElement
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File(['x'], 'x.md', { type: 'text/markdown' })],
+    })
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+
+    // Navigate to a different, editable article while the read is pending.
+    navState.slug = 'other'
+    const detailB = makeDetail()
+    detailB.article = { ...detailB.article, id: 'other' }
+    queryState.detail = detailB
+    await act(async () => {
+      root.render(<ArticleDetailPage />)
+    })
+    await flush()
+
+    await act(async () => {
+      resolveImport?.({
+        title: 'x',
+        slug: 'x',
+        document: {
+          type: 'doc',
+          content: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'LATE' }] },
+          ],
+        },
+        documentWithoutTitle: { type: 'doc', content: [] },
+      })
+    })
+    await flush()
+
+    expect(container.querySelector('.tiptap')?.textContent).not.toContain(
+      'LATE',
+    )
+    expect(mutationState.save).not.toHaveBeenCalled()
+    importState.impl = null
+  })
+
+  it('does not offer import while saving', async () => {
+    mutationState.save.mockImplementation(() => new Promise(() => {}))
+    await act(async () => {
+      root.render(<ArticleDetailPage />)
+    })
+    await flush()
+
+    // Make the article dirty so Save actually starts a mutation.
+    const titleInput = container.querySelector('input') as HTMLInputElement
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )?.set
+    await act(async () => {
+      setter?.call(titleInput, 'Changed title')
+      titleInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+    const save = findButton(container, 'Guardar')
+    await act(async () => {
+      save?.click()
+    })
+    await flush()
+
+    expect((save as HTMLButtonElement | undefined)?.disabled).toBe(true)
+    const menuTrigger = container.querySelector(
+      'button[aria-haspopup="menu"]',
+    ) as HTMLButtonElement
+    await act(async () => {
+      menuTrigger.click()
+    })
+    expect(
+      Array.from(document.querySelectorAll('[role="menu"] button')).some(
+        (button) => button.textContent?.includes('Importar Markdown'),
+      ),
+    ).toBe(false)
   })
 })

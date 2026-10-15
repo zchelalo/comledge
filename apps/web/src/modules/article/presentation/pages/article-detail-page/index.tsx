@@ -35,8 +35,13 @@ import {
   CatalogACLEditor,
   emptyCatalogACLDraft,
 } from '@/modules/article/presentation/components/catalog-acl-editor'
+import {
+  MarkdownImportDialog,
+  type MarkdownImportOutcome,
+} from '@/modules/article/presentation/components/markdown-import-dialog'
 import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
 import { emptyArticleSearch } from '@/modules/article/presentation/utils/article-search'
+import type { PreparedMarkdownImport } from '@/modules/article/presentation/utils/markdown-import'
 import {
   isDraftConfirmed,
   isDraftReadBack,
@@ -79,6 +84,17 @@ export function ArticleDetailPage() {
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [markdown, setMarkdown] = useState('')
+  const [importOpen, setImportOpen] = useState(false)
+  const busyRef = useRef(false)
+  const editableRef = useRef(false)
+  const importKeyRef = useRef('')
+  busyRef.current = busy
+  const currentArticleId = query.data?.article.id ?? ''
+  useEffect(() => {
+    // Leaving or switching articles must not keep an import targeting the old one.
+    void currentArticleId
+    setImportOpen(false)
+  }, [currentArticleId])
   const appliedVersion = useRef('')
   const base = useRef<{ revision: number; versionId: string } | null>(null)
   const revision = useRef(0)
@@ -304,6 +320,29 @@ export function ArticleDetailPage() {
     )
   const detail = query.data
   const editable = detail.capabilities.includes('article.edit')
+  editableRef.current = editable
+  // Identifies the exact article (id and slug) an import belongs to.
+  const importKey = `${detail.article.id}:${articleSlug}`
+  importKeyRef.current = importKey
+  // Imported Markdown is appended to the local draft only; it is persisted by
+  // the normal save flow, never by importing. A late file read is discarded when
+  // the article changed, the user lost edit rights, or a save is in progress.
+  const applyImport = (
+    value: PreparedMarkdownImport,
+    startedFor: string,
+  ): MarkdownImportOutcome => {
+    if (startedFor !== importKeyRef.current) return 'cancelled'
+    if (!editableRef.current || busyRef.current) return 'cancelled'
+    const applied = editorRef.current?.appendDocument(value.document)
+    if (!applied) return 'failed'
+    revision.current += 1
+    setContent({
+      json: replaceKnownArticleTempImages(applied.json, uploadedRef.current),
+      text: applied.text,
+    })
+    setDirty(true)
+    return 'applied'
+  }
   const leave = () =>
     void navigate({ to: '/articles', search: emptyArticleSearch() })
   const mutate = async (
@@ -513,6 +552,9 @@ export function ArticleDetailPage() {
                   true,
                 )
               }
+              onImport={
+                editable && !busy ? () => setImportOpen(true) : undefined
+              }
               onOwnerUpdated={() => query.refetch()}
             />
           </div>
@@ -581,6 +623,15 @@ export function ArticleDetailPage() {
           />
         </section>
       ) : null}
+      <MarkdownImportDialog
+        open={importOpen}
+        resetKey={importKey}
+        onClose={() => setImportOpen(false)}
+        onImport={applyImport}
+        parseMarkdown={(markdown) =>
+          editorRef.current?.parseMarkdown(markdown) ?? { status: 'failed' }
+        }
+      />
     </main>
   )
 }
