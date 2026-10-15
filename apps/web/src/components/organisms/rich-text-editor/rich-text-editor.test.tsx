@@ -204,6 +204,87 @@ describe('RichTextEditor hydration', () => {
     expect(container.querySelector('.hljs-keyword')?.textContent).toBe('const')
   })
 
+  it('copies the code block text and confirms it', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    await act(async () => {
+      root.render(<RichTextEditor content={jsCode} label='content' />)
+    })
+    const copy = container.querySelector('button[aria-label="Copiar código"]')
+    expect(copy).not.toBeNull()
+    await click(copy as Element)
+    await act(async () => {})
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining('const variable = 10;'),
+    )
+    expect(
+      container.querySelector('button[aria-label="Copiado"]'),
+    ).not.toBeNull()
+  })
+
+  it('keeps the copy button and shows the language when not editable', async () => {
+    await act(async () => {
+      root.render(
+        <RichTextEditor content={jsCode} label='content' editable={false} />,
+      )
+    })
+    expect(
+      container.querySelector('button[aria-label="Copiar código"]'),
+    ).not.toBeNull()
+    expect(
+      container.querySelector('[aria-label="Lenguaje del código"]'),
+    ).toBeNull()
+    expect(container.textContent).toContain('js')
+  })
+
+  it('reports a copy failure instead of claiming success', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'))
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    await act(async () => {
+      root.render(<RichTextEditor content={jsCode} label='content' />)
+    })
+    await click(
+      container.querySelector('button[aria-label="Copiar código"]') as Element,
+    )
+    await act(async () => {})
+    expect(container.querySelector('button[aria-label="Copiado"]')).toBeNull()
+  })
+
+  it('clears the copied state when a later copy fails', async () => {
+    const writeText = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('denied'))
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    await act(async () => {
+      root.render(<RichTextEditor content={jsCode} label='content' />)
+    })
+    const copy = container.querySelector('button[aria-label="Copiar código"]')
+    await click(copy as Element)
+    await act(async () => {})
+    expect(
+      container.querySelector('button[aria-label="Copiado"]'),
+    ).not.toBeNull()
+
+    await click(
+      container.querySelector('button[aria-label="Copiado"]') as Element,
+    )
+    await act(async () => {})
+    expect(container.querySelector('button[aria-label="Copiado"]')).toBeNull()
+    expect(
+      container.querySelector('button[aria-label="Copiar código"]'),
+    ).not.toBeNull()
+  })
+
   it('exports the code fence with its language', async () => {
     const onMarkdownChange = vi.fn()
     const ref = createRef<RichTextEditorHandle>()
