@@ -68,6 +68,13 @@ solo se abran 80/443. Toma nota de:
 El script de bootstrap es idempotente y no borra datos: si el disco ya tiene un
 clúster, solo recarga configuración, roles y `systemd`.
 
+El bootstrap toma `backup-postgres.sh` **del mismo directorio que el propio
+script** salvo que se indique `COMLEGDE_BACKUP_SCRIPT`, así que hay que
+transferir los tres scripts junto al bootstrap. Elige **una** de las dos
+variantes siguientes; no mezcles sus comandos.
+
+### Variante A: scripts copiados a `/tmp` (sin checkout en la VM)
+
 ```bash
 scp -i <key>.pem \
   infra/lightsail/scripts/bootstrap-instance.sh \
@@ -75,12 +82,46 @@ scp -i <key>.pem \
 scp -i <key>.pem \
   infra/lightsail/runtime/scripts/deploy-release.sh \
   infra/lightsail/runtime/scripts/restore-postgres.sh \
+  infra/lightsail/runtime/scripts/backup-postgres.sh \
   ubuntu@<static_ip>:/tmp/
 ssh -i <key>.pem ubuntu@<static_ip>
 
-# En la instancia (copia la salida de `terraform output bootstrap_command`)
-sudo -E bash /tmp/bootstrap-instance.sh
+# Comprueba que están los cuatro archivos antes de ejecutar.
+ls /tmp/bootstrap-instance.sh /tmp/deploy-release.sh \
+  /tmp/restore-postgres.sh /tmp/backup-postgres.sh
 ```
+
+En la instancia, ejecuta el comando con **todo** el entorno de
+`terraform output bootstrap_command`, sustituyendo dos valores:
+`COMLEGDE_BACKUP_SCRIPT='/tmp/backup-postgres.sh'` y la ruta final
+`/tmp/bootstrap-instance.sh`. Los demás valores salen de Terraform:
+
+```bash
+COMLEGDE_APP_DOMAIN='<app_domain>' \
+COMLEGDE_ENVIRONMENT='<environment>' \
+COMLEGDE_AWS_REGION='<region>' \
+COMLEGDE_STORAGE_BUCKET='<files_bucket>' \
+COMLEGDE_BACKUP_BUCKET='<backups_bucket>' \
+COMLEGDE_TLS_EMAIL='<tls_email>' \
+COMLEGDE_DATA_DISK_DEVICE='<data_disk_device>' \
+COMLEGDE_BACKUP_SCRIPT='/tmp/backup-postgres.sh' \
+  sudo -E bash /tmp/bootstrap-instance.sh
+```
+
+### Variante B: desde un checkout del repositorio en la VM
+
+Desde la **raíz del checkout**, pega tal cual el comando de
+`terraform output bootstrap_command`. Ya exporta `COMLEGDE_BACKUP_SCRIPT` con la
+ruta del checkout, de modo que no hay que añadirlo:
+
+```bash
+cd <checkout>
+<salida de `terraform output bootstrap_command`>
+```
+
+No ejecutes nunca `sudo -E bash bootstrap-instance.sh` sin ese entorno: las
+variables obligatorias faltarían y, sin `COMLEGDE_BACKUP_SCRIPT` ni el script de
+respaldo junto al bootstrap, el script aborta.
 
 El script:
 
@@ -123,7 +164,8 @@ Si falta la credencial, la API arranca pero las cargas prefirmadas fallan.
 ## 6. Desplegar un release
 
 El release es un tar con `comledge-api`, `comledge-bootstrap-admin`, `migrate`,
-`web/` y `migrations/` en la raíz. Ejemplo de construcción:
+`restore-postgres.sh`, `backup-postgres.sh`, `web/` y `migrations/` en la raíz.
+Ejemplo de construcción:
 
 ```bash
 pnpm install
@@ -136,10 +178,18 @@ pnpm nx run web:build
 release_id=$(git rev-parse --short=12 HEAD)
 staging=$(mktemp -d)
 cp apps/api/bin/comledge-api apps/api/bin/comledge-bootstrap-admin apps/api/bin/migrate "$staging/"
+cp infra/lightsail/runtime/scripts/restore-postgres.sh "$staging/"
+cp infra/lightsail/runtime/scripts/backup-postgres.sh "$staging/"
 cp -r apps/web/dist "$staging/web"
 cp -r apps/api/internal/db/migrations "$staging/migrations"
 tar -czf "/tmp/comledge-${release_id}.tar.gz" -C "$staging" .
 ```
+
+El despliegue instala `restore-postgres.sh` en
+`/usr/local/sbin/comledge-restore-postgres` y `backup-postgres.sh` en
+`/usr/local/sbin/comledge-pg-backup.sh`, de modo que la recuperación y los
+respaldos usan siempre la versión del release activo y el mismo lock de
+mantenimiento.
 
 Despliegue (en la instancia):
 
@@ -155,6 +205,22 @@ migraciones no se revierten automáticamente**: deben ser compatibles con el
 release anterior. Tras un despliegue correcto conserva únicamente el release
 activo y el anterior (identificados por su ruta, no por antigüedad), borra
 staging sobrante y los `.tar.gz` en `/tmp`; nunca toca PostgreSQL ni S3.
+
+**Ventana de transición.** En la primera actualización de una VM que aún tiene el
+`backup-postgres.sh` antiguo (sin lock), `deploy-release.sh` exige que
+`comledge-pg-backup.timer` esté activo, lo detiene, confirma que quedó inactivo y
+comprueba que `comledge-pg-backup.service` no esté en ejecución. Cualquier duda
+—timer inactivo o no consultable, fallo al detenerlo, o servicio
+`active`/`activating`/`reloading`/`deactivating`— **aborta antes de tocar
+helpers, migraciones o el symlink**. Nunca interrumpe un dump en curso: espera a
+que el servicio termine.
+
+Al terminar —con éxito o revirtiendo— vuelve a activar el timer y verifica que
+quede activo. Si no puede reactivarlo, el despliegue termina con error y exige
+intervención manual (revisa `systemctl status comledge-pg-backup.timer` y los
+respaldos) antes de darlo por recuperado. No lances `comledge-pg-backup.service`
+a mano mientras haya un despliegue en curso: el script antiguo no participa del
+lock de mantenimiento.
 
 ### Primer superadministrador
 
@@ -256,18 +322,33 @@ journalctl -u comledge-pg-backup.service --since '2 days ago' --no-pager | tail
 Si el timer está inactivo o el último resultado no es `success`, ejecuta el
 servicio, revisa `journalctl` y corrige antes de dar por buenos los respaldos.
 
-**Prueba de restauración** (obligatoria antes de considerar el despliegue
-completo). El script descarga y valida el dump, lo restaura en una base temporal
-y solo entonces detiene la API y cambia los nombres; conserva la base anterior
-como `comledge_previous` hasta que la API vuelve a estar sana. Si el disco no
-tiene espacio para las dos bases, se detiene **antes** de tocar producción:
+**Prueba de restauración (drill).** Hazla en un PostgreSQL aislado, nunca sobre
+la base `comledge` real:
 
 ```bash
-sudo bash /tmp/restore-postgres.sh \
+pnpm nx run infra:test
+```
+
+También puedes validar un respaldo real **sin modificarlo** con el script, que
+solo descarga, comprueba el manifiesto y el espacio libre:
+
+```bash
+sudo /usr/local/sbin/comledge-restore-postgres \
   s3://<backups_bucket>/postgres/comledge-<timestamp>.dump
 ```
 
-Tras confirmar el resultado, elimina la base anterior para liberar espacio:
+**Reemplazar la base productiva (recuperación real).** Solo tras aceptar
+explícitamente que el respaldo puede ser anterior a las últimas escrituras
+(RPO). El script restaura en una base temporal, detiene la API y cambia los
+nombres; conserva la original como `comledge_previous`:
+
+```bash
+sudo /usr/local/sbin/comledge-restore-postgres --replace-production \
+  s3://<backups_bucket>/postgres/comledge-<timestamp>.dump
+```
+
+Tras verificar, **revisa la diferencia** entre `comledge_previous` y la base
+nueva y solo entonces elimínala para liberar espacio:
 
 ```bash
 sudo -u postgres psql -c 'DROP DATABASE comledge_previous'

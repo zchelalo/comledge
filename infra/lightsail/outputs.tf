@@ -68,6 +68,7 @@ output "bootstrap_command" {
     "COMLEGDE_BACKUP_BUCKET='${aws_s3_bucket.backups.id}'",
     "COMLEGDE_TLS_EMAIL='${var.tls_email}'",
     "COMLEGDE_DATA_DISK_DEVICE='${var.data_disk_path}'",
+    "COMLEGDE_BACKUP_SCRIPT='infra/lightsail/runtime/scripts/backup-postgres.sh'",
     "sudo -E bash infra/lightsail/scripts/bootstrap-instance.sh",
   ]))
 }

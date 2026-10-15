@@ -33,6 +33,15 @@ fi
 : "${COMLEGDE_STORAGE_BUCKET:?missing COMLEGDE_STORAGE_BUCKET}"
 : "${COMLEGDE_BACKUP_BUCKET:?missing COMLEGDE_BACKUP_BUCKET}"
 
+# The backup script ships with the repository next to this bootstrap script, or
+# is named by COMLEGDE_BACKUP_SCRIPT. Resolve it before any package, PostgreSQL
+# or systemd change so a missing file fails without touching the instance.
+backup_source="${COMLEGDE_BACKUP_SCRIPT:-$(dirname "$(readlink -f "$0")")/backup-postgres.sh}"
+if [ ! -f "${backup_source}" ]; then
+  echo "backup-postgres.sh not found at ${backup_source}" >&2
+  exit 1
+fi
+
 export DEBIAN_FRONTEND=noninteractive
 
 PG_VERSION="17"
@@ -440,42 +449,9 @@ EOF
 # ---------------------------------------------------------------------------
 # 9. PostgreSQL backup script and timer
 # ---------------------------------------------------------------------------
-cat >/usr/local/sbin/comledge-pg-backup.sh <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-
-if [[ "${EUID}" -ne 0 ]]; then
-  echo "comledge-pg-backup.sh must run as root" >&2
-  exit 1
-fi
-
-set -a
-. /etc/comledge/backup.env
-if [ -f /etc/comledge/storage.env ]; then
-  . /etc/comledge/storage.env
-fi
-set +a
-
-: "${BACKUP_BUCKET:?missing BACKUP_BUCKET}"
-: "${AWS_REGION:?missing AWS_REGION}"
-
-stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-work="$(mktemp -d)"
-chown postgres:postgres "${work}"
-trap 'rm -rf "${work}"' EXIT
-
-runuser -u postgres -- /usr/lib/postgresql/17/bin/pg_dump \
-  -Fc --no-owner --no-privileges -d comledge -f "${work}/comledge-${stamp}.dump"
-
-aws s3 cp \
-  "${work}/comledge-${stamp}.dump" \
-  "s3://${BACKUP_BUCKET}/postgres/comledge-${stamp}.dump" \
-  --region "${AWS_REGION}" \
-  --only-show-errors
-
-echo "uploaded s3://${BACKUP_BUCKET}/postgres/comledge-${stamp}.dump"
-EOF
-chmod 0750 /usr/local/sbin/comledge-pg-backup.sh
+# backup_source was resolved and checked before any other change;
+# deploy-release.sh also installs its copy on every release.
+install -m 0750 "${backup_source}" /usr/local/sbin/comledge-pg-backup.sh
 
 cat >/etc/systemd/system/comledge-pg-backup.service <<'EOF'
 [Unit]
