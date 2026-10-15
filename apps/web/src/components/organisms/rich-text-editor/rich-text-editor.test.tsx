@@ -1,12 +1,32 @@
 import type { JSONContent } from '@tiptap/react'
 import { act, createRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import '@/i18n'
 import {
   RichTextEditor,
   type RichTextEditorHandle,
 } from '@/components/organisms/rich-text-editor'
+
+// jsdom has no layout engine, so ProseMirror's scroll-to-selection throws when a
+// command focuses the editor. These rect APIs are all it needs to stay quiet.
+beforeAll(() => {
+  const emptyRects = () => [] as unknown as DOMRectList
+  if (!Element.prototype.getClientRects) {
+    Element.prototype.getClientRects = emptyRects
+  }
+  if (!Range.prototype.getClientRects) {
+    Range.prototype.getClientRects = emptyRects
+  }
+})
 
 const empty = { type: 'doc', content: [] }
 const loaded = {
