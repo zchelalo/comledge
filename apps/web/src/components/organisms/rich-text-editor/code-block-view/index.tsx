@@ -16,6 +16,7 @@ export const codeBlockLanguages = [
   '',
   'js',
   'ts',
+  'cs',
   'json',
   'bash',
   'python',
@@ -24,6 +25,14 @@ export const codeBlockLanguages = [
   'html',
   'css',
 ] as const
+
+// Display names for languages whose stored identifier is not the familiar name.
+// `csharp` and `c#` are highlight.js aliases for the same grammar.
+const languageLabels: Record<string, string> = {
+  cs: 'C#',
+  csharp: 'C#',
+  'c#': 'C#',
+}
 
 export function CodeBlockView({
   editor,
@@ -36,8 +45,12 @@ export function CodeBlockView({
     language && !(codeBlockLanguages as readonly string[]).includes(language)
       ? [...codeBlockLanguages, language]
       : [...codeBlockLanguages]
+  const labelFor = (value: string) => {
+    if (value === '') return t('editorCodeLanguagePlain')
+    return languageLabels[value] ?? value
+  }
   const options: SelectOption[] = values.map((value) => ({
-    label: value === '' ? t('editorCodeLanguagePlain') : value,
+    label: labelFor(value),
     value,
   }))
   const [copied, setCopied] = useState(false)
@@ -71,9 +84,7 @@ export function CodeBlockView({
             onChange={(value) => updateAttributes({ language: value || null })}
           />
         ) : (
-          <span className={styles.language}>
-            {language || t('editorCodeLanguagePlain')}
-          </span>
+          <span className={styles.language}>{labelFor(language)}</span>
         )}
         <button
           className={styles.copy}

@@ -6,6 +6,14 @@
   border-top: 0;
 }
 
+/* The toolbar and the contextual table controls share one sticky band, capped
+   to the content wrapper so it never reaches the save footer below. */
+.header {
+  background: var(--color-canvas);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-index-first);
+}
 .toolbar {
   background: var(--color-canvas);
   display: flex;
@@ -16,10 +24,7 @@
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   padding-block: var(--spacing-3);
-  position: sticky;
   scrollbar-width: thin;
-  top: 0;
-  z-index: var(--z-index-first);
 }
 
 .toolbar button {
@@ -31,6 +36,27 @@
 .toolbar .toolbarButtonActive {
   background: var(--color-primary-soft);
   border-color: var(--color-primary);
+}
+/* Contextual row/column controls shown only while the cursor is inside a table.
+   They scroll horizontally on narrow screens instead of widening the editor. */
+.tableControls {
+  align-items: center;
+  background: var(--color-surface);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  gap: var(--spacing-2);
+  margin: 0;
+  min-width: 0;
+  overflow-x: auto;
+  padding-block: var(--spacing-2);
+  scrollbar-width: thin;
+}
+.tableControls button {
+  flex: 0 0 auto;
+  font-size: var(--font-size-xs);
+  min-height: 2rem;
+  padding-inline: var(--spacing-2);
 }
 .linkPanel {
   align-items: center;
@@ -145,6 +171,20 @@
 .content :global(.hljs-property) {
   color: var(--color-code-attribute);
 }
+/* Real link marks stand out in the article prose in both themes; the underline
+   keeps the signal even when the color is not perceived. */
+.content :global(.tiptap a) {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-link) 55%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+.content :global(.tiptap a:hover),
+.content :global(.tiptap a:focus-visible) {
+  color: var(--color-link-strong);
+  text-decoration-color: currentcolor;
+}
 .content :global(table) {
   border-collapse: collapse;
   margin-block: var(--spacing-6);
@@ -166,17 +206,13 @@
   gap: var(--spacing-2);
 }
 
+.body {
+  min-width: 0;
+}
 .footer {
-  bottom: 0;
   display: flex;
   justify-content: flex-end;
   padding-block: var(--spacing-4);
-  pointer-events: none;
-  position: sticky;
-  z-index: var(--z-index-first);
-}
-.footer > * {
-  pointer-events: auto;
 }
 
 @media (max-width: 768px) {

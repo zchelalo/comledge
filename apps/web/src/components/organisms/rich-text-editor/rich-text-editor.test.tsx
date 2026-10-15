@@ -33,6 +33,123 @@ const plainCode = {
     },
   ],
 }
+const csharpCode = {
+  type: 'doc',
+  content: [
+    {
+      type: 'codeBlock',
+      attrs: { language: 'cs' },
+      content: [
+        {
+          type: 'text',
+          text: 'public Venta ProcesarVenta(Venta venta) { return venta; }',
+        },
+      ],
+    },
+  ],
+}
+const tableBlock = {
+  type: 'table',
+  content: [
+    {
+      type: 'tableRow',
+      content: [
+        {
+          type: 'tableHeader',
+          content: [
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'Celda' }],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}
+const mergedHeaderTable = {
+  type: 'doc',
+  content: [
+    {
+      type: 'table',
+      content: [
+        {
+          type: 'tableRow',
+          content: [
+            {
+              type: 'tableHeader',
+              attrs: { colspan: 2, rowspan: 1 },
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Título' }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          type: 'tableRow',
+          content: [
+            {
+              type: 'tableCell',
+              content: [
+                { type: 'paragraph', content: [{ type: 'text', text: 'A' }] },
+              ],
+            },
+            {
+              type: 'tableCell',
+              content: [
+                { type: 'paragraph', content: [{ type: 'text', text: 'B' }] },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}
+const singleRowSpanTable = {
+  type: 'doc',
+  content: [
+    {
+      type: 'table',
+      content: [
+        {
+          type: 'tableRow',
+          content: [
+            {
+              type: 'tableHeader',
+              attrs: { colspan: 2, rowspan: 1 },
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Título' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}
+const linkedDoc = {
+  type: 'doc',
+  content: [
+    {
+      type: 'paragraph',
+      content: [
+        {
+          type: 'text',
+          marks: [{ type: 'link', attrs: { href: 'https://example.com' } }],
+          text: 'Enlace',
+        },
+        { type: 'text', text: ' texto normal' },
+      ],
+    },
+  ],
+}
 
 describe('RichTextEditor hydration', () => {
   let container: HTMLDivElement
@@ -204,6 +321,61 @@ describe('RichTextEditor hydration', () => {
     expect(container.querySelector('.hljs-keyword')?.textContent).toBe('const')
   })
 
+  it('highlights C# code and labels the cs language as C#', async () => {
+    await act(async () => {
+      root.render(<RichTextEditor content={csharpCode} label='content' />)
+    })
+    const code = container.querySelector('.tiptap pre code')
+    expect(code?.className).toContain('language-cs')
+    const keywords = Array.from(
+      code?.querySelectorAll('.hljs-keyword') ?? [],
+    ).map((token) => token.textContent)
+    expect(keywords).toContain('public')
+    expect(keywords).toContain('return')
+    expect(
+      container.querySelector('[aria-label="Lenguaje del código"]')
+        ?.textContent,
+    ).toContain('C#')
+  })
+
+  it('shows a readable C# label in reader mode', async () => {
+    await act(async () => {
+      root.render(
+        <RichTextEditor
+          content={csharpCode}
+          label='content'
+          editable={false}
+        />,
+      )
+    })
+    expect(container.querySelector('.tiptap pre code')?.className).toContain(
+      'language-cs',
+    )
+    expect(container.textContent).toContain('C#')
+    expect(
+      container.querySelector('[aria-label="Lenguaje del código"]'),
+    ).toBeNull()
+  })
+
+  it('renders link marks as anchors and leaves plain text unlinked', async () => {
+    await act(async () => {
+      root.render(<RichTextEditor content={linkedDoc} label='content' />)
+    })
+    const anchors = container.querySelectorAll('.tiptap a')
+    expect(anchors).toHaveLength(1)
+    expect(anchors[0]?.getAttribute('href')).toBe('https://example.com')
+    expect(anchors[0]?.textContent).toBe('Enlace')
+    const paragraph = container.querySelector('.tiptap p')
+    expect(paragraph?.textContent).toContain('texto normal')
+    expect(
+      Array.from(paragraph?.childNodes ?? []).some(
+        (node) =>
+          node.nodeType === Node.TEXT_NODE &&
+          (node.textContent ?? '').includes('texto normal'),
+      ),
+    ).toBe(true)
+  })
+
   it('copies the code block text and confirms it', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', {
@@ -346,6 +518,130 @@ describe('RichTextEditor hydration', () => {
       '"table"',
     )
     expect(buttonByLabel('Eliminar tabla')?.disabled).toBe(true)
+  })
+
+  it('adds and removes table rows and columns from a cell', async () => {
+    const ref = createRef<RichTextEditorHandle>()
+    await act(async () => {
+      root.render(<RichTextEditor ref={ref} label='content' />)
+    })
+    const buttonByLabel = (label: string) =>
+      Array.from(container.querySelectorAll('button')).find(
+        (button) => button.getAttribute('aria-label') === label,
+      ) as HTMLButtonElement | undefined
+    const table = () =>
+      (ref.current?.getDocument().json.content ?? []).find(
+        (node) => node.type === 'table',
+      )
+    const firstRow = () => table()?.content?.[0]
+
+    expect(buttonByLabel('Fila arriba')).toBeUndefined()
+
+    await click(buttonByLabel('Tabla') as Element)
+    await act(async () => {})
+    expect(buttonByLabel('Fila arriba')).not.toBeUndefined()
+    expect(table()?.content).toHaveLength(3)
+    expect(firstRow()?.content).toHaveLength(3)
+
+    await click(buttonByLabel('Fila abajo') as Element)
+    await act(async () => {})
+    expect(table()?.content).toHaveLength(4)
+
+    await click(buttonByLabel('Columna después') as Element)
+    await act(async () => {})
+    expect(firstRow()?.content).toHaveLength(4)
+
+    await click(buttonByLabel('Eliminar columna') as Element)
+    await act(async () => {})
+    expect(firstRow()?.content).toHaveLength(3)
+
+    await click(buttonByLabel('Eliminar fila') as Element)
+    await act(async () => {})
+    await click(buttonByLabel('Eliminar fila') as Element)
+    await act(async () => {})
+    await click(buttonByLabel('Eliminar fila') as Element)
+    await act(async () => {})
+    expect(table()?.content).toHaveLength(1)
+    expect(buttonByLabel('Fila arriba')).not.toBeUndefined()
+    expect(buttonByLabel('Eliminar fila')?.disabled).toBe(true)
+
+    await click(buttonByLabel('Eliminar columna') as Element)
+    await act(async () => {})
+    await click(buttonByLabel('Eliminar columna') as Element)
+    await act(async () => {})
+    expect(firstRow()?.content).toHaveLength(1)
+    expect(buttonByLabel('Eliminar columna')?.disabled).toBe(true)
+  })
+
+  it('hides table editing controls in reader mode', async () => {
+    await act(async () => {
+      root.render(
+        <RichTextEditor
+          content={{ type: 'doc', content: [tableBlock] }}
+          label='content'
+          editable={false}
+        />,
+      )
+    })
+    expect(container.querySelector('.tiptap table')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Fila arriba"]')).toBeNull()
+    expect(
+      container.querySelector('[aria-label="Eliminar columna"]'),
+    ).toBeNull()
+  })
+
+  it('disables column deletion when the selection spans every column', async () => {
+    const ref = createRef<RichTextEditorHandle>()
+    await act(async () => {
+      root.render(
+        <RichTextEditor
+          ref={ref}
+          label='content'
+          content={singleRowSpanTable}
+        />,
+      )
+    })
+    const buttonByLabel = (label: string) =>
+      Array.from(container.querySelectorAll('button')).find(
+        (button) => button.getAttribute('aria-label') === label,
+      ) as HTMLButtonElement | undefined
+    expect(container.querySelector('.tiptap table')).not.toBeNull()
+    // The cursor is in the only cell and it covers both columns, so removing a
+    // column would drop the whole table: the button must be off and clicking it
+    // must not change the document.
+    const before = JSON.stringify(ref.current?.getDocument().json)
+    const removeColumn = buttonByLabel('Eliminar columna')
+    expect(removeColumn?.disabled).toBe(true)
+    await click(removeColumn as Element)
+    await act(async () => {})
+    expect(JSON.stringify(ref.current?.getDocument().json)).toBe(before)
+  })
+
+  it('removes one column beside a merged header and keeps the table', async () => {
+    const ref = createRef<RichTextEditorHandle>()
+    await act(async () => {
+      root.render(
+        <RichTextEditor
+          ref={ref}
+          label='content'
+          content={mergedHeaderTable}
+        />,
+      )
+    })
+    const table = () =>
+      (ref.current?.getDocument().json.content ?? []).find(
+        (node) => node.type === 'table',
+      )
+    const bodyRow = () => table()?.content?.[1]
+    const removeColumn = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.getAttribute('aria-label') === 'Eliminar columna',
+    ) as HTMLButtonElement | undefined
+    expect(bodyRow()?.content).toHaveLength(2)
+    expect(removeColumn?.disabled).toBe(false)
+    await click(removeColumn as Element)
+    await act(async () => {})
+    expect(table()).not.toBeUndefined()
+    expect(bodyRow()?.content).toHaveLength(1)
   })
 
   it('inserts an image node through the image callback', async () => {

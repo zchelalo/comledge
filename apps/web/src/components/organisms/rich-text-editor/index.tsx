@@ -16,6 +16,7 @@ import {
 } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import bash from 'highlight.js/lib/languages/bash'
+import csharp from 'highlight.js/lib/languages/csharp'
 import css from 'highlight.js/lib/languages/css'
 import go from 'highlight.js/lib/languages/go'
 import javascript from 'highlight.js/lib/languages/javascript'
@@ -67,6 +68,7 @@ import {
   type ArticleImageInsert,
 } from '@/components/organisms/rich-text-editor/article-image'
 import { CodeBlockView } from '@/components/organisms/rich-text-editor/code-block-view'
+import { getTableSelectionState } from '@/components/organisms/rich-text-editor/table-selection'
 import { Namespace } from '@/i18n/namespace'
 import styles from './rich-text-editor.module.css'
 
@@ -94,6 +96,7 @@ export type RichTextEditorHandle = {
 // Only the grammars the language selector offers, to keep the bundle small.
 const lowlight = createLowlight({
   bash,
+  csharp,
   css,
   go,
   javascript,
@@ -272,12 +275,18 @@ export const RichTextEditor = forwardRef<
     selector: ({ editor: instance }) => {
       if (!instance) return null
       const can = instance.can()
+      const tableSelection = getTableSelectionState(instance.state)
       return {
         blockquote: instance.isActive('blockquote'),
         bold: instance.isActive('bold'),
         bulletList: instance.isActive('bulletList'),
         canDeleteTable: can.chain().focus().deleteTable().run(),
         canRedo: can.chain().focus().redo().run(),
+        canRemoveColumn:
+          tableSelection.canRemoveColumn &&
+          can.chain().focus().deleteColumn().run(),
+        canRemoveRow:
+          tableSelection.canRemoveRow && can.chain().focus().deleteRow().run(),
         canUndo: can.chain().focus().undo().run(),
         code: instance.isActive('code'),
         codeBlock: instance.isActive('codeBlock'),
@@ -290,7 +299,7 @@ export const RichTextEditor = forwardRef<
         orderedList: instance.isActive('orderedList'),
         paragraph: instance.isActive('paragraph'),
         strike: instance.isActive('strike'),
-        table: instance.isActive('table'),
+        table: tableSelection.inTable,
         taskList: instance.isActive('taskList'),
         underline: instance.isActive('underline'),
       }
@@ -435,6 +444,40 @@ export const RichTextEditor = forwardRef<
       run: () => editor.chain().focus().redo().run(),
     },
   ]
+  const tableActions: ToolbarAction[] = [
+    {
+      content: t('editorTableRowBefore'),
+      label: t('editorTableRowBefore'),
+      run: () => editor.chain().focus().addRowBefore().run(),
+    },
+    {
+      content: t('editorTableRowAfter'),
+      label: t('editorTableRowAfter'),
+      run: () => editor.chain().focus().addRowAfter().run(),
+    },
+    {
+      content: t('editorTableRowDelete'),
+      label: t('editorTableRowDelete'),
+      disabled: !toolbar.canRemoveRow,
+      run: () => editor.chain().focus().deleteRow().run(),
+    },
+    {
+      content: t('editorTableColumnBefore'),
+      label: t('editorTableColumnBefore'),
+      run: () => editor.chain().focus().addColumnBefore().run(),
+    },
+    {
+      content: t('editorTableColumnAfter'),
+      label: t('editorTableColumnAfter'),
+      run: () => editor.chain().focus().addColumnAfter().run(),
+    },
+    {
+      content: t('editorTableColumnDelete'),
+      label: t('editorTableColumnDelete'),
+      disabled: !toolbar.canRemoveColumn,
+      run: () => editor.chain().focus().deleteColumn().run(),
+    },
+  ]
   const applyLink = () => {
     const href = linkHref.trim()
     if (href)
@@ -493,91 +536,118 @@ export const RichTextEditor = forwardRef<
       className={`${styles.root} ${variant === 'reader' ? styles.reader : ''}`}
       aria-label={label}
     >
-      {editable ? (
-        <>
-          <div className={styles.toolbar} role='toolbar' aria-label={label}>
-            {actions.map((action) => (
-              <Button
-                key={action.label}
-                className={
-                  action.active ? styles.toolbarButtonActive : undefined
-                }
-                appearance='outlined'
-                aria-label={action.label}
-                aria-pressed={action.active}
-                disabled={action.disabled}
-                onClick={action.run}
-                type='button'
-              >
-                {action.content}
-              </Button>
-            ))}
-          </div>
-          {linkOpen ? (
-            <div className={styles.linkPanel}>
-              <InputText
-                aria-label={t('editorLinkUrl')}
-                value={linkHref}
-                onChange={(event) => setLinkHref(event.target.value)}
-                placeholder='https://'
-              />
-              <Button onClick={applyLink}>{t('editorApplyLink')}</Button>
+      <div className={styles.body}>
+        {editable ? (
+          <>
+            <div className={styles.header}>
+              <div className={styles.toolbar} role='toolbar' aria-label={label}>
+                {actions.map((action) => (
+                  <Button
+                    key={action.label}
+                    className={
+                      action.active ? styles.toolbarButtonActive : undefined
+                    }
+                    appearance='outlined'
+                    aria-label={action.label}
+                    aria-pressed={action.active}
+                    disabled={action.disabled}
+                    onClick={action.run}
+                    type='button'
+                  >
+                    {action.content}
+                  </Button>
+                ))}
+              </div>
+              {toolbar.table ? (
+                <fieldset
+                  className={styles.tableControls}
+                  aria-label={t('editorTableControls')}
+                >
+                  {tableActions.map((action) => (
+                    <Button
+                      key={action.label}
+                      appearance='outlined'
+                      aria-label={action.label}
+                      disabled={action.disabled}
+                      onClick={action.run}
+                      type='button'
+                    >
+                      {action.content}
+                    </Button>
+                  ))}
+                </fieldset>
+              ) : null}
+              {linkOpen ? (
+                <div className={styles.linkPanel}>
+                  <InputText
+                    aria-label={t('editorLinkUrl')}
+                    value={linkHref}
+                    onChange={(event) => setLinkHref(event.target.value)}
+                    placeholder='https://'
+                  />
+                  <Button onClick={applyLink}>{t('editorApplyLink')}</Button>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-          <input
-            ref={imageInput}
-            hidden
-            type='file'
-            accept='image/png,image/jpeg,image/gif,image/webp'
-            onChange={selectImage}
-          />
-          <Dialog
-            open={imageFile !== null}
-            onClose={cancelImage}
-            title={t('editorImage')}
-            description={t('editorImageAlt')}
-          >
-            <div className={styles.imageDialog}>
-              <InputText
-                aria-label={t('editorImageAlt')}
-                disabled={imageDecorative}
-                error={imageAltError}
-                placeholder={t('editorImageAlt')}
-                value={imageAlt}
-                onChange={(event) => {
-                  setImageAlt(event.target.value)
-                  setImageAltError(false)
-                }}
-              />
-              <label className={styles.imageDecorative}>
-                <input
-                  type='checkbox'
-                  checked={imageDecorative}
+            <input
+              ref={imageInput}
+              hidden
+              type='file'
+              accept='image/png,image/jpeg,image/gif,image/webp'
+              onChange={selectImage}
+            />
+            <Dialog
+              open={imageFile !== null}
+              onClose={cancelImage}
+              title={t('editorImage')}
+              description={t('editorImageAlt')}
+            >
+              <div className={styles.imageDialog}>
+                <InputText
+                  aria-label={t('editorImageAlt')}
+                  disabled={imageDecorative}
+                  error={imageAltError}
+                  placeholder={t('editorImageAlt')}
+                  value={imageAlt}
                   onChange={(event) => {
-                    setImageDecorative(event.target.checked)
+                    setImageAlt(event.target.value)
                     setImageAltError(false)
                   }}
                 />
-                {t('editorImageDecorative')}
-              </label>
-              {imageAltError ? (
-                <Text role='alert'>{t('editorImageAltRequired')}</Text>
-              ) : null}
-            </div>
-            <div className={styles.imageDialogActions}>
-              <Button appearance='outlined' type='button' onClick={cancelImage}>
-                {t('close')}
-              </Button>
-              <Button type='button' onClick={() => void confirmImage()}>
-                {t('editorImageInsert')}
-              </Button>
-            </div>
-          </Dialog>
-        </>
-      ) : null}
-      <ArticleImageContext.Provider value={imageAdapter ?? null}>
-        <EditorContent editor={editor} className={styles.content} />
-      </ArticleImageContext.Provider>
+                <label className={styles.imageDecorative}>
+                  <input
+                    type='checkbox'
+                    checked={imageDecorative}
+                    onChange={(event) => {
+                      setImageDecorative(event.target.checked)
+                      setImageAltError(false)
+                    }}
+                  />
+                  {t('editorImageDecorative')}
+                </label>
+                {imageAltError ? (
+                  <Text role='alert'>{t('editorImageAltRequired')}</Text>
+                ) : null}
+              </div>
+              <div className={styles.imageDialogActions}>
+                <Button
+                  appearance='outlined'
+                  type='button'
+                  onClick={cancelImage}
+                >
+                  {t('close')}
+                </Button>
+                <Button type='button' onClick={() => void confirmImage()}>
+                  {t('editorImageInsert')}
+                </Button>
+              </div>
+            </Dialog>
+          </>
+        ) : null}
+        <ArticleImageContext.Provider value={imageAdapter ?? null}>
+          <EditorContent editor={editor} className={styles.content} />
+        </ArticleImageContext.Provider>
+      </div>
       {footer ? <footer className={styles.footer}>{footer}</footer> : null}
     </section>
   )
