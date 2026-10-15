@@ -11,6 +11,7 @@ IMAGE="postgres:17"
 CONTAINER="comledge-restore-test"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RESTORE_SCRIPT="${SCRIPT_DIR}/../scripts/restore-postgres.sh"
+DATA_MOUNT="/mnt/comledge-data"
 MIGRATE_PASSWORD="migrate-secret"
 APP_PASSWORD="app-secret"
 
@@ -152,32 +153,51 @@ write_manifest() {
 JSON"
 }
 
-# Make the data mount report almost no free space from the third df call on, so
-# the preflight passes but the restore watchdog must abort.
-enable_watchdog_df() {
+# The restore script sizes its reserve from the data volume. Report a fixed 8 GiB
+# volume for the data mount so the check does not depend on the CI runner disk;
+# every other df call is delegated to the real binary.
+install_df_stub() {
   local real_df stub
   real_df="$(docker exec "${CONTAINER}" sh -c 'command -v df')"
+  if [ -z "${real_df}" ]; then
+    echo "could not locate df in the test container" >&2
+    exit 1
+  fi
   stub="$(mktemp)"
   cat >"${stub}" <<STUB
 #!/bin/sh
-count_file=/tmp/df-calls
-count=0
-[ -f "\$count_file" ] && count=\$(cat "\$count_file")
-count=\$((count + 1))
-echo "\$count" > "\$count_file"
-if [ "\$count" -ge 3 ]; then
-  echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
-  echo 'overlay 10000000 9999999 1 100% /mnt/comledge-data'
-  exit 0
+case "\$*" in
+  *${DATA_MOUNT}*) ;;
+  *) exec ${real_df} "\$@" ;;
+esac
+total=8388608
+avail=6291456
+if [ -f /tmp/df-watchdog ]; then
+  count=0
+  [ -f /tmp/df-calls ] && count=\$(cat /tmp/df-calls)
+  count=\$((count + 1))
+  echo "\$count" > /tmp/df-calls
+  if [ "\$count" -ge 3 ]; then
+    echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
+    echo 'overlay 8388608 8388607 1 100% ${DATA_MOUNT}'
+    exit 0
+  fi
 fi
-exec ${real_df} "\$@"
+echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
+echo "overlay \${total} \$((total - avail)) \${avail} 25% ${DATA_MOUNT}"
 STUB
   docker cp "${stub}" "${CONTAINER}:/usr/local/bin/df" >/dev/null
   docker exec "${CONTAINER}" chmod 0755 /usr/local/bin/df
   rm -f "${stub}"
 }
+
+# Make the data mount report almost no free space from the third df call on, so
+# the preflight passes but the restore watchdog must abort.
+enable_watchdog_df() {
+  docker exec "${CONTAINER}" bash -c 'rm -f /tmp/df-calls; touch /tmp/df-watchdog'
+}
 disable_watchdog_df() {
-  docker exec "${CONTAINER}" bash -c 'rm -f /usr/local/bin/df /tmp/df-calls'
+  docker exec "${CONTAINER}" bash -c 'rm -f /tmp/df-watchdog /tmp/df-calls'
 }
 
 enable_aws_stub() {
@@ -268,6 +288,7 @@ docker exec "${CONTAINER}" bash -c '
 '
 docker cp "${RESTORE_SCRIPT}" "${CONTAINER}:/usr/local/sbin/comledge-restore-postgres"
 docker exec "${CONTAINER}" chmod 0755 /usr/local/sbin/comledge-restore-postgres
+install_df_stub
 
 echo "scenario: valid restore with manifest"
 reset_state

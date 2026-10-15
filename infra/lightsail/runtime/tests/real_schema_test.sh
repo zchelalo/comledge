@@ -19,6 +19,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
 MIGRATIONS_DIR="${REPO_ROOT}/apps/api/internal/db/migrations"
 BACKUP_SCRIPT="${SCRIPT_DIR}/../scripts/backup-postgres.sh"
 RESTORE_SCRIPT="${SCRIPT_DIR}/../scripts/restore-postgres.sh"
+DATA_MOUNT="/mnt/comledge-data"
 MIGRATE_PASSWORD="migrate-secret"
 APP_PASSWORD="app-secret"
 USER_ID="11111111-1111-1111-1111-111111111111"
@@ -61,6 +62,31 @@ sql_t() {
 app_query() {
   docker exec -e PGPASSWORD="${APP_PASSWORD}" "${CONTAINER}" \
     psql -h 127.0.0.1 -U comledge_app -d comledge -tAc "$1"
+}
+
+# The restore script sizes its reserve from the data volume. Report a fixed 8 GiB
+# volume for the data mount so the check does not depend on the CI runner disk;
+# every other df call is delegated to the real binary.
+install_df_stub() {
+  local real_df stub
+  real_df="$(docker exec "${CONTAINER}" sh -c 'command -v df')"
+  if [ -z "${real_df}" ]; then
+    echo "could not locate df in the test container" >&2
+    exit 1
+  fi
+  stub="$(mktemp)"
+  cat >"${stub}" <<STUB
+#!/bin/sh
+case "\$*" in
+  *${DATA_MOUNT}*) ;;
+  *) exec ${real_df} "\$@" ;;
+esac
+echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
+echo 'overlay 8388608 2097152 6291456 25% ${DATA_MOUNT}'
+STUB
+  docker cp "${stub}" "${CONTAINER}:/usr/local/bin/df" >/dev/null
+  docker exec "${CONTAINER}" chmod 0755 /usr/local/bin/df
+  rm -f "${stub}"
 }
 
 latest_migration_version() {
@@ -219,6 +245,7 @@ docker cp "${BACKUP_SCRIPT}" "${CONTAINER}:/usr/local/sbin/comledge-pg-backup.sh
 docker cp "${RESTORE_SCRIPT}" "${CONTAINER}:/usr/local/sbin/comledge-restore-postgres"
 docker exec "${CONTAINER}" chmod 0750 /usr/local/sbin/comledge-pg-backup.sh
 docker exec "${CONTAINER}" chmod 0755 /usr/local/sbin/comledge-restore-postgres
+install_df_stub
 
 echo "scenario: real-schema dump is produced by the packaged backup script"
 if docker exec -e COMLEGDE_PG_RUNAS=postgres -e COMLEGDE_LOCK_FILE=/tmp/maintenance.lock \
