@@ -6,6 +6,12 @@
 .header {
   max-width: 42rem;
 }
+.headerTop {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-4);
+  justify-content: space-between;
+}
 .eyebrow {
   color: var(--color-accent);
   display: block;

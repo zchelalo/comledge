@@ -18,6 +18,7 @@ import { isNavigationItemActive } from '@/app/navigation'
 import { Button } from '@/components/atoms/button'
 import { Text } from '@/components/atoms/text'
 import styles from '@/components/organisms/sidebar/sidebar.module.css'
+import { useShellOverlay } from '@/components/templates/dashboard-layout/shell-overlay'
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
 import { Namespace } from '@/i18n/namespace'
 import { useSignOutMutation } from '@/modules/auth/application/session'
@@ -46,7 +47,8 @@ export function Sidebar({
   theme,
 }: Props) {
   const { t } = useTranslation(Namespace.Common)
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const { active, close, open: openDrawer } = useShellOverlay()
+  const mobileOpen = active === 'app'
   const [isAnimating, setIsAnimating] = useState(false)
   const prefersReducedMotion = usePrefersReducedMotion()
   const pathname = useRouterState({
@@ -108,7 +110,7 @@ export function Sidebar({
                   isNavigationItemActive(pathname, item.to) && styles.isActive,
                 )}
                 aria-label={item.label}
-                onClick={() => setMobileOpen(false)}
+                onClick={close}
               >
                 <Icon />
                 <Text variant='span'>{item.label}</Text>
@@ -161,7 +163,7 @@ export function Sidebar({
         </div>
         <button
           type='button'
-          onClick={() => setMobileOpen(true)}
+          onClick={() => openDrawer('app')}
           aria-label={t('openMenu')}
         >
           <Menu />
@@ -172,14 +174,14 @@ export function Sidebar({
           <button
             type='button'
             className={styles.backdrop}
-            onClick={() => setMobileOpen(false)}
+            onClick={close}
             aria-label={t('closeMenu')}
           />
-          <aside className={styles.mobile}>
+          <aside data-shell-drawer='app' className={styles.mobile}>
             <button
               type='button'
               className={styles.mobileClose}
-              onClick={() => setMobileOpen(false)}
+              onClick={close}
               aria-label={t('closeMenu')}
             >
               <X />

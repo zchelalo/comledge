@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronRight,
   FileText,
-  Menu,
   Plus,
   Search,
   X,
@@ -21,6 +20,7 @@ import { Text } from '@/components/atoms/text'
 import { CheckboxField } from '@/components/molecules/checkbox-field'
 import { Select } from '@/components/molecules/select'
 import type { SelectOption } from '@/components/molecules/select/types'
+import { useShellOverlay } from '@/components/templates/dashboard-layout/shell-overlay'
 import { Namespace } from '@/i18n/namespace'
 import {
   useArticleLevelSelectOptions,
@@ -55,7 +55,8 @@ export function ArticleWorkspace() {
   const { articleSlug } = useParams({ strict: false }) as {
     articleSlug?: string
   }
-  const [open, setOpen] = useState(false)
+  const { active, close } = useShellOverlay()
+  const open = active === 'sections'
   const [search, setSearch] = useState('')
   const [settledSearch, setSettledSearch] = useState('')
   const [inContent, setInContent] = useState(false)
@@ -128,18 +129,11 @@ export function ArticleWorkspace() {
     }
     return values
   }, [sections])
-  const close = () => setOpen(false)
   const activeIsUnsectioned = Boolean(
     articleSlug && activeArticle.data && !activeArticle.data.article.section_id,
   )
   return (
     <div className={styles.workspace}>
-      <div className={styles.mobileBar}>
-        <Button appearance='outlined' onClick={() => setOpen(true)}>
-          <Menu />
-          {t('articles.workspace.sections')}
-        </Button>
-      </div>
       <div className={styles.canvas}>
         <Outlet />
       </div>
@@ -152,6 +146,8 @@ export function ArticleWorkspace() {
         />
       ) : null}
       <aside
+        id='article-sections'
+        data-shell-drawer='sections'
         className={`${styles.navigator} ${open ? styles.navigatorOpen : ''}`}
         aria-label={t('articles.workspace.navigation')}
       >

@@ -9,6 +9,31 @@
 .article {
   margin-top: clamp(2.5rem, 5vw, 4rem);
 }
+.context {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-4);
+  justify-content: space-between;
+}
+.context > :first-child {
+  min-width: 0;
+}
+/* Mobile-only dock: the same save button, fixed to the viewport bottom so it
+   stays reachable regardless of the browser's dynamic toolbars. */
+.saveDock {
+  align-items: center;
+  background: var(--color-canvas);
+  border-top: 1px solid var(--color-border);
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  left: 0;
+  padding: var(--spacing-3) var(--spacing-4);
+  padding-bottom: calc(var(--spacing-3) + env(safe-area-inset-bottom, 0px));
+  position: fixed;
+  right: 0;
+  z-index: var(--z-index-second);
+}
 .titleInput {
   font-family: var(--font-display);
   font-size: 1.5rem;
@@ -30,5 +55,7 @@
 @media (max-width: 768px) {
   .root {
     padding: var(--spacing-6) var(--spacing-4);
+    /* Reserve room for the fixed save dock so the article end stays reachable. */
+    padding-bottom: calc(var(--spacing-16) + env(safe-area-inset-bottom, 0px));
   }
 }

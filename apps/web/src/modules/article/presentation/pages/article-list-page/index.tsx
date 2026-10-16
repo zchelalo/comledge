@@ -11,6 +11,7 @@ import {
   useArticleSectionOptions,
   useArticlesQuery,
 } from '@/modules/article/application/articles'
+import { SectionsButton } from '@/modules/article/presentation/components/sections-button'
 import styles from './article-list-page.module.css'
 
 type Search = {
@@ -73,9 +74,12 @@ export function ArticleListPage() {
   return (
     <main className={styles.root}>
       <header className={styles.header}>
-        <Text className={styles.eyebrow} typographySize='small'>
-          {t('articles.workspace.library')}
-        </Text>
+        <div className={styles.headerTop}>
+          <Text className={styles.eyebrow} typographySize='small'>
+            {t('articles.workspace.library')}
+          </Text>
+          <SectionsButton />
+        </div>
         <Title variant='h1' typographySize='extraLarge4'>
           {heading}
         </Title>

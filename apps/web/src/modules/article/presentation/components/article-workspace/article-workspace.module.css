@@ -32,8 +32,7 @@
 .contextHint {
   color: var(--color-muted);
 }
-.closeButton,
-.mobileBar {
+.closeButton {
   display: none;
 }
 .createButton {
@@ -180,10 +179,6 @@
   }
   .canvas {
     overflow: visible;
-  }
-  .mobileBar {
-    display: flex;
-    padding: var(--spacing-4) var(--spacing-4) 0;
   }
   .navigator {
     bottom: 0;

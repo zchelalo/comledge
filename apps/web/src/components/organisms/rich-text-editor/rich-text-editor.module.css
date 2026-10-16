@@ -236,6 +236,20 @@
 }
 
 @media (max-width: 768px) {
+  /* The shell header is sticky above the editor, so the toolbar anchors below
+     it and both leave room for the mobile save dock. */
+  .header {
+    top: var(--app-mobile-header-height);
+  }
+  .header,
+  .withFooter .header {
+    max-height: calc(
+      100dvh -
+      var(--app-mobile-header-height) -
+      var(--editor-dock-height, 4.75rem)
+    );
+    overflow-y: auto;
+  }
   .content {
     min-height: 14rem;
   }

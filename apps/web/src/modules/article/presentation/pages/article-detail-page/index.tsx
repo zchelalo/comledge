@@ -2,6 +2,7 @@ import { useNavigate, useParams } from '@tanstack/react-router'
 import type { JSONContent } from '@tiptap/react'
 import { Save } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
@@ -12,6 +13,8 @@ import {
   RichTextEditor,
   type RichTextEditorHandle,
 } from '@/components/organisms/rich-text-editor'
+import { useShellOverlay } from '@/components/templates/dashboard-layout/shell-overlay'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { Namespace } from '@/i18n/namespace'
 import { articleApi } from '@/modules/article/adapters/http'
 import {
@@ -39,6 +42,7 @@ import {
   MarkdownImportDialog,
   type MarkdownImportOutcome,
 } from '@/modules/article/presentation/components/markdown-import-dialog'
+import { SectionsButton } from '@/modules/article/presentation/components/sections-button'
 import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
 import { emptyArticleSearch } from '@/modules/article/presentation/utils/article-search'
 import type { PreparedMarkdownImport } from '@/modules/article/presentation/utils/markdown-import'
@@ -65,6 +69,8 @@ function versionSignature(version: {
 
 export function ArticleDetailPage() {
   const { t } = useTranslation(Namespace.Article)
+  const isMobile = useMediaQuery('(max-width: 768px)')
+  const { active: activeDrawer } = useShellOverlay()
   const navigate = useNavigate()
   const { articleSlug = '' } = useParams({ strict: false }) as {
     articleSlug?: string
@@ -514,9 +520,21 @@ export function ArticleDetailPage() {
     })),
     { label: detail.version.title },
   ]
+  const saveButton = editable ? (
+    <Button
+      disabled={busy}
+      onClick={() => void submit(saveCurrent, t('articles.feedback.updated'))}
+    >
+      <Save />
+      {t('articles.actions.save')}
+    </Button>
+  ) : null
   return (
     <main className={styles.root}>
-      <Breadcrumbs label={t('articles.breadcrumbs')} items={crumbs} />
+      <div className={styles.context}>
+        <Breadcrumbs label={t('articles.breadcrumbs')} items={crumbs} />
+        <SectionsButton />
+      </div>
       <PageHeader
         title={detail.version.title}
         description={t('articles.detail.description', {
@@ -582,19 +600,7 @@ export function ArticleDetailPage() {
           onImageFile={busy ? undefined : onImageFile}
           variant={editable ? 'editor' : 'reader'}
           content={content.json}
-          footer={
-            editable ? (
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  void submit(saveCurrent, t('articles.feedback.updated'))
-                }
-              >
-                <Save />
-                {t('articles.actions.save')}
-              </Button>
-            ) : undefined
-          }
+          footer={isMobile ? undefined : (saveButton ?? undefined)}
           onMarkdownChange={setMarkdown}
           onChange={(value) => {
             revision.current += 1
@@ -632,6 +638,12 @@ export function ArticleDetailPage() {
           editorRef.current?.parseMarkdown(markdown) ?? { status: 'failed' }
         }
       />
+      {isMobile && saveButton && !activeDrawer
+        ? createPortal(
+            <div className={styles.saveDock}>{saveButton}</div>,
+            document.body,
+          )
+        : null}
     </main>
   )
 }

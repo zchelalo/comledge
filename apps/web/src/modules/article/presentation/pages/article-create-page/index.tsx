@@ -20,6 +20,7 @@ import {
   type ArticleSubmissionSnapshot,
   resolveArticleSubmission,
 } from '@/modules/article/presentation/components/article-form'
+import { SectionsButton } from '@/modules/article/presentation/components/sections-button'
 import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
 import { emptyArticleSearch } from '@/modules/article/presentation/utils/article-search'
 import {
@@ -453,6 +454,11 @@ export function ArticleCreatePage() {
         <PageHeader
           title={t('articles.create.title')}
           description={t('articles.create.description')}
+          actions={
+            <div className={styles.headerActions}>
+              <SectionsButton />
+            </div>
+          }
         />
         <section className={styles.content}>
           <Text>{t('articles.select.loading')}</Text>
@@ -466,6 +472,11 @@ export function ArticleCreatePage() {
         <PageHeader
           title={t('articles.create.title')}
           description={t('articles.create.description')}
+          actions={
+            <div className={styles.headerActions}>
+              <SectionsButton />
+            </div>
+          }
         />
         <section className={styles.content}>
           <Text>{t('articles.select.error')}</Text>
@@ -486,6 +497,7 @@ export function ArticleCreatePage() {
         description={t('articles.create.description')}
         actions={
           <div className={styles.headerActions}>
+            <SectionsButton />
             <RowActionsMenu label={t('articles.actions.more')}>
               <button
                 type='button'

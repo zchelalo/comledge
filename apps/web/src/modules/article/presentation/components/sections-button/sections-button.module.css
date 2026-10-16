@@ -1,0 +1,17 @@
+.root {
+  display: none;
+  flex: none;
+  gap: var(--spacing-2);
+  min-height: 44px;
+}
+
+.label {
+  white-space: nowrap;
+}
+
+/* Shown only while the sections navigation is a drawer. */
+@media (max-width: 1099px) {
+  .root {
+    display: inline-flex;
+  }
+}

@@ -6,6 +6,7 @@ import { filterNavigation, navigationGroups } from '@/app/navigation'
 import { useTheme } from '@/app/providers/theme-provider'
 import { Sidebar } from '@/components/organisms/sidebar'
 import styles from '@/components/templates/dashboard-layout/dashboard-layout.module.css'
+import { ShellOverlayProvider } from '@/components/templates/dashboard-layout/shell-overlay'
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
 import { setAppLanguage } from '@/i18n'
 import { Namespace } from '@/i18n/namespace'
@@ -33,28 +34,30 @@ export function DashboardLayout() {
     })),
   }))
   return (
-    <div className={styles.shell}>
-      <Sidebar
-        collapsed={collapsed}
-        navigationGroups={visibleNavigation}
-        onToggle={() => setCollapsed((current) => !current)}
-        onToggleTheme={toggleTheme}
-        theme={theme}
-        onToggleLanguage={async () => {
-          await setAppLanguage(
-            document.documentElement.lang.startsWith('es') ? 'en' : 'es',
-          )
-          await queryClient.invalidateQueries()
-        }}
-      />
-      <div className={styles.content}>
-        <div
-          key={prefersReducedMotion ? 'route-content' : pathname}
-          className={prefersReducedMotion ? undefined : styles.routeContent}
-        >
-          <Outlet />
+    <ShellOverlayProvider>
+      <div className={styles.shell}>
+        <Sidebar
+          collapsed={collapsed}
+          navigationGroups={visibleNavigation}
+          onToggle={() => setCollapsed((current) => !current)}
+          onToggleTheme={toggleTheme}
+          theme={theme}
+          onToggleLanguage={async () => {
+            await setAppLanguage(
+              document.documentElement.lang.startsWith('es') ? 'en' : 'es',
+            )
+            await queryClient.invalidateQueries()
+          }}
+        />
+        <div className={styles.content}>
+          <div
+            key={prefersReducedMotion ? 'route-content' : pathname}
+            className={prefersReducedMotion ? undefined : styles.routeContent}
+          >
+            <Outlet />
+          </div>
         </div>
       </div>
-    </div>
+    </ShellOverlayProvider>
   )
 }
