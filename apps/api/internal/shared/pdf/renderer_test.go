@@ -282,6 +282,47 @@ func TestNativeRendererIsSafeForConcurrentUse(t *testing.T) {
 	}
 }
 
+func TestSanitizeTextReplacesNonBMPRunes(t *testing.T) {
+	if got := sanitizeText("áéíóú ñ 😀 漢"); got != "áéíóú ñ \uFFFD 漢" {
+		t.Fatalf("sanitizeText = %q", got)
+	}
+	if got := sanitizeText("sin cambios"); got != "sin cambios" {
+		t.Fatalf("sanitizeText changed plain text: %q", got)
+	}
+}
+
+func TestNativeRendererSafelyHandlesNonBMPText(t *testing.T) {
+	// A rune above 0xFFFF used to make fpdf index past its font width table and
+	// panic while finalizing the PDF. Every text path must stay safe.
+	document := Document{
+		Title: "Título 😀",
+		Metadata: []Field{
+			{Label: "Autor 🚀", Value: "Ana 😀 Pérez"},
+		},
+		Blocks: []Block{
+			{Kind: BlockParagraph, Spans: []Span{{Text: "Antes 😀 despues"}}},
+			{Kind: BlockHeading, Level: 2, Spans: []Span{{Text: "Encabezado 🎉"}}},
+			{Kind: BlockCode, Language: "cs", Spans: []Span{{Text: "public void M() { /* 😀 */ }", Code: true}}},
+			{
+				Kind: BlockTable,
+				Rows: []TableRow{
+					{Cells: []TableCell{{Header: true, Spans: []Span{{Text: "Col 😀"}}}}},
+					{Cells: []TableCell{{Spans: []Span{{Text: "Celda 🚀"}}}}},
+				},
+			},
+			{Kind: BlockImage, FileID: "missing", Alt: "Diagrama 😀"},
+		},
+	}
+
+	result, err := NewNativeRenderer(DefaultStyles()).Render(context.Background(), document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(result, []byte("%PDF")) {
+		t.Fatal("expected PDF output")
+	}
+}
+
 func BenchmarkNativeRenderer(b *testing.B) {
 	renderer := NewNativeRenderer(DefaultStyles())
 	document := Document{Title: "Benchmark", Blocks: make([]Block, 40)}

@@ -124,11 +124,11 @@ func (state *renderState) metadata(fields []Field) {
 		state.pdf.SetX(x)
 		state.pdf.SetFont("Go", "B", 8.5)
 		state.setColor(state.styles.MutedColor)
-		state.pdf.CellFormat(labelWidth, lineHeight, field.Label, "", 0, "L", false, 0, "")
+		state.pdf.CellFormat(labelWidth, lineHeight, sanitizeText(field.Label), "", 0, "L", false, 0, "")
 		state.pdf.SetXY(x+labelWidth, y)
 		state.pdf.SetFont("Go", "", 8.5)
 		state.setColor(state.styles.TextColor)
-		state.pdf.MultiCell(valueWidth, lineHeight, field.Value, "", "L", false)
+		state.pdf.MultiCell(valueWidth, lineHeight, sanitizeText(field.Value), "", "L", false)
 	}
 	state.pdf.Ln(3)
 }
@@ -156,7 +156,7 @@ func (state *renderState) spans(spans []Span, indent, size float64, prefix strin
 	lineStart := state.pdf.GetX()
 	right := state.width - state.styles.Margin
 	for _, span := range spans {
-		parts := strings.Split(span.Text, "\n")
+		parts := strings.Split(sanitizeText(span.Text), "\n")
 		for partIndex, part := range parts {
 			words := strings.Fields(part)
 			for _, word := range words {
@@ -216,7 +216,7 @@ func (state *renderState) code(value string) {
 	state.pdf.SetFont("GoMono", "", 8.5)
 	state.pdf.SetFillColor(243, 244, 246)
 	state.setColor(state.styles.TextColor)
-	state.pdf.MultiCell(0, 4.5, value, "", "L", true)
+	state.pdf.MultiCell(0, 4.5, sanitizeText(value), "", "L", true)
 	state.pdf.Ln(3)
 }
 
@@ -239,7 +239,8 @@ func (state *renderState) table(rows []TableRow) {
 		rowHeight := lineHeight + 3
 		for _, cell := range row.Cells {
 			state.setFont(Span{Bold: cell.Header}, 8.5)
-			height := float64(max(1, len(state.pdf.SplitText(plainSpans(cell.Spans), cellWidth-3))))*lineHeight + 3
+			cellText := sanitizeText(plainSpans(cell.Spans))
+			height := float64(max(1, len(state.pdf.SplitText(cellText, cellWidth-3))))*lineHeight + 3
 			if height > rowHeight {
 				rowHeight = height
 			}
@@ -256,7 +257,7 @@ func (state *renderState) table(rows []TableRow) {
 			}
 			state.setFont(Span{Bold: cell.Header}, 8.5)
 			state.pdf.SetXY(x+1.5, y+1.5)
-			state.pdf.MultiCell(cellWidth-3, lineHeight, plainSpans(cell.Spans), "", "L", false)
+			state.pdf.MultiCell(cellWidth-3, lineHeight, sanitizeText(plainSpans(cell.Spans)), "", "L", false)
 			x += cellWidth
 		}
 		state.pdf.SetXY(state.styles.Margin, y+rowHeight)

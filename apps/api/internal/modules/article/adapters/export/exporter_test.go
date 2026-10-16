@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/gif"
@@ -154,6 +155,86 @@ func TestLoadImagesBatchesAndCachesRepeatedReferences(t *testing.T) {
 		if block.ImageType != "png" || len(block.ImageData) == 0 {
 			t.Fatalf("block %d was not loaded: %#v", index, block)
 		}
+	}
+}
+
+func TestExporterPDFToleratesNonBMPText(t *testing.T) {
+	// Regression: a rune above 0xFFFF in the article text used to panic inside
+	// fpdf while writing the document, surfacing as an internal server error.
+	article, version := exportFixtureWithContent(
+		t,
+		json.RawMessage(
+			`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Diagrama 😀 y más"}]},{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Sección 🚀"}]}]}`,
+		),
+		"Diagrama y más",
+	)
+	exporter := New()
+	options := ports.ExportOptions{Language: "es", Location: time.UTC}
+
+	pdf, err := exporter.Export(context.Background(), article, version, domain.ExportFormatPDF, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(pdf.Data, []byte("%PDF")) || pdf.Filename != "export-test.pdf" {
+		t.Fatalf("invalid PDF export")
+	}
+}
+
+func TestExporterPDFEmbedsImageWithNonBMPText(t *testing.T) {
+	var imageBytes bytes.Buffer
+	value := image.NewRGBA(image.Rect(0, 0, 40, 20))
+	for y := range 20 {
+		for x := range 40 {
+			value.Set(x, y, color.RGBA{R: 15, G: 118, B: 110, A: 255})
+		}
+	}
+	if err := png.Encode(&imageBytes, value); err != nil {
+		t.Fatal(err)
+	}
+
+	fileID, _ := domain.NewArticleFileID(uuid.NewV7())
+	content := fmt.Sprintf(
+		`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Diagrama 😀"}]},{"type":"image","attrs":{"file_id":%q,"alt":"Diagrama"}}]}`,
+		fileID.String(),
+	)
+	article, version := exportFixtureWithContent(t, json.RawMessage(content), "Diagrama")
+
+	uploader, _ := domain.NewUserID(uuid.NewV7())
+	now := time.Now()
+	file := domain.RehydrateArticleFile(
+		fileID,
+		article.ID(),
+		"diagram.png",
+		"articles/2026/01/01/diagram.png",
+		"image/png",
+		int64(imageBytes.Len()),
+		enums.ArticleFileStatusAvailable,
+		"s3",
+		uploader,
+		&now,
+		now,
+		now,
+		nil,
+		false,
+	)
+
+	exporter := NewWithFiles(
+		&fileStoreStub{files: []domain.ArticleFile{file}},
+		&storageStub{data: imageBytes.Bytes()},
+		1<<20,
+	)
+	pdf, err := exporter.Export(
+		context.Background(),
+		article,
+		version,
+		domain.ExportFormatPDF,
+		ports.ExportOptions{Language: "es", Location: time.UTC},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(pdf.Data, []byte("%PDF")) || !bytes.Contains(pdf.Data, []byte("/Subtype /Image")) {
+		t.Fatalf("expected a PDF embedding the image, got %d bytes", len(pdf.Data))
 	}
 }
 

@@ -139,7 +139,9 @@ does not use HTML, a browser, external processes, or temporary files. TipTap
 image nodes identify internal attachments with `attrs.file_id`; available PNG
 and JPEG files are embedded directly, while GIF and WebP files are converted to
 PNG for PDF output. Missing, corrupt, PDF, or unsupported image references
-become labeled placeholders.
+become labeled placeholders. Code points outside the Basic Multilingual Plane
+(for example emoji) are replaced with the Unicode replacement character before
+rendering, because the native PDF font tables only index the BMP.
 
 PDF metadata uses `Accept-Language` (`en` or `es`, default `en`) and
 the IANA timezone from `X-Timezone` (default `UTC`). Contributor credits use the
