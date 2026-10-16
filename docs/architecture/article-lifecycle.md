@@ -141,7 +141,10 @@ and JPEG files are embedded directly, while GIF and WebP files are converted to
 PNG for PDF output. Missing, corrupt, PDF, or unsupported image references
 become labeled placeholders. Code points outside the Basic Multilingual Plane
 (for example emoji) are replaced with the Unicode replacement character before
-rendering, because the native PDF font tables only index the BMP.
+rendering, because the native PDF font tables only index the BMP. Paragraphs
+that form a file tree are the exception: the folder (`📁`) and document (`📄`)
+icons are drawn as native vector shapes and each row keeps its leading
+indentation, so a directory scheme stays readable without a browser.
 
 PDF metadata uses `Accept-Language` (`en` or `es`, default `en`) and
 the IANA timezone from `X-Timezone` (default `UTC`). Contributor credits use the

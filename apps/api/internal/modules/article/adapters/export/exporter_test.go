@@ -238,6 +238,28 @@ func TestExporterPDFEmbedsImageWithNonBMPText(t *testing.T) {
 	}
 }
 
+func TestExporterPDFRendersFileTree(t *testing.T) {
+	// Folder and document icons are outside the BMP, so they must follow the
+	// native vector path instead of the replacement-character fallback.
+	article, version := exportFixtureWithContent(
+		t,
+		json.RawMessage(
+			`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"📁 [Base de Datos] (e.g., COFI_DFL)"}]},{"type":"paragraph","content":[{"type":"text","text":"└── 📁 [Módulo] (e.g., ACCOUNTING)"}]},{"type":"paragraph","content":[{"type":"text","text":"    └── 📄 sp_generar_asiento.sql"}]}]}`,
+		),
+		"Esquema de carpetas",
+	)
+	exporter := New()
+	options := ports.ExportOptions{Language: "es", Location: time.UTC}
+
+	pdf, err := exporter.Export(context.Background(), article, version, domain.ExportFormatPDF, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(pdf.Data, []byte("%PDF")) || pdf.Filename != "export-test.pdf" {
+		t.Fatalf("invalid PDF export")
+	}
+}
+
 func exportFixture(t *testing.T) (domain.Article, domain.Version) {
 	return exportFixtureWithContent(
 		t,

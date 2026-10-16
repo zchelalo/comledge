@@ -90,7 +90,11 @@ func newRenderState(styles Styles, language string) *renderState {
 func (state *renderState) block(block Block) error {
 	switch block.Kind {
 	case BlockParagraph:
-		state.spans(block.Spans, state.styles.Margin, state.styles.BodySize, "")
+		if isTreeParagraph(block.Spans) {
+			state.treeParagraph(block.Spans)
+		} else {
+			state.spans(block.Spans, state.styles.Margin, state.styles.BodySize, "")
+		}
 	case BlockHeading:
 		state.heading(block.Spans, block.Level)
 	case BlockBulletList, BlockOrderedList, BlockTaskList:
