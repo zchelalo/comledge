@@ -2,6 +2,7 @@ package exportadapter
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	sharedpdf "github.com/zchelalo/comledge/apps/api/internal/shared/pdf"
@@ -49,6 +50,37 @@ func TestParseTipTapMapsRichTextNodesAndMarks(t *testing.T) {
 		blocks[4].Source != "https://example.com/image.png" ||
 		blocks[4].FileID != "00000000-0000-7000-8000-000000000123" {
 		t.Fatalf("image = %#v", blocks[4])
+	}
+}
+
+func TestParseTipTapKeepsTreeIndentationAndHardBreaks(t *testing.T) {
+	raw := json.RawMessage(`{"type":"doc","content":[{"type":"paragraph","content":[
+		{"type":"text","text":"La estructura es:"},
+		{"type":"hardBreak"},
+		{"type":"text","text":"📁 [Base de Datos]","marks":[{"type":"link","attrs":{"href":"https://example.com/folder"}}]},
+		{"type":"hardBreak"},
+		{"type":"text","text":"    └── 📄 sp.sql","marks":[{"type":"code"}]}
+	]}]}`)
+	blocks, err := parseTipTap(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(blocks) != 1 || blocks[0].Kind != sharedpdf.BlockParagraph {
+		t.Fatalf("blocks = %#v", blocks)
+	}
+	var text strings.Builder
+	var hasLink, hasCode bool
+	for _, span := range blocks[0].Spans {
+		text.WriteString(span.Text)
+		hasLink = hasLink || span.Link != ""
+		hasCode = hasCode || span.Code
+	}
+	want := "La estructura es:\n📁 [Base de Datos]\n    └── 📄 sp.sql"
+	if text.String() != want {
+		t.Fatalf("text = %q, want %q", text.String(), want)
+	}
+	if !hasLink || !hasCode {
+		t.Fatalf("marks lost: link=%v code=%v", hasLink, hasCode)
 	}
 }
 

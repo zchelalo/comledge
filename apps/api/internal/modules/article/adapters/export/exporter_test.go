@@ -244,7 +244,7 @@ func TestExporterPDFRendersFileTree(t *testing.T) {
 	article, version := exportFixtureWithContent(
 		t,
 		json.RawMessage(
-			`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"📁 [Base de Datos] (e.g., COFI_DFL)"}]},{"type":"paragraph","content":[{"type":"text","text":"└── 📁 [Módulo] (e.g., ACCOUNTING)"}]},{"type":"paragraph","content":[{"type":"text","text":"    └── 📄 sp_generar_asiento.sql"}]}]}`,
+			`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"La estructura es:"},{"type":"hardBreak"},{"type":"text","text":"📁 [Base de Datos]","marks":[{"type":"link","attrs":{"href":"https://example.com/folder"}}]},{"type":"hardBreak"},{"type":"text","text":"└── 📁 [Módulo] (e.g., ACCOUNTING)"},{"type":"hardBreak"},{"type":"text","text":"    └── 📄 sp_generar_asiento.sql","marks":[{"type":"code"}]}]}]}`,
 		),
 		"Esquema de carpetas",
 	)
@@ -257,6 +257,9 @@ func TestExporterPDFRendersFileTree(t *testing.T) {
 	}
 	if !bytes.HasPrefix(pdf.Data, []byte("%PDF")) || pdf.Filename != "export-test.pdf" {
 		t.Fatalf("invalid PDF export")
+	}
+	if !bytes.Contains(pdf.Data, []byte("https://example.com/folder")) {
+		t.Fatal("expected the tree link annotation")
 	}
 }
 

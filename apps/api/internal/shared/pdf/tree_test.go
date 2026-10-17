@@ -39,28 +39,59 @@ func TestLeadingSpaces(t *testing.T) {
 	}
 }
 
-func TestIsTreeParagraph(t *testing.T) {
-	tree := []Span{{Text: "📁 [A]\n└── 📁 [B]\n    └── 📄 c.sql\n"}}
-	if !isTreeParagraph(tree) {
-		t.Fatal("expected a tree paragraph")
+func TestSplitSpanLinesPreservesMarks(t *testing.T) {
+	lines := splitSpanLines([]Span{
+		{Text: "Introducción", Bold: true},
+		{Text: "\n"},
+		{Text: "📁 [Base]", Link: "https://example.com/folder"},
+	})
+	if len(lines) != 2 {
+		t.Fatalf("lines = %d, want 2", len(lines))
 	}
-	mixed := []Span{{Text: "📁 [A]\nTexto normal"}}
-	if isTreeParagraph(mixed) {
-		t.Fatal("mixed content must not be treated as a tree")
+	if !lines[0][0].Bold {
+		t.Fatal("first line lost its bold mark")
 	}
-	if isTreeParagraph([]Span{{Text: "Solo texto"}}) {
-		t.Fatal("plain paragraph must not be a tree")
+	if lines[1][0].Link != "https://example.com/folder" {
+		t.Fatalf("second line lost its link: %#v", lines[1])
 	}
 }
 
-func TestNativeRendererRendersFileTreeWithoutPanic(t *testing.T) {
+func TestHasTreeLines(t *testing.T) {
+	mixed := splitSpanLines([]Span{{Text: "La estructura es:\n📁 [A]\n    └── 📄 b.sql"}})
+	if !hasTreeLines(mixed) {
+		t.Fatal("expected a tree line")
+	}
+	plain := splitSpanLines([]Span{{Text: "Solo texto\nmás texto"}})
+	if hasTreeLines(plain) {
+		t.Fatal("plain paragraph must not have tree lines")
+	}
+}
+
+func TestTakeLeadingIndentPreservesMarks(t *testing.T) {
+	count, rest := takeLeadingIndent([]Span{
+		{Text: "    └── ", Bold: true},
+		{Text: "📄 file.sql", Code: true},
+	})
+	if count != 4 {
+		t.Fatalf("indent = %d, want 4", count)
+	}
+	if len(rest) != 2 || !rest[0].Bold || !rest[1].Code {
+		t.Fatalf("marks lost: %#v", rest)
+	}
+}
+
+func TestNativeRendererRendersMixedTreeAndKeepsLinks(t *testing.T) {
 	document := Document{Title: "Esquema", Blocks: []Block{
 		{
 			Kind: BlockParagraph,
-			Spans: []Span{{Text: "📁 [Base de Datos]\n" +
-				"└── 📁 [Módulo]\n" +
-				"    └── 📁 [Tipo de Objeto]\n" +
-				"        └── 📄 sp_generar_asiento.sql"}},
+			Spans: []Span{
+				{Text: "La estructura es:"},
+				{Text: "\n"},
+				{Text: "📁 [Base de Datos]", Link: "https://example.com/folder"},
+				{Text: "\n"},
+				{Text: "    └── 📄 ", Code: true},
+				{Text: "sp_generar_asiento.sql", Code: true},
+			},
 		},
 		{Kind: BlockParagraph, Spans: []Span{{Text: "Texto normal después del árbol."}}},
 	}}
@@ -71,5 +102,8 @@ func TestNativeRendererRendersFileTreeWithoutPanic(t *testing.T) {
 	}
 	if !bytes.HasPrefix(result, []byte("%PDF")) {
 		t.Fatal("expected a PDF document")
+	}
+	if !bytes.Contains(result, []byte("https://example.com/folder")) {
+		t.Fatal("expected the folder link annotation in the PDF")
 	}
 }

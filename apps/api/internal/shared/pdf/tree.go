@@ -1,6 +1,9 @@
 package pdf
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 const (
 	folderRune = '📁'
@@ -18,8 +21,8 @@ func isTreeConnector(character rune) bool {
 }
 
 // isTreeLine reports whether a line looks like a file-tree row: it starts with a
-// folder/document icon or with connectors leading to one. Ordinary paragraphs
-// keep the default renderer.
+// folder/document icon or with connectors leading to one. Ordinary lines keep
+// the default renderer.
 func isTreeLine(line string) bool {
 	trimmed := strings.TrimLeft(line, " \t\u00a0")
 	if trimmed == "" {
@@ -34,21 +37,6 @@ func isTreeLine(line string) bool {
 		}
 	}
 	return false
-}
-
-// isTreeParagraph reports whether every non-empty line is a tree row.
-func isTreeParagraph(spans []Span) bool {
-	sawLine := false
-	for _, line := range strings.Split(plainSpans(spans), "\n") {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		if !isTreeLine(line) {
-			return false
-		}
-		sawLine = true
-	}
-	return sawLine
 }
 
 // leadingSpaces counts the indentation before the first visible rune. Tabs count
@@ -70,69 +58,198 @@ func leadingSpaces(raw string) int {
 	return count
 }
 
-func (state *renderState) treeParagraph(spans []Span) {
-	for _, line := range strings.Split(plainSpans(spans), "\n") {
-		state.treeLine(line)
+// splitSpanLines splits spans on newlines while keeping every span mark on the
+// fragment that belongs to each line.
+func splitSpanLines(spans []Span) [][]Span {
+	lines := make([][]Span, 1)
+	for _, span := range spans {
+		parts := strings.Split(span.Text, "\n")
+		for index, part := range parts {
+			if index > 0 {
+				lines = append(lines, []Span{})
+			}
+			if part == "" {
+				continue
+			}
+			clone := span
+			clone.Text = part
+			lines[len(lines)-1] = append(lines[len(lines)-1], clone)
+		}
 	}
-	state.pdf.Ln(2)
+	return lines
+}
+
+func lineHasTree(spans []Span) bool {
+	return isTreeLine(plainSpans(spans))
+}
+
+func hasTreeLines(lines [][]Span) bool {
+	for _, line := range lines {
+		if lineHasTree(line) {
+			return true
+		}
+	}
+	return false
+}
+
+// takeLeadingIndent removes the whitespace before the first visible rune and
+// returns both the column count and the remaining spans.
+func takeLeadingIndent(spans []Span) (int, []Span) {
+	count := 0
+	rest := make([]Span, 0, len(spans))
+	trimming := true
+	for _, span := range spans {
+		text := span.Text
+		if trimming {
+			index := 0
+			for index < len(text) {
+				character, size := utf8.DecodeRuneInString(text[index:])
+				switch character {
+				case ' ':
+					count++
+				case '\t':
+					count += 4
+				case '\u00a0':
+					count++
+				default:
+					trimming = false
+				}
+				if !trimming {
+					break
+				}
+				index += size
+			}
+			text = text[index:]
+		}
+		if text == "" {
+			continue
+		}
+		clone := span
+		clone.Text = text
+		rest = append(rest, clone)
+	}
+	return count, rest
+}
+
+func firstTreeIcon(spans []Span) (rune, bool) {
+	plain := plainSpans(spans)
+	folder := strings.IndexRune(plain, folderRune)
+	file := strings.IndexRune(plain, fileRune)
+	switch {
+	case folder >= 0 && (file < 0 || folder < file):
+		return folderRune, true
+	case file >= 0:
+		return fileRune, true
+	}
+	return 0, false
+}
+
+// splitAtRune splits spans around the first occurrence of target, keeping the
+// attributes of the span that holds the icon.
+func splitAtRune(spans []Span, target rune) (before []Span, icon Span, after []Span, found bool) {
+	before = make([]Span, 0, len(spans))
+	after = make([]Span, 0, len(spans))
+	for _, span := range spans {
+		text := span.Text
+		if found {
+			if text != "" {
+				after = append(after, span)
+			}
+			continue
+		}
+		index := strings.IndexRune(text, target)
+		if index < 0 {
+			if text != "" {
+				before = append(before, span)
+			}
+			continue
+		}
+		if prefix := text[:index]; prefix != "" {
+			clone := span
+			clone.Text = prefix
+			before = append(before, clone)
+		}
+		icon = span
+		icon.Text = string(target)
+		if suffix := text[index+utf8.RuneLen(target):]; suffix != "" {
+			clone := span
+			clone.Text = suffix
+			after = append(after, clone)
+		}
+		found = true
+	}
+	return before, icon, after, found
+}
+
+// mixedParagraph renders each logical line of a paragraph: tree rows keep their
+// indentation and vector icons, while ordinary lines use the normal text path.
+func (state *renderState) mixedParagraph(lines [][]Span) {
+	lineHeight := state.styles.BodySize * 0.48
+	for _, line := range lines {
+		if strings.TrimSpace(plainSpans(line)) == "" {
+			state.pdf.Ln(lineHeight)
+			continue
+		}
+		if lineHasTree(line) {
+			state.treeLine(line)
+			continue
+		}
+		state.spansLine(line, state.styles.Margin, state.styles.BodySize, "")
+		state.pdf.Ln(lineHeight + 1.5)
+	}
 }
 
 // treeLine draws one file-tree row, preserving its horizontal indentation and
 // drawing the folder/document icons as vectors instead of unsupported runes.
-func (state *renderState) treeLine(raw string) {
+func (state *renderState) treeLine(line []Span) {
 	lineHeight := state.styles.BodySize * 0.48
-	trimmed := strings.TrimLeft(raw, " \t\u00a0")
-	if trimmed == "" {
+	indent, rest := takeLeadingIndent(line)
+	if strings.TrimSpace(plainSpans(rest)) == "" {
 		state.pdf.Ln(lineHeight)
 		return
 	}
 
 	state.setFont(Span{}, state.styles.BodySize)
 	maxIndent := state.width - 2*state.styles.Margin - 20
-	indent := min(
-		float64(leadingSpaces(raw))*state.pdf.GetStringWidth(" "),
+	baseX := state.styles.Margin + min(
+		float64(indent)*state.pdf.GetStringWidth(" "),
 		maxIndent,
 	)
 
-	runes := []rune(trimmed)
-	iconIndex := -1
-	iconKind := byte(0)
-	for index, character := range runes {
-		if character == folderRune {
-			iconIndex, iconKind = index, 'd'
-			break
-		}
-		if character == fileRune {
-			iconIndex, iconKind = index, 'f'
-			break
-		}
-	}
-	connector := ""
-	label := trimmed
-	if iconIndex >= 0 {
-		connector = string(runes[:iconIndex])
-		label = string(runes[iconIndex+1:])
-	}
-
-	state.ensureSpace(lineHeight)
-	x := state.styles.Margin + indent
-	state.pdf.SetX(x)
-	if connector != "" {
-		width := state.pdf.GetStringWidth(connector)
-		state.pdf.CellFormat(width, lineHeight, connector, "", 0, "L", false, 0, "")
-		x += width
-	}
-	if iconKind != 0 {
-		size := state.styles.BodySize * 0.42
-		state.drawTreeIcon(iconKind, x, state.pdf.GetY()+(lineHeight-size)/2, size)
-		x += size + 0.9
-	}
-	state.setFont(Span{}, state.styles.BodySize)
-	if label == "" {
+	iconRune, ok := firstTreeIcon(rest)
+	if !ok {
+		state.spansLine(rest, baseX, state.styles.BodySize, "")
 		state.pdf.Ln(lineHeight + 1.5)
 		return
 	}
-	state.spans([]Span{{Text: label}}, x, state.styles.BodySize, "")
+	connector, icon, label, _ := splitAtRune(rest, iconRune)
+
+	x := baseX
+	if len(connector) > 0 {
+		state.spansLine(connector, baseX, state.styles.BodySize, "")
+		x = state.pdf.GetX()
+	}
+
+	size := state.styles.BodySize * 0.42
+	iconX := x
+	iconY := state.pdf.GetY() + (lineHeight-size)/2
+	if iconRune == folderRune {
+		state.drawTreeIcon('d', iconX, iconY, size)
+	} else {
+		state.drawTreeIcon('f', iconX, iconY, size)
+	}
+	if link := safeLink(icon.Link); link != "" {
+		state.pdf.LinkString(iconX, iconY, size+0.9, lineHeight, link)
+	}
+	x += size + 0.9
+
+	state.setFont(Span{}, state.styles.BodySize)
+	if strings.TrimSpace(plainSpans(label)) == "" {
+		state.pdf.Ln(lineHeight + 1.5)
+		return
+	}
+	state.spansLine(label, x, state.styles.BodySize, "")
+	state.pdf.Ln(lineHeight + 1.5)
 }
 
 func (state *renderState) drawTreeIcon(kind byte, x, y, size float64) {

@@ -90,10 +90,11 @@ func newRenderState(styles Styles, language string) *renderState {
 func (state *renderState) block(block Block) error {
 	switch block.Kind {
 	case BlockParagraph:
-		if isTreeParagraph(block.Spans) {
-			state.treeParagraph(block.Spans)
-		} else {
+		lines := splitSpanLines(block.Spans)
+		if !hasTreeLines(lines) {
 			state.spans(block.Spans, state.styles.Margin, state.styles.BodySize, "")
+		} else {
+			state.mixedParagraph(lines)
 		}
 	case BlockHeading:
 		state.heading(block.Spans, block.Level)
@@ -150,6 +151,13 @@ func (state *renderState) heading(spans []Span, level int) {
 }
 
 func (state *renderState) spans(spans []Span, indent, size float64, prefix string) {
+	state.spansLine(spans, indent, size, prefix)
+	state.pdf.Ln(size*0.48 + 1.5)
+}
+
+// spansLine draws the spans without the trailing paragraph gap so callers that
+// render line by line keep a single paragraph spacing.
+func (state *renderState) spansLine(spans []Span, indent, size float64, prefix string) {
 	lineHeight := size * 0.48
 	state.ensureSpace(lineHeight)
 	state.pdf.SetX(indent)
@@ -190,7 +198,6 @@ func (state *renderState) spans(spans []Span, indent, size float64, prefix strin
 			}
 		}
 	}
-	state.pdf.Ln(lineHeight + 1.5)
 }
 
 func (state *renderState) list(block Block) {
