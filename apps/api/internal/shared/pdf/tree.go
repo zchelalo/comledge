@@ -209,6 +209,9 @@ func (state *renderState) treeLine(line []Span) {
 		return
 	}
 
+	// Reserve the whole row before drawing anything, so the connector, icon and
+	// label always land on the same page.
+	state.ensureSpace(lineHeight)
 	state.setFont(Span{}, state.styles.BodySize)
 	maxIndent := state.width - 2*state.styles.Margin - 20
 	baseX := state.styles.Margin + min(

@@ -3,6 +3,7 @@ package pdf
 import (
 	"bytes"
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -77,6 +78,67 @@ func TestTakeLeadingIndentPreservesMarks(t *testing.T) {
 	}
 	if len(rest) != 2 || !rest[0].Bold || !rest[1].Code {
 		t.Fatalf("marks lost: %#v", rest)
+	}
+}
+
+func pdfStreams(data []byte) []string {
+	streams := make([]string, 0)
+	rest := data
+	for {
+		start := bytes.Index(rest, []byte("stream\n"))
+		separator := len("stream\n")
+		if start < 0 {
+			start = bytes.Index(rest, []byte("stream\r\n"))
+			separator = len("stream\r\n")
+		}
+		if start < 0 {
+			break
+		}
+		start += separator
+		end := bytes.Index(rest[start:], []byte("endstream"))
+		if end < 0 {
+			break
+		}
+		streams = append(streams, string(rest[start:start+end]))
+		rest = rest[start+end+len("endstream"):]
+	}
+	return streams
+}
+
+func TestTreeRowKeepsIconAndLabelOnTheSamePage(t *testing.T) {
+	cases := map[string]string{
+		"root":      "📁 Carpeta",
+		"connector": "    └── 📄 archivo.sql",
+	}
+	for name, line := range cases {
+		t.Run(name, func(t *testing.T) {
+			state := newRenderState(DefaultStyles(), "es")
+			state.pdf.AddPage()
+			state.pdf.SetY(state.height - state.styles.Margin - 1)
+			state.treeLine([]Span{{Text: line}})
+			if state.pdf.PageNo() != 2 {
+				t.Fatalf("page = %d, want 2", state.pdf.PageNo())
+			}
+
+			state.pdf.SetCompression(false)
+			var output bytes.Buffer
+			if err := state.pdf.Output(&output); err != nil {
+				t.Fatal(err)
+			}
+
+			labelStream := ""
+			for _, stream := range pdfStreams(output.Bytes()) {
+				if strings.Contains(stream, " BT") && strings.Contains(stream, "Tj") {
+					labelStream = stream
+				}
+			}
+			if labelStream == "" {
+				t.Fatal("no text stream found")
+			}
+			if !strings.Contains(labelStream, " re") {
+				t.Fatal("icon was drawn on a different page than its label")
+			}
+		})
 	}
 }
 
