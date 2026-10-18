@@ -442,6 +442,37 @@ test('the save dock stops with the editor instead of covering later sections', a
   expect(dockBox!.y + dockBox!.height).toBeLessThan(viewport.height - 1)
 })
 
+test('the save dock tracks the visible edge while scrolling back up', async ({
+  page,
+}) => {
+  await mockArticle(page)
+  await openEditor(page)
+
+  const save = page.getByRole('button', { name: 'Guardar borrador' })
+  const dock = save.locator('..')
+  const article = page.locator('main article').first()
+  const viewport = page.viewportSize()!
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  for (const fraction of [0.75, 0.5, 0.25, 0.1]) {
+    await page.evaluate((value) => {
+      window.scrollTo(0, document.body.scrollHeight * value)
+    }, fraction)
+    await expect
+      .poll(async () => {
+        const dockBox = await dock.boundingBox()
+        const editorBox = await article.boundingBox()
+        if (!dockBox || !editorBox) return 9999
+        const expected = Math.min(
+          viewport.height,
+          editorBox.y + editorBox.height,
+        )
+        return Math.abs(dockBox.y + dockBox.height - expected)
+      })
+      .toBeLessThanOrEqual(2)
+  }
+})
+
 test('navigating from a drawer focuses the new route instead of the old trigger', async ({
   page,
 }) => {
@@ -492,7 +523,9 @@ test('desktop sidebar navigation does not create a pending focus', async ({
   )
 })
 
-test('a modified click keeps the mobile drawer and scroll', async ({ page }) => {
+test('a modified click keeps the mobile drawer and scroll', async ({
+  page,
+}) => {
   await mockArticle(page)
   await openEditor(page)
   await page.getByRole('button', { name: 'Abrir menú' }).click()
@@ -527,9 +560,9 @@ test('a delayed destination never keeps the previous heading focused', async ({
   expect(
     await page.evaluate(() => document.activeElement?.textContent ?? ''),
   ).not.toContain('Editor móvil')
-  await expect(
-    page.locator('[data-route-focus] h1').first(),
-  ).toBeFocused({ timeout: 5000 })
+  await expect(page.locator('[data-route-focus] h1').first()).toBeFocused({
+    timeout: 5000,
+  })
 })
 
 test('sections does not reopen after crossing the two-column breakpoint', async ({

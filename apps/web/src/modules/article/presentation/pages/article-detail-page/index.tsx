@@ -43,6 +43,10 @@ import {
   type MarkdownImportOutcome,
 } from '@/modules/article/presentation/components/markdown-import-dialog'
 import { SectionsButton } from '@/modules/article/presentation/components/sections-button'
+import {
+  computeDockOffset,
+  dockDesiredBottom,
+} from '@/modules/article/presentation/pages/article-detail-page/dock-offset'
 import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
 import { emptyArticleSearch } from '@/modules/article/presentation/utils/article-search'
 import type { PreparedMarkdownImport } from '@/modules/article/presentation/utils/markdown-import'
@@ -124,6 +128,7 @@ export function ArticleDetailPage() {
   const editorRef = useRef<RichTextEditorHandle>(null)
   const articleRef = useRef<HTMLElement>(null)
   const saveDockRef = useRef<HTMLDivElement>(null)
+  const appliedDockOffsetRef = useRef(0)
   const [previews, setPreviews] = useState<Record<string, string>>({})
   const [filePreviews, setFilePreviews] = useState<Record<string, string>>({})
   const filePreviewsRef = useRef<Record<string, string>>({})
@@ -322,6 +327,8 @@ export function ArticleDetailPage() {
     const article = articleRef.current
     const dock = saveDockRef.current
     if (!article || !dock) return
+    // The element may have just mounted with no transform applied.
+    appliedDockOffsetRef.current = 0
     let frame = 0
     const update = () => {
       cancelAnimationFrame(frame)
@@ -329,10 +336,17 @@ export function ArticleDetailPage() {
         const viewport = window.visualViewport
         const viewportTop = viewport?.offsetTop ?? 0
         const viewportHeight = viewport?.height ?? window.innerHeight
-        const viewportBottom = viewportTop + viewportHeight
-        const hiddenBottom = Math.max(0, window.innerHeight - viewportBottom)
-        const editorBottom = article.getBoundingClientRect().bottom
-        const offset = Math.min(0, editorBottom - viewportBottom) - hiddenBottom
+        const desiredBottom = dockDesiredBottom({
+          editorBottom: article.getBoundingClientRect().bottom,
+          viewportBottom: viewportTop + viewportHeight,
+        })
+        const offset = computeDockOffset({
+          appliedOffset: appliedDockOffsetRef.current,
+          desiredBottom,
+          dockBottom: dock.getBoundingClientRect().bottom,
+        })
+        if (Math.abs(offset - appliedDockOffsetRef.current) <= 1) return
+        appliedDockOffsetRef.current = offset
         dock.style.setProperty('--dock-offset', `${offset}px`)
       })
     }
