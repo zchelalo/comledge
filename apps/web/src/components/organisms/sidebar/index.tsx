@@ -12,7 +12,7 @@ import {
   Sun,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { type MouseEvent, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isNavigationItemActive } from '@/app/navigation'
 import { Button } from '@/components/atoms/button'
@@ -20,6 +20,7 @@ import { Text } from '@/components/atoms/text'
 import styles from '@/components/organisms/sidebar/sidebar.module.css'
 import { useShellOverlay } from '@/components/templates/dashboard-layout/shell-overlay'
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
+import { useVisualViewport } from '@/hooks/use-visual-viewport'
 import { Namespace } from '@/i18n/namespace'
 import { useSignOutMutation } from '@/modules/auth/application/session'
 
@@ -35,6 +36,7 @@ type Props = {
   onToggle: () => void
   onToggleLanguage: () => void
   onToggleTheme: () => void
+  sectionsTrigger?: ReactNode
   theme: 'light' | 'dark'
 }
 
@@ -44,10 +46,17 @@ export function Sidebar({
   onToggle,
   onToggleLanguage,
   onToggleTheme,
+  sectionsTrigger,
   theme,
 }: Props) {
   const { t } = useTranslation(Namespace.Common)
-  const { active, close, open: openDrawer } = useShellOverlay()
+  const {
+    active,
+    close,
+    closeForNavigation,
+    open: openDrawer,
+  } = useShellOverlay()
+  const viewport = useVisualViewport()
   const mobileOpen = active === 'app'
   const [isAnimating, setIsAnimating] = useState(false)
   const prefersReducedMotion = usePrefersReducedMotion()
@@ -59,6 +68,24 @@ export function Sidebar({
   const handleSignOut = async () => {
     await signOut.mutateAsync()
     await navigate({ to: '/sign-in' })
+  }
+
+  // A modified or non-primary click opens another tab/window, so the current
+  // page must keep its drawer, focus and scroll.
+  const handleNavigationClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.defaultPrevented
+    ) {
+      return
+    }
+    const target = event.currentTarget.getAttribute('target')
+    if (target && target !== '_self') return
+    closeForNavigation()
   }
 
   const renderUtilityButtons = () => (
@@ -110,7 +137,7 @@ export function Sidebar({
                   isNavigationItemActive(pathname, item.to) && styles.isActive,
                 )}
                 aria-label={item.label}
-                onClick={close}
+                onClick={handleNavigationClick}
               >
                 <Icon />
                 <Text variant='span'>{item.label}</Text>
@@ -161,16 +188,23 @@ export function Sidebar({
           <span className={styles.brandDot} aria-hidden='true' />
           <strong className={styles.brandName}>{t('appName')}</strong>
         </div>
-        <button
-          type='button'
-          onClick={() => openDrawer('app')}
-          aria-label={t('openMenu')}
-        >
-          <Menu />
-        </button>
+        <div className={styles.mobileActions}>
+          {sectionsTrigger}
+          <button
+            type='button'
+            data-shell-trigger='app'
+            onClick={() => openDrawer('app')}
+            aria-label={t('openMenu')}
+          >
+            <Menu />
+          </button>
+        </div>
       </header>
       {mobileOpen ? (
-        <div className={styles.overlay}>
+        <div
+          className={styles.overlay}
+          style={{ height: viewport.height, top: viewport.top }}
+        >
           <button
             type='button'
             className={styles.backdrop}
@@ -181,6 +215,7 @@ export function Sidebar({
             <button
               type='button'
               className={styles.mobileClose}
+              data-drawer-close='app'
               onClick={close}
               aria-label={t('closeMenu')}
             >

@@ -1,0 +1,29 @@
+.root {
+  align-items: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--border-radius-sm);
+  color: var(--color-foreground);
+  cursor: pointer;
+  display: inline-flex;
+  height: 44px;
+  justify-content: center;
+  transition:
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+  width: 44px;
+}
+
+.root:hover {
+  border-color: var(--color-foreground);
+}
+
+.root:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.root svg {
+  height: 1.05rem;
+  stroke-width: 1.75;
+  width: 1.05rem;
+}

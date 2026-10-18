@@ -14,6 +14,11 @@
 .routeContent {
   animation: enter var(--transition-base);
 }
+/* Programmatic fallback focus target after drawer navigation; kept subtle. */
+.routeContent:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
 @keyframes enter {
   from {
     opacity: 0;

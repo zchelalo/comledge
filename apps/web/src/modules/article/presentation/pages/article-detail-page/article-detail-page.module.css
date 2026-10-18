@@ -32,6 +32,8 @@
   padding-bottom: calc(var(--spacing-3) + env(safe-area-inset-bottom, 0px));
   position: fixed;
   right: 0;
+  transform: translateY(var(--dock-offset, 0px));
+  will-change: transform;
   z-index: var(--z-index-second);
 }
 .titleInput {

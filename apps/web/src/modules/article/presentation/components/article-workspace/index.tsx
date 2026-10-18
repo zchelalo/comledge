@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
@@ -21,6 +22,8 @@ import { CheckboxField } from '@/components/molecules/checkbox-field'
 import { Select } from '@/components/molecules/select'
 import type { SelectOption } from '@/components/molecules/select/types'
 import { useShellOverlay } from '@/components/templates/dashboard-layout/shell-overlay'
+import { useMediaQuery } from '@/hooks/use-media-query'
+import { useVisualViewport } from '@/hooks/use-visual-viewport'
 import { Namespace } from '@/i18n/namespace'
 import {
   useArticleLevelSelectOptions,
@@ -55,8 +58,10 @@ export function ArticleWorkspace() {
   const { articleSlug } = useParams({ strict: false }) as {
     articleSlug?: string
   }
-  const { active, close } = useShellOverlay()
+  const { active, close, closeForNavigation } = useShellOverlay()
   const open = active === 'sections'
+  const isDrawer = useMediaQuery('(max-width: 1099px)')
+  const viewport = useVisualViewport()
   const [search, setSearch] = useState('')
   const [settledSearch, setSettledSearch] = useState('')
   const [inContent, setInContent] = useState(false)
@@ -132,11 +137,8 @@ export function ArticleWorkspace() {
   const activeIsUnsectioned = Boolean(
     articleSlug && activeArticle.data && !activeArticle.data.article.section_id,
   )
-  return (
-    <div className={styles.workspace}>
-      <div className={styles.canvas}>
-        <Outlet />
-      </div>
+  const drawer = (
+    <>
       {open ? (
         <button
           className={styles.scrim}
@@ -150,6 +152,8 @@ export function ArticleWorkspace() {
         data-shell-drawer='sections'
         className={`${styles.navigator} ${open ? styles.navigatorOpen : ''}`}
         aria-label={t('articles.workspace.navigation')}
+        aria-hidden={isDrawer && !open ? true : undefined}
+        inert={isDrawer && !open ? true : undefined}
       >
         <header className={styles.navigatorHeader}>
           <div className={styles.navigatorHeading}>
@@ -167,7 +171,7 @@ export function ArticleWorkspace() {
               aria-label={t('articles.actions.create')}
               title={t('articles.actions.create')}
               onClick={() => {
-                close()
+                closeForNavigation()
                 void navigate({ to: '/articles/new' })
               }}
             >
@@ -177,6 +181,7 @@ export function ArticleWorkspace() {
           <Button
             className={styles.closeButton}
             appearance='outlined'
+            data-drawer-close='sections'
             aria-label={t('articles.workspace.close')}
             onClick={close}
           >
@@ -242,7 +247,7 @@ export function ArticleWorkspace() {
               articleTypeId={articleTypeId}
               articleLevelId={articleLevelId}
               activeSlug={articleSlug}
-              onNavigate={close}
+              onNavigate={closeForNavigation}
             />
           ) : (
             <>
@@ -259,7 +264,7 @@ export function ArticleWorkspace() {
                   activeTitle={activeArticle.data?.version.title}
                   articleTypeId={articleTypeId}
                   articleLevelId={articleLevelId}
-                  onNavigate={close}
+                  onNavigate={closeForNavigation}
                 />
               ))}
               <ArticleBranch
@@ -274,7 +279,7 @@ export function ArticleWorkspace() {
                 }
                 articleTypeId={articleTypeId}
                 articleLevelId={articleLevelId}
-                onNavigate={close}
+                onNavigate={closeForNavigation}
               />
             </>
           )}
@@ -285,6 +290,25 @@ export function ArticleWorkspace() {
           </Text>
         ) : null}
       </aside>
+    </>
+  )
+
+  return (
+    <div className={styles.workspace}>
+      <div className={styles.canvas}>
+        <Outlet />
+      </div>
+      {isDrawer
+        ? createPortal(
+            <div
+              className={styles.drawerLayer}
+              style={{ height: viewport.height, top: viewport.top }}
+            >
+              {drawer}
+            </div>,
+            document.body,
+          )
+        : drawer}
     </div>
   )
 }

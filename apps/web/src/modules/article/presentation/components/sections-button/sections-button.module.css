@@ -1,16 +1,13 @@
 .root {
   display: none;
   flex: none;
-  gap: var(--spacing-2);
   min-height: 44px;
+  padding-inline: var(--spacing-2);
 }
 
-.label {
-  white-space: nowrap;
-}
-
-/* Shown only while the sections navigation is a drawer. */
-@media (max-width: 1099px) {
+/* On mobile the trigger lives in the global header; on tablet it stays
+   contextual, and from 1100px the panel is a permanent column. */
+@media (min-width: 769px) and (max-width: 1099px) {
   .root {
     display: inline-flex;
   }

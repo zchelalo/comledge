@@ -15,13 +15,13 @@ export function SectionsButton() {
     <Button
       appearance='outlined'
       className={styles.root}
+      data-shell-trigger='sections'
       aria-label={t('articles.workspace.sections')}
       aria-controls='article-sections'
       aria-expanded={active === 'sections'}
       onClick={() => open('sections')}
     >
       <PanelRight />
-      <span className={styles.label}>{t('articles.workspace.sections')}</span>
     </Button>
   )
 }

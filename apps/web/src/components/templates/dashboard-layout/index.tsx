@@ -6,6 +6,7 @@ import { filterNavigation, navigationGroups } from '@/app/navigation'
 import { useTheme } from '@/app/providers/theme-provider'
 import { Sidebar } from '@/components/organisms/sidebar'
 import styles from '@/components/templates/dashboard-layout/dashboard-layout.module.css'
+import { SectionsTrigger } from '@/components/templates/dashboard-layout/sections-trigger'
 import { ShellOverlayProvider } from '@/components/templates/dashboard-layout/shell-overlay'
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
 import { setAppLanguage } from '@/i18n'
@@ -41,6 +42,7 @@ export function DashboardLayout() {
           navigationGroups={visibleNavigation}
           onToggle={() => setCollapsed((current) => !current)}
           onToggleTheme={toggleTheme}
+          sectionsTrigger={<SectionsTrigger />}
           theme={theme}
           onToggleLanguage={async () => {
             await setAppLanguage(
@@ -49,13 +51,16 @@ export function DashboardLayout() {
             await queryClient.invalidateQueries()
           }}
         />
-        <div className={styles.content}>
-          <div
+        <div className={styles.content} data-dashboard-content>
+          <section
             key={prefersReducedMotion ? 'route-content' : pathname}
-            className={prefersReducedMotion ? undefined : styles.routeContent}
+            className={styles.routeContent}
+            data-route-focus
+            aria-label={t('mainContent')}
+            tabIndex={-1}
           >
             <Outlet />
-          </div>
+          </section>
         </div>
       </div>
     </ShellOverlayProvider>

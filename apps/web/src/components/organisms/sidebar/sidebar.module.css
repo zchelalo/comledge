@@ -289,6 +289,12 @@
     gap: var(--spacing-3);
   }
 
+  .mobileActions {
+    align-items: center;
+    display: flex;
+    gap: var(--spacing-2);
+  }
+
   .mobileHeader button,
   .mobileClose {
     color: var(--color-foreground);
@@ -298,8 +304,9 @@
 
   .overlay {
     display: block;
-    inset: 0;
+    left: 0;
     position: fixed;
+    right: 0;
     z-index: var(--z-index-fourth);
   }
 

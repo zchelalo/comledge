@@ -29,7 +29,9 @@ function contentJson() {
     type: 'doc',
     content: [
       ...Array.from({ length: 60 }, (_, index) =>
-        paragraph(`Párrafo ${index + 1} de relleno para desplazar el artículo.`),
+        paragraph(
+          `Párrafo ${index + 1} de relleno para desplazar el artículo.`,
+        ),
       ),
       {
         type: 'codeBlock',
@@ -45,12 +47,20 @@ function contentJson() {
   }
 }
 
-async function mockArticle(page: Page) {
+async function mockArticle(
+  page: Page,
+  options: { delayArticles?: number } = {},
+) {
   await page.addInitScript(() => {
     window.localStorage.setItem('comledge.web.language', 'es')
   })
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url())
+    if (url.pathname === '/api/v1/articles' && options.delayArticles) {
+      await new Promise((resolve) => setTimeout(resolve, options.delayArticles))
+      await route.fulfill({ json: { data: {} } })
+      return
+    }
     if (url.pathname === '/api/v1/users/me') {
       await route.fulfill({ json: { data: { user: admin } } })
       return
@@ -97,7 +107,11 @@ async function mockArticle(page: Page) {
               sort_order: 10,
               updated_at: now,
             },
-            capabilities: ['article.edit'],
+            capabilities: [
+              'article.create',
+              'article.edit',
+              'article.manage_permissions',
+            ],
             contributors: [],
             owner: { display_name: admin.display_name, user_id: admin.id },
             section_path: [],
@@ -203,7 +217,7 @@ test('mobile drawers, docked save, toolbar and favicon', async ({ page }) => {
   expect(toolbarBox).not.toBeNull()
   expect(toolbarBox!.y).toBeGreaterThanOrEqual(60)
 
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await page.evaluate(() => window.scrollTo(0, 600))
   await expect(save).toBeVisible()
   const dockBox = await save.boundingBox()
   expect(dockBox).not.toBeNull()
@@ -233,29 +247,55 @@ test('mobile drawers, docked save, toolbar and favicon', async ({ page }) => {
     )
     expect(copyBox!.x).toBeGreaterThan(languageBox!.x)
     // Copy sits immediately after the selector, not at the far edge of the page.
-    expect(
-      copyBox!.x - (languageBox!.x + languageBox!.width),
-    ).toBeLessThan(40)
+    expect(copyBox!.x - (languageBox!.x + languageBox!.width)).toBeLessThan(40)
   }
 
-  // Sections drawer opens from its contextual button and closes with Escape.
+  // Exactly one compact sections trigger lives in the header on mobile.
   const sections = page.getByRole('button', { name: 'Secciones' })
+  await expect(sections).toHaveCount(1)
   await expect(sections).toBeVisible()
+  const scrollBefore = await page.evaluate(() => window.scrollY)
   await sections.click()
   await expect(sections).toHaveAttribute('aria-expanded', 'true')
   await expect(
     page.getByRole('button', { name: 'Cerrar navegación' }).first(),
   ).toBeVisible()
+  // Focus enters the drawer and Tab stays inside it.
+  await expect(page.locator('[data-drawer-close="sections"]')).toBeFocused()
+  await page.keyboard.press('Tab')
+  expect(
+    await page.evaluate(() => {
+      const drawer = document.querySelector('[data-shell-drawer="sections"]')
+      return drawer?.contains(document.activeElement) ?? false
+    }),
+  ).toBe(true)
+
+  // The drawer layer covers the visible viewport and freezes the background.
+  const drawer = page.locator('[data-shell-drawer="sections"]')
+  const drawerBox = await drawer.boundingBox()
+  const viewport = page.viewportSize()!
+  expect(drawerBox).not.toBeNull()
+  expect(drawerBox!.y).toBeLessThanOrEqual(1)
+  expect(drawerBox!.height).toBeGreaterThanOrEqual(viewport.height - 2)
+  expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden')
+
   await page.keyboard.press('Escape')
   await expect(sections).toHaveAttribute('aria-expanded', 'false')
+  await expect(sections).toBeFocused()
+  expect(await page.evaluate(() => document.body.style.overflow)).toBe('')
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore)
 
   // The app menu opens from the shell header while sections stays closed; the
   // scrim it renders keeps the other drawer from being opened underneath it.
-  await page.getByRole('button', { name: 'Abrir menú' }).click()
+  const menuTrigger = page.getByRole('button', { name: 'Abrir menú' })
+  await menuTrigger.click()
   await expect(sections).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('[data-drawer-close="app"]')).toBeFocused()
   await expect(
     page.getByRole('button', { name: 'Cerrar menú' }).first(),
   ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menuTrigger).toBeFocused()
 
   expect(errors).toEqual([])
 })
@@ -371,6 +411,127 @@ test('a two-finger gesture never opens a drawer', async ({ page }) => {
   await expect(sections).toHaveAttribute('aria-expanded', 'false')
 })
 
+test('the save dock stops with the editor instead of covering later sections', async ({
+  page,
+}) => {
+  await mockArticle(page)
+  await openEditor(page)
+
+  const save = page.getByRole('button', { name: 'Guardar borrador' })
+  const dock = save.locator('..')
+  const article = page.locator('main article').first()
+  const viewport = page.viewportSize()!
+
+  await expect(save).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+
+  await expect
+    .poll(async () => {
+      const editorBox = await article.boundingBox()
+      const dockBox = await dock.boundingBox()
+      if (!editorBox || !dockBox) return 9999
+      return Math.abs(
+        dockBox.y + dockBox.height - (editorBox.y + editorBox.height),
+      )
+    })
+    .toBeLessThanOrEqual(2)
+
+  const dockBox = await dock.boundingBox()
+  expect(dockBox).not.toBeNull()
+  // It is clamped to the editor and no longer pinned to the viewport bottom.
+  expect(dockBox!.y + dockBox!.height).toBeLessThan(viewport.height - 1)
+})
+
+test('navigating from a drawer focuses the new route instead of the old trigger', async ({
+  page,
+}) => {
+  await mockArticle(page)
+  await openEditor(page)
+
+  await page.getByRole('button', { name: 'Abrir menú' }).click()
+  await page
+    .locator('[data-shell-drawer="app"]')
+    .getByRole('link', { name: 'Artículos' })
+    .click()
+
+  await expect(page).toHaveURL(/\/articles(\?|$)/)
+  await expect(page.locator('[data-route-focus] h1').first()).toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
+  // A later navigation must not consume a stale pending focus or reset scroll.
+  await page.goBack()
+  await expect(page).toHaveURL(/editor-mobile/)
+  expect(
+    await page.evaluate(() => document.activeElement?.tagName ?? ''),
+  ).not.toBe('H1')
+})
+
+test('desktop sidebar navigation does not create a pending focus', async ({
+  page,
+}) => {
+  await mockArticle(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openEditor(page)
+
+  const link = page
+    .locator('aside')
+    .getByRole('link', { name: 'Inicio' })
+    .first()
+  page.on('popup', (popup) => void popup.close())
+
+  // A modified click opens another tab and must not move the current page.
+  await link.click({ modifiers: ['Control'] })
+  await page.waitForTimeout(200)
+  await expect(page).toHaveURL(/editor-mobile/)
+
+  await link.click()
+  await page.waitForTimeout(200)
+
+  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe(
+    'H1',
+  )
+})
+
+test('a modified click keeps the mobile drawer and scroll', async ({ page }) => {
+  await mockArticle(page)
+  await openEditor(page)
+  await page.getByRole('button', { name: 'Abrir menú' }).click()
+  const scrollBefore = await page.evaluate(() => window.scrollY)
+  page.on('popup', (popup) => void popup.close())
+
+  await page
+    .locator('[data-shell-drawer="app"]')
+    .getByRole('link', { name: 'Artículos' })
+    .click({ modifiers: ['Control'] })
+  await page.waitForTimeout(500)
+
+  await expect(page).toHaveURL(/editor-mobile/)
+  await expect(page.locator('[data-drawer-close="app"]')).toBeVisible()
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore)
+})
+
+test('a delayed destination never keeps the previous heading focused', async ({
+  page,
+}) => {
+  await mockArticle(page, { delayArticles: 500 })
+  await openEditor(page)
+
+  await page.getByRole('button', { name: 'Abrir menú' }).click()
+  await page
+    .locator('[data-shell-drawer="app"]')
+    .getByRole('link', { name: 'Artículos' })
+    .click()
+
+  await expect(page).toHaveURL(/\/articles(\?|$)/)
+  await page.waitForTimeout(100)
+  expect(
+    await page.evaluate(() => document.activeElement?.textContent ?? ''),
+  ).not.toContain('Editor móvil')
+  await expect(
+    page.locator('[data-route-focus] h1').first(),
+  ).toBeFocused({ timeout: 5000 })
+})
+
 test('sections does not reopen after crossing the two-column breakpoint', async ({
   page,
 }) => {
@@ -390,7 +551,8 @@ test('sections does not reopen after crossing the two-column breakpoint', async 
     page.getByRole('button', { name: 'Cerrar navegación' }),
   ).toHaveCount(0)
   await page.setViewportSize({ height: 800, width: 900 })
-  await expect(
-    page.getByRole('button', { name: 'Secciones' }),
-  ).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('button', { name: 'Secciones' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
 })

@@ -122,6 +122,8 @@ export function ArticleDetailPage() {
   )
   const uploadedRef = useRef<Record<string, string>>({})
   const editorRef = useRef<RichTextEditorHandle>(null)
+  const articleRef = useRef<HTMLElement>(null)
+  const saveDockRef = useRef<HTMLDivElement>(null)
   const [previews, setPreviews] = useState<Record<string, string>>({})
   const [filePreviews, setFilePreviews] = useState<Record<string, string>>({})
   const filePreviewsRef = useRef<Record<string, string>>({})
@@ -312,6 +314,48 @@ export function ArticleDetailPage() {
     },
     [],
   )
+  const canEdit = query.data?.capabilities.includes('article.edit') ?? false
+  // Keep the mobile save dock inside the editor: it stops at the article end
+  // instead of floating over the permissions section below.
+  useEffect(() => {
+    if (!isMobile || !canEdit || activeDrawer) return
+    const article = articleRef.current
+    const dock = saveDockRef.current
+    if (!article || !dock) return
+    let frame = 0
+    const update = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const viewport = window.visualViewport
+        const viewportTop = viewport?.offsetTop ?? 0
+        const viewportHeight = viewport?.height ?? window.innerHeight
+        const viewportBottom = viewportTop + viewportHeight
+        const hiddenBottom = Math.max(0, window.innerHeight - viewportBottom)
+        const editorBottom = article.getBoundingClientRect().bottom
+        const offset = Math.min(0, editorBottom - viewportBottom) - hiddenBottom
+        dock.style.setProperty('--dock-offset', `${offset}px`)
+      })
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    window.visualViewport?.addEventListener('resize', update)
+    window.visualViewport?.addEventListener('scroll', update)
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
+    observer?.observe(article)
+    // Later sections can grow after their queries settle and change where the
+    // editor ends, so recompute when the document height changes too.
+    if (document.body) observer?.observe(document.body)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+      window.visualViewport?.removeEventListener('resize', update)
+      window.visualViewport?.removeEventListener('scroll', update)
+      observer?.disconnect()
+    }
+  }, [activeDrawer, canEdit, isMobile])
   if (query.isLoading)
     return (
       <main className={styles.root}>
@@ -578,7 +622,7 @@ export function ArticleDetailPage() {
           </div>
         }
       />
-      <article className={styles.article}>
+      <article ref={articleRef} className={styles.article}>
         {editable ? (
           <InputText
             className={styles.titleInput}
@@ -640,7 +684,9 @@ export function ArticleDetailPage() {
       />
       {isMobile && saveButton && !activeDrawer
         ? createPortal(
-            <div className={styles.saveDock}>{saveButton}</div>,
+            <div ref={saveDockRef} className={styles.saveDock}>
+              {saveButton}
+            </div>,
             document.body,
           )
         : null}

@@ -1,6 +1,7 @@
 {
   "appName": "Comledge",
   "loading": "Loading...",
+  "mainContent": "Main content",
   "theme": "Theme",
   "language": "Language",
   "signOut": "Sign out",

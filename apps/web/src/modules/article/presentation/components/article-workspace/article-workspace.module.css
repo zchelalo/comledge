@@ -170,6 +170,19 @@
 .scrim {
   display: none;
 }
+/* Portal target: a real viewport layer so the drawer is not affected by the
+   route entrance transform or the browser toolbars. */
+.drawerLayer {
+  left: 0;
+  pointer-events: none;
+  position: fixed;
+  right: 0;
+  z-index: 30;
+}
+.drawerLayer .navigator,
+.drawerLayer .scrim {
+  pointer-events: auto;
+}
 @media (max-width: 1099px) {
   .workspace {
     display: block;
@@ -183,14 +196,14 @@
   .navigator {
     bottom: 0;
     box-shadow: -1rem 0 3rem rgb(0 0 0 / 0.12);
+    height: 100%;
     max-width: min(22rem, 88vw);
-    position: fixed;
+    position: absolute;
     right: 0;
     top: 0;
     transform: translateX(105%);
     transition: transform var(--transition-base);
     width: 100%;
-    z-index: 30;
   }
   .navigatorOpen {
     transform: translateX(0);
@@ -203,8 +216,7 @@
     border: 0;
     display: block;
     inset: 0;
-    position: fixed;
-    z-index: 29;
+    position: absolute;
   }
 }
 @media (prefers-reduced-motion: reduce) {
