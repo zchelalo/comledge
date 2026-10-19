@@ -1,27 +1,21 @@
-// The dock is `position: fixed`, but mobile browsers already move that edge
-// while their toolbars animate. Measuring where the dock actually landed lets us
-// correct only the real difference instead of assuming it sits behind the bars.
-export function computeDockOffset({
+// The dock is `position: fixed`, so the browser already keeps it at the visible
+// edge while its toolbars animate. We only intervene once the editor ends and the
+// dock must leave with the article, which is what this clamp decides.
+export function computeDockClamp({
   appliedOffset,
-  desiredBottom,
   dockBottom,
+  editorBottom,
+  tolerance = 1,
 }: {
   appliedOffset: number
-  desiredBottom: number
   dockBottom: number
-}): number {
+  editorBottom: number
+  tolerance?: number
+}): { clamped: boolean; offset: number } {
   // The measured box already includes the transform from the previous frame.
   const nativeBottom = dockBottom - appliedOffset
-  return desiredBottom - nativeBottom
-}
-
-export function dockDesiredBottom({
-  editorBottom,
-  viewportBottom,
-}: {
-  editorBottom: number
-  viewportBottom: number
-}): number {
-  // Follow the visible edge while editing, then leave with the article.
-  return Math.min(viewportBottom, editorBottom)
+  if (editorBottom >= nativeBottom - tolerance) {
+    return { clamped: false, offset: 0 }
+  }
+  return { clamped: true, offset: editorBottom - nativeBottom }
 }

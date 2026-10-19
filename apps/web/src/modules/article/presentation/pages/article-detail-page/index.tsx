@@ -43,10 +43,7 @@ import {
   type MarkdownImportOutcome,
 } from '@/modules/article/presentation/components/markdown-import-dialog'
 import { SectionsButton } from '@/modules/article/presentation/components/sections-button'
-import {
-  computeDockOffset,
-  dockDesiredBottom,
-} from '@/modules/article/presentation/pages/article-detail-page/dock-offset'
+import { computeDockClamp } from '@/modules/article/presentation/pages/article-detail-page/dock-offset'
 import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
 import { emptyArticleSearch } from '@/modules/article/presentation/utils/article-search'
 import type { PreparedMarkdownImport } from '@/modules/article/presentation/utils/markdown-import'
@@ -129,6 +126,7 @@ export function ArticleDetailPage() {
   const articleRef = useRef<HTMLElement>(null)
   const saveDockRef = useRef<HTMLDivElement>(null)
   const appliedDockOffsetRef = useRef(0)
+  const clampedClass = styles.saveDockClamped
   const [previews, setPreviews] = useState<Record<string, string>>({})
   const [filePreviews, setFilePreviews] = useState<Record<string, string>>({})
   const filePreviewsRef = useRef<Record<string, string>>({})
@@ -327,27 +325,38 @@ export function ArticleDetailPage() {
     const article = articleRef.current
     const dock = saveDockRef.current
     if (!article || !dock) return
-    // The element may have just mounted with no transform applied.
+    // The element may have just mounted; make sure no stale clamp remains.
     appliedDockOffsetRef.current = 0
+    dock.classList.remove(clampedClass)
+    dock.style.removeProperty('--dock-offset')
     let frame = 0
     const update = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        const viewport = window.visualViewport
-        const viewportTop = viewport?.offsetTop ?? 0
-        const viewportHeight = viewport?.height ?? window.innerHeight
-        const desiredBottom = dockDesiredBottom({
-          editorBottom: article.getBoundingClientRect().bottom,
-          viewportBottom: viewportTop + viewportHeight,
-        })
-        const offset = computeDockOffset({
+        const dockElement = saveDockRef.current
+        const articleElement = articleRef.current
+        if (!dockElement || !articleElement) return
+        const { clamped, offset } = computeDockClamp({
           appliedOffset: appliedDockOffsetRef.current,
-          desiredBottom,
-          dockBottom: dock.getBoundingClientRect().bottom,
+          dockBottom: dockElement.getBoundingClientRect().bottom,
+          editorBottom: articleElement.getBoundingClientRect().bottom,
         })
+        if (!clamped) {
+          if (
+            appliedDockOffsetRef.current === 0 &&
+            !dockElement.classList.contains(clampedClass)
+          ) {
+            return
+          }
+          appliedDockOffsetRef.current = 0
+          dockElement.classList.remove(clampedClass)
+          dockElement.style.removeProperty('--dock-offset')
+          return
+        }
         if (Math.abs(offset - appliedDockOffsetRef.current) <= 1) return
         appliedDockOffsetRef.current = offset
-        dock.style.setProperty('--dock-offset', `${offset}px`)
+        dockElement.classList.add(clampedClass)
+        dockElement.style.setProperty('--dock-offset', `${offset}px`)
       })
     }
     update()

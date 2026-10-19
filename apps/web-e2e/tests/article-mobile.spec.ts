@@ -209,6 +209,7 @@ test('mobile drawers, docked save, toolbar and favicon', async ({ page }) => {
   await openEditor(page)
 
   const save = page.getByRole('button', { name: 'Guardar borrador' })
+  const dock = save.locator('..')
   const toolbar = page.getByRole('toolbar')
 
   // The dock stays visible before and after scrolling to the end.
@@ -222,6 +223,11 @@ test('mobile drawers, docked save, toolbar and favicon', async ({ page }) => {
   const dockBox = await save.boundingBox()
   expect(dockBox).not.toBeNull()
   expect(dockBox!.y + dockBox!.height).toBeGreaterThan(700)
+  // Mid-article the dock relies on native fixed positioning: no transform at
+  // all, so the browser keeps it stable while its toolbars animate.
+  expect(
+    await dock.evaluate((element) => getComputedStyle(element).transform),
+  ).toBe('none')
 
   // Toolbar stays visible below the shell header after scrolling.
   await expect(toolbar).toBeVisible()

@@ -1,77 +1,62 @@
 import { describe, expect, it } from 'vitest'
-import {
-  computeDockOffset,
-  dockDesiredBottom,
-} from '@/modules/article/presentation/pages/article-detail-page/dock-offset'
+import { computeDockClamp } from '@/modules/article/presentation/pages/article-detail-page/dock-offset'
 
-describe('dockDesiredBottom', () => {
-  it('follows the visible viewport while editing', () => {
-    expect(dockDesiredBottom({ editorBottom: 900, viewportBottom: 800 })).toBe(
-      800,
-    )
-  })
-
-  it('follows the editor once it ends inside the viewport', () => {
-    expect(dockDesiredBottom({ editorBottom: 620, viewportBottom: 800 })).toBe(
-      620,
-    )
-  })
-})
-
-describe('computeDockOffset', () => {
-  it('does not move a dock the browser already anchored to the visible edge', () => {
-    const offset = computeDockOffset({
+describe('computeDockClamp', () => {
+  it('stays native while the editor continues below the dock', () => {
+    const result = computeDockClamp({
       appliedOffset: 0,
-      desiredBottom: 800,
       dockBottom: 800,
+      editorBottom: 2400,
     })
-    expect(offset).toBe(0)
+    expect(result).toEqual({ clamped: false, offset: 0 })
   })
 
-  it('corrects only the distance hidden behind the browser bar', () => {
-    const offset = computeDockOffset({
+  it('ignores the visual viewport changing while the dock stays native', () => {
+    // The dock follows the browser edge on its own, so the clamp never engages
+    // only because the visible height changed.
+    const result = computeDockClamp({
       appliedOffset: 0,
-      desiredBottom: 800,
-      dockBottom: 844,
+      dockBottom: 800,
+      editorBottom: 820,
     })
-    expect(offset).toBe(-44)
+    expect(result.clamped).toBe(false)
   })
 
-  it('converges to zero when the bar comes back into view', () => {
-    const first = computeDockOffset({
+  it('clamps to the editor end once it crosses the dock', () => {
+    const result = computeDockClamp({
       appliedOffset: 0,
-      desiredBottom: 800,
-      dockBottom: 844,
-    })
-    expect(first).toBe(-44)
-    // With the transform applied the dock now measures at the visible edge.
-    const second = computeDockOffset({
-      appliedOffset: first,
-      desiredBottom: 844,
       dockBottom: 800,
-    })
-    expect(second).toBe(0)
-  })
-
-  it('is stable across frames while the bars stay hidden', () => {
-    const next = computeDockOffset({
-      appliedOffset: -44,
-      desiredBottom: 800,
-      dockBottom: 800,
-    })
-    expect(next).toBe(-44)
-  })
-
-  it('clamps to the editor end instead of the viewport', () => {
-    const desired = dockDesiredBottom({
       editorBottom: 600,
-      viewportBottom: 800,
     })
-    const offset = computeDockOffset({
+    expect(result).toEqual({ clamped: true, offset: -200 })
+  })
+
+  it('keeps the clamp stable across frames', () => {
+    // Measured bottom already carries the applied transform, so the recovered
+    // native bottom is unchanged and the offset does not drift.
+    const result = computeDockClamp({
+      appliedOffset: -200,
+      dockBottom: 600,
+      editorBottom: 600,
+    })
+    expect(result).toEqual({ clamped: true, offset: -200 })
+  })
+
+  it('releases the clamp when the editor returns below the dock', () => {
+    const result = computeDockClamp({
+      appliedOffset: -200,
+      dockBottom: 600,
+      editorBottom: 900,
+    })
+    expect(result.clamped).toBe(false)
+  })
+
+  it('does not flicker within one pixel of the boundary', () => {
+    const result = computeDockClamp({
       appliedOffset: 0,
-      desiredBottom: desired,
       dockBottom: 800,
+      editorBottom: 799.5,
     })
-    expect(offset).toBe(-200)
+    expect(result.clamped).toBe(false)
   })
 })

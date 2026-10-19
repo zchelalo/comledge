@@ -18,8 +18,10 @@
 .context > :first-child {
   min-width: 0;
 }
-/* Mobile-only dock: the same save button, fixed to the viewport bottom so it
-   stays reachable regardless of the browser's dynamic toolbars. */
+/* Mobile-only dock: the same save button, fixed to the viewport bottom so the
+   browser keeps it at the visible edge while its toolbars animate. The extra
+   clamp, applied only once the editor ends, is what makes it leave with the
+   article. */
 .saveDock {
   align-items: center;
   background: var(--color-canvas);
@@ -32,9 +34,10 @@
   padding-bottom: calc(var(--spacing-3) + env(safe-area-inset-bottom, 0px));
   position: fixed;
   right: 0;
-  transform: translateY(var(--dock-offset, 0px));
-  will-change: transform;
   z-index: var(--z-index-second);
+}
+.saveDockClamped {
+  transform: translateY(var(--dock-offset, 0px));
 }
 .titleInput {
   font-family: var(--font-display);
