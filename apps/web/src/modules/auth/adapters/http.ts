@@ -22,4 +22,17 @@ export const authApi = {
       throw error
     }
   },
+  async changePassword(input: {
+    currentPassword: string
+    newPassword: string
+  }) {
+    await apiRequest({
+      body: {
+        current_password: input.currentPassword,
+        new_password: input.newPassword,
+      },
+      method: 'POST',
+      path: '/api/v1/auth/change-password',
+    })
+  },
 }

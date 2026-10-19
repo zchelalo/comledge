@@ -20,6 +20,35 @@
   "edit": {
     "description": "Profile and access for {{email}}"
   },
+  "profilePage": {
+    "title": "Profile",
+    "description": "Review your identity in the knowledge workspace and change your password.",
+    "identityTitle": "Identity",
+    "identityDescription": "Your name and email are managed by the organization and are not edited here.",
+    "name": "Name",
+    "email": "Email address",
+    "passwordTitle": "Password",
+    "passwordDescription": "Confirm your current password and set a new one. You will be signed out when you save.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "passwordHint": "Use at least 12 characters.",
+    "submit": "Change password",
+    "saving": "Saving...",
+    "loadFailed": "We could not load your profile.",
+    "validation": {
+      "required": "Enter your current password.",
+      "tooShort": "The new password must be at least 12 characters.",
+      "tooLong": "The new password cannot exceed 72 bytes.",
+      "mismatch": "The confirmation does not match the new password."
+    },
+    "errors": {
+      "invalidCurrentPassword": "The current password is incorrect.",
+      "invalidNewPassword": "The new password must be at least 12 characters and at most 72 bytes.",
+      "passwordUnchanged": "The new password must be different from the current one.",
+      "requestFailed": "We could not change your password."
+    }
+  },
   "status": {
     "active": "Active",
     "inactive": "Inactive"

@@ -1,0 +1,9 @@
+.notice {
+  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  border: 1px solid
+    color-mix(in srgb, var(--color-success) 35%, var(--color-border));
+  border-radius: var(--border-radius-sm);
+  color: var(--color-foreground);
+  margin-bottom: var(--spacing-4);
+  padding: var(--spacing-3) var(--spacing-4);
+}

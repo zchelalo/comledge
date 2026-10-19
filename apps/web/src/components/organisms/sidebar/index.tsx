@@ -10,6 +10,7 @@ import {
   Menu,
   Moon,
   Sun,
+  UserRound,
   X,
 } from 'lucide-react'
 import { type MouseEvent, type ReactNode, useState } from 'react'
@@ -90,6 +91,18 @@ export function Sidebar({
 
   const renderUtilityButtons = () => (
     <div className={styles.utilities}>
+      <Link
+        to='/profile'
+        className={clsx(
+          styles.utilityLink,
+          pathname === '/profile' && styles.isActive,
+        )}
+        aria-label={t('profile')}
+        onClick={handleNavigationClick}
+      >
+        <UserRound />
+        <Text variant='span'>{t('profile')}</Text>
+      </Link>
       <Button
         variant='ghost'
         onClick={onToggleLanguage}
