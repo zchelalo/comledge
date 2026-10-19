@@ -9,10 +9,36 @@ import (
 	articleports "github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	auditdomain "github.com/zchelalo/comledge/apps/api/internal/modules/audit/domain"
 	auditports "github.com/zchelalo/comledge/apps/api/internal/modules/audit/ports"
+	authports "github.com/zchelalo/comledge/apps/api/internal/modules/auth/ports"
 	userports "github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 )
+
+type AuthAuditAppender struct {
+	store auditports.AuditStore
+	ids   idgen.Generator
+}
+
+func NewAuthAuditAppender(store auditports.AuditStore, ids idgen.Generator) *AuthAuditAppender {
+	return &AuthAuditAppender{store: store, ids: ids}
+}
+
+var _ authports.AuditAppender = (*AuthAuditAppender)(nil)
+
+func (appender *AuthAuditAppender) Append(ctx context.Context, event authports.AuditEvent) error {
+	return appendAudit(
+		ctx,
+		appender.store,
+		appender.ids,
+		event.ActorID,
+		event.Action,
+		event.EntityType,
+		event.EntityID,
+		event.Metadata,
+		event.CreatedAt,
+	)
+}
 
 type UserAuditAppender struct {
 	store auditports.AuditStore

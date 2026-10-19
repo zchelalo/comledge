@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -17,7 +18,10 @@ import (
 type credentialQueries interface {
 	CreateAccount(context.Context, authdb.CreateAccountParams) error
 	GetAccountByEmail(context.Context, string) (authdb.User, error)
+	GetAccountByEmailForUpdate(context.Context, string) (authdb.User, error)
 	GetAccountByID(context.Context, uuid.UUID) (authdb.User, error)
+	GetAccountByIDForUpdate(context.Context, uuid.UUID) (authdb.User, error)
+	UpdateAccountPassword(context.Context, authdb.UpdateAccountPasswordParams) (int64, error)
 }
 
 type CredentialRepository struct{ q credentialQueries }
@@ -27,6 +31,12 @@ func NewCredentialRepository(db authdb.DBTX) *CredentialRepository {
 }
 
 var _ ports.CredentialStore = (*CredentialRepository)(nil)
+
+var _ ports.LoginStore = (*CredentialRepository)(nil)
+
+var _ ports.PasswordStore = (*CredentialRepository)(nil)
+
+var _ ports.RefreshAccountStore = (*CredentialRepository)(nil)
 
 func (r *CredentialRepository) CreateAccount(ctx context.Context, a domain.Account) error {
 	err := r.q.CreateAccount(
@@ -61,6 +71,24 @@ func (r *CredentialRepository) ByEmail(ctx context.Context, email domain.Email) 
 	return a, nil
 }
 
+func (r *CredentialRepository) ByEmailForUpdate(
+	ctx context.Context,
+	email domain.Email,
+) (domain.Account, error) {
+	v, err := r.q.GetAccountByEmailForUpdate(ctx, email.String())
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Account{}, ports.ErrAccountNotFound
+	}
+	if err != nil {
+		return domain.Account{}, pgerrors.Map("auth.CredentialRepository.ByEmailForUpdate", err)
+	}
+	a, err := accountFromRow(v)
+	if err != nil {
+		return domain.Account{}, apperror.ErrMapping.At("auth.CredentialRepository.ByEmailForUpdate").Because(err)
+	}
+	return a, nil
+}
+
 func (r *CredentialRepository) ByID(ctx context.Context, id domain.AccountID) (domain.Account, error) {
 	v, err := r.q.GetAccountByID(ctx, id.UUID())
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -74,4 +102,45 @@ func (r *CredentialRepository) ByID(ctx context.Context, id domain.AccountID) (d
 		return domain.Account{}, apperror.ErrMapping.At("auth.CredentialRepository.ByID").Because(err)
 	}
 	return a, nil
+}
+
+func (r *CredentialRepository) ByIDForUpdate(
+	ctx context.Context,
+	id domain.AccountID,
+) (domain.Account, error) {
+	v, err := r.q.GetAccountByIDForUpdate(ctx, id.UUID())
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Account{}, ports.ErrAccountNotFound
+	}
+	if err != nil {
+		return domain.Account{}, pgerrors.Map("auth.CredentialRepository.ByIDForUpdate", err)
+	}
+	a, err := accountFromRow(v)
+	if err != nil {
+		return domain.Account{}, apperror.ErrMapping.At("auth.CredentialRepository.ByIDForUpdate").Because(err)
+	}
+	return a, nil
+}
+
+func (r *CredentialRepository) UpdatePassword(
+	ctx context.Context,
+	id domain.AccountID,
+	passwordHash string,
+	now time.Time,
+) error {
+	affected, err := r.q.UpdateAccountPassword(
+		ctx,
+		authdb.UpdateAccountPasswordParams{
+			ID:           id.UUID(),
+			PasswordHash: passwordHash,
+			UpdatedAt:    ts(now),
+		},
+	)
+	if err != nil {
+		return pgerrors.Map("auth.CredentialRepository.UpdatePassword", err)
+	}
+	if affected == 0 {
+		return ports.ErrAccountNotFound
+	}
+	return nil
 }

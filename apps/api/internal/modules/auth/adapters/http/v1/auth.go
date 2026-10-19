@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/application/changepassword"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/application/login"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/application/logout"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/application/refresh"
@@ -33,6 +34,11 @@ type tokenResponse struct {
 	AccountID    string `json:"account_id"`
 	AccessToken  string `json:"access_token,omitempty"`
 	RefreshToken string `json:"refresh_token,omitempty"`
+}
+
+type changePasswordRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
 }
 
 func (handler *Handler) Login(w http.ResponseWriter, r *http.Request) {
@@ -64,6 +70,45 @@ func (handler *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	handler.writeTokens(w, r, http.StatusOK, result.AccountID.String(), result.AccessToken, result.RefreshToken)
 }
 
+func (handler *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	requestID := middleware.RequestIDFrom(r.Context())
+	accountID, ok := middleware.SubjectIDFrom(r.Context())
+	if !ok {
+		response.WriteError(
+			w,
+			http.StatusUnauthorized,
+			response.APIError{Code: "unauthorized", Message: "subject id not found in context"},
+			requestID,
+		)
+		return
+	}
+	var body changePasswordRequest
+	if json.NewDecoder(r.Body).Decode(&body) != nil {
+		writeInvalidJSON(w, requestID)
+		return
+	}
+	err := handler.changePasswordUC.Execute(
+		r.Context(),
+		changepassword.Command{
+			AccountID:       accountID,
+			CurrentPassword: body.CurrentPassword,
+			NewPassword:     body.NewPassword,
+		},
+	)
+	if err != nil {
+		response.WriteAppError(w, err, requestID)
+		return
+	}
+	handler.clearSessionCookies(w)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (handler *Handler) clearSessionCookies(w http.ResponseWriter) {
+	expired := time.Unix(1, 0)
+	handler.setCookie(w, cookieAccessToken, "", accessCookiePath, expired, -1)
+	handler.setCookie(w, cookieRefreshToken, "", refreshCookiePath, expired, -1)
+}
+
 func (handler *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	requestID := middleware.RequestIDFrom(r.Context())
 	token, ok := refreshToken(w, r, requestID)
@@ -75,8 +120,7 @@ func (handler *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !mobile(r) {
-		handler.setCookie(w, cookieAccessToken, "", accessCookiePath, time.Unix(1, 0), -1)
-		handler.setCookie(w, cookieRefreshToken, "", refreshCookiePath, time.Unix(1, 0), -1)
+		handler.clearSessionCookies(w)
 	}
 	response.WriteJSON(w, http.StatusOK, map[string]string{"message": "successfully logged out"}, nil, requestID)
 }

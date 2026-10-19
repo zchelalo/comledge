@@ -16,3 +16,10 @@ export function useSignOutMutation() {
     onSuccess: () => queryClient.clear(),
   })
 }
+
+export function useChangePasswordMutation() {
+  return useMutation({
+    mutationFn: (input: { currentPassword: string; newPassword: string }) =>
+      authApi.changePassword(input),
+  })
+}

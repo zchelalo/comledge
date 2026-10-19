@@ -458,6 +458,7 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (int64, 
 const updateUserPassword = `-- name: UpdateUserPassword :execrows
 UPDATE users
 SET password_hash = $2,
+    credential_version = credential_version + 1,
     updated_at = $3
 WHERE id = $1
 `

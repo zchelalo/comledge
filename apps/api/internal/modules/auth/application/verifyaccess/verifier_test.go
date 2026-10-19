@@ -76,6 +76,31 @@ func TestVerifyAccessReportsPersistenceFailureAsUnavailable(t *testing.T) {
 	}
 }
 
+func TestVerifyAccessRejectsStaleCredentialVersion(t *testing.T) {
+	account := activeAccountWithVersion(t, 2)
+	verifier := New(
+		tokenStub{claims: ports.AccessClaims{SubjectID: account.ID(), CredentialVersion: 1}},
+		credentialStub{account: account},
+	)
+
+	_, err := verifier.VerifyAccess(context.Background(), "token")
+	if !errors.Is(err, ports.ErrAccountNotFound) {
+		t.Fatalf("error = %v, want %v", err, ports.ErrAccountNotFound)
+	}
+}
+
+func TestVerifyAccessAcceptsCurrentCredentialVersion(t *testing.T) {
+	account := activeAccountWithVersion(t, 2)
+	verifier := New(
+		tokenStub{claims: ports.AccessClaims{SubjectID: account.ID(), CredentialVersion: 2}},
+		credentialStub{account: account},
+	)
+
+	if _, err := verifier.VerifyAccess(context.Background(), "token"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func activeAccount(t *testing.T) authdomain.Account {
 	t.Helper()
 	id, err := authdomain.NewAccountID(uuid.MustParse("00000000-0000-7000-8000-000000000001"))
@@ -91,6 +116,20 @@ func activeAccount(t *testing.T) authdomain.Account {
 		t.Fatal(err)
 	}
 	return authdomain.NewAccount(id, email, hash, time.Unix(1_700_000_000, 0).UTC())
+}
+
+func activeAccountWithVersion(t *testing.T, version int64) authdomain.Account {
+	t.Helper()
+	base := activeAccount(t)
+	return authdomain.RehydrateAccount(
+		base.ID(),
+		base.Email(),
+		base.PasswordHash(),
+		version,
+		base.CreatedAt(),
+		base.UpdatedAt(),
+		base.DeletedAt(),
+	)
 }
 
 func claimsFor(id authdomain.AccountID) ports.AccessClaims {

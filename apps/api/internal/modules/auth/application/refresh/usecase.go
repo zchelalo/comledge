@@ -17,7 +17,7 @@ import (
 )
 
 type UseCase struct {
-	credentials  ports.CredentialStore
+	credentials  ports.RefreshAccountStore
 	issuer       ports.TokenIssuer
 	refreshes    ports.RefreshTokenStore
 	ids          idgen.Generator
@@ -27,7 +27,7 @@ type UseCase struct {
 }
 
 func New(
-	credentials ports.CredentialStore,
+	credentials ports.RefreshAccountStore,
 	issuer ports.TokenIssuer,
 	refreshes ports.RefreshTokenStore,
 	ids idgen.Generator,
@@ -66,21 +66,40 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	now := uc.clock.Now()
 	var result Result
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
-		token, err := uc.refreshes.ByHashForUpdate(ctx, hash)
-		if errors.Is(err, ports.ErrRefreshTokenNotFound) || err == nil && !token.IsUsable(now) {
+		// The account row is locked before the refresh token row so this flow
+		// serializes with self-service password changes and with login, which
+		// also lock the account before touching refresh tokens.
+		identified, err := uc.refreshes.ByHash(ctx, hash)
+		if errors.Is(err, ports.ErrRefreshTokenNotFound) {
 			return ErrInvalidRefreshToken
 		}
 		if err != nil {
 			return err
 		}
-		account, err := uc.credentials.ByID(ctx, token.AccountID())
+		if !identified.IsUsable(now) {
+			return ErrInvalidRefreshToken
+		}
+		account, err := uc.credentials.ByIDForUpdate(ctx, identified.AccountID())
+		if errors.Is(err, ports.ErrAccountNotFound) {
+			return ErrInvalidRefreshToken
+		}
 		if err != nil {
 			return err
 		}
 		if !account.CanAuthenticate() {
 			return ErrInvalidRefreshToken
 		}
-		access, err := uc.issuer.IssueAccess(ctx, account.ID())
+		token, err := uc.refreshes.ByHashForUpdate(ctx, hash)
+		if errors.Is(err, ports.ErrRefreshTokenNotFound) {
+			return ErrInvalidRefreshToken
+		}
+		if err != nil {
+			return err
+		}
+		if !token.IsUsable(now) || token.AccountID() != account.ID() {
+			return ErrInvalidRefreshToken
+		}
+		access, err := uc.issuer.IssueAccess(ctx, account.ID(), account.CredentialVersion())
 		if err != nil {
 			return err
 		}

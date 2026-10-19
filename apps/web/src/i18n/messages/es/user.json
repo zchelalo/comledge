@@ -20,6 +20,35 @@
   "edit": {
     "description": "Perfil y acceso de {{email}}"
   },
+  "profilePage": {
+    "title": "Perfil",
+    "description": "Consulta tu identidad en el espacio de conocimiento y cambia tu contraseña.",
+    "identityTitle": "Identidad",
+    "identityDescription": "Tu nombre y correo son administrados por la organización y no se editan desde aquí.",
+    "name": "Nombre",
+    "email": "Correo electrónico",
+    "passwordTitle": "Contraseña",
+    "passwordDescription": "Confirma tu contraseña actual y define una nueva. Se cerrará tu sesión al guardar.",
+    "currentPassword": "Contraseña actual",
+    "newPassword": "Nueva contraseña",
+    "confirmPassword": "Confirmar nueva contraseña",
+    "passwordHint": "Usa al menos 12 caracteres.",
+    "submit": "Cambiar contraseña",
+    "saving": "Guardando...",
+    "loadFailed": "No pudimos cargar tu perfil.",
+    "validation": {
+      "required": "Ingresa tu contraseña actual.",
+      "tooShort": "La nueva contraseña debe tener al menos 12 caracteres.",
+      "tooLong": "La nueva contraseña no puede superar los 72 bytes.",
+      "mismatch": "La confirmación no coincide con la nueva contraseña."
+    },
+    "errors": {
+      "invalidCurrentPassword": "La contraseña actual no es correcta.",
+      "invalidNewPassword": "La nueva contraseña debe tener al menos 12 caracteres y como máximo 72 bytes.",
+      "passwordUnchanged": "La nueva contraseña debe ser distinta de la actual.",
+      "requestFailed": "No pudimos cambiar tu contraseña."
+    }
+  },
   "status": {
     "active": "Activos",
     "inactive": "Inactivos"

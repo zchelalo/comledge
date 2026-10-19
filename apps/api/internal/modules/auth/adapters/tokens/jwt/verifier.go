@@ -35,7 +35,7 @@ func (verifier *Verifier) VerifyAccess(_ context.Context, raw string) (ports.Acc
 		return ports.AccessClaims{}, errInvalidAccessToken
 	}
 	value, ok := parsed.Claims.(*claims)
-	if !ok || value.Subject == "" {
+	if !ok || value.Subject == "" || value.CredentialVersion < 0 {
 		return ports.AccessClaims{}, errInvalidAccessToken
 	}
 	id, err := uuid.Parse(value.Subject)
@@ -53,5 +53,10 @@ func (verifier *Verifier) VerifyAccess(_ context.Context, raw string) (ports.Acc
 	if value.ExpiresAt != nil {
 		expiresAt = value.ExpiresAt.Time
 	}
-	return ports.AccessClaims{SubjectID: accountID, IssuedAt: issuedAt, ExpiresAt: expiresAt}, nil
+	return ports.AccessClaims{
+		SubjectID:         accountID,
+		CredentialVersion: value.CredentialVersion,
+		IssuedAt:          issuedAt,
+		ExpiresAt:         expiresAt,
+	}, nil
 }

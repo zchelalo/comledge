@@ -47,6 +47,7 @@ WHERE id = $1;
 -- name: UpdateUserPassword :execrows
 UPDATE users
 SET password_hash = $2,
+    credential_version = credential_version + 1,
     updated_at = $3
 WHERE id = $1;
 

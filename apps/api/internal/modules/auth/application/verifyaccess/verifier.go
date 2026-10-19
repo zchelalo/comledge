@@ -10,7 +10,9 @@ import (
 
 // Verifier validates an access token and confirms that its account can still
 // authenticate. A soft-deleted account is treated as an invalid session so a
-// still-valid access token cannot outlive deactivation.
+// still-valid access token cannot outlive deactivation. Access tokens carry the
+// account credential version, so changing or rotating a password invalidates
+// every previously issued access token immediately.
 type Verifier struct {
 	tokens      ports.TokenVerifier
 	credentials ports.CredentialStore
@@ -41,6 +43,9 @@ func (verifier *Verifier) VerifyAccess(ctx context.Context, raw string) (ports.A
 		)
 	}
 	if !account.CanAuthenticate() {
+		return ports.AccessClaims{}, ports.ErrAccountNotFound
+	}
+	if claims.CredentialVersion != account.CredentialVersion() {
 		return ports.AccessClaims{}, ports.ErrAccountNotFound
 	}
 	return claims, nil

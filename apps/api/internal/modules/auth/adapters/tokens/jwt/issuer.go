@@ -24,18 +24,33 @@ func NewIssuer(keys *Keys, clock clock.Clock, issuer string, accessTTL, refreshT
 
 var _ ports.TokenIssuer = (*Issuer)(nil)
 
-func (issuer *Issuer) IssueAccess(_ context.Context, accountID domain.AccountID) (string, error) {
-	return issuer.issue(accountID, issuer.accessTTL, issuer.keys.AccessPrivate)
+func (issuer *Issuer) IssueAccess(
+	_ context.Context,
+	accountID domain.AccountID,
+	credentialVersion int64,
+) (string, error) {
+	return issuer.issue(accountID, credentialVersion, issuer.accessTTL, issuer.keys.AccessPrivate)
 }
 
 func (issuer *Issuer) IssueRefresh(_ context.Context, accountID domain.AccountID) (string, error) {
-	return issuer.issue(accountID, issuer.refreshTTL, issuer.keys.RefreshPrivate)
+	return issuer.issue(accountID, 0, issuer.refreshTTL, issuer.keys.RefreshPrivate)
 }
 
-func (issuer *Issuer) issue(accountID domain.AccountID, ttl time.Duration, key any) (string, error) {
+func (issuer *Issuer) issue(
+	accountID domain.AccountID,
+	credentialVersion int64,
+	ttl time.Duration,
+	key any,
+) (string, error) {
 	now := issuer.clock.Now()
-	token := jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, claims{RegisteredClaims: jwtlib.RegisteredClaims{
-		Issuer: issuer.issuer, Subject: accountID.String(), IssuedAt: jwtlib.NewNumericDate(now), ExpiresAt: jwtlib.NewNumericDate(now.Add(ttl)),
-	}})
+	token := jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, claims{
+		RegisteredClaims: jwtlib.RegisteredClaims{
+			Issuer:    issuer.issuer,
+			Subject:   accountID.String(),
+			IssuedAt:  jwtlib.NewNumericDate(now),
+			ExpiresAt: jwtlib.NewNumericDate(now.Add(ttl)),
+		},
+		CredentialVersion: credentialVersion,
+	})
 	return token.SignedString(key)
 }

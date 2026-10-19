@@ -54,7 +54,15 @@ func accountFromRow(r authdb.User) (domain.Account, error) {
 	if err != nil {
 		return domain.Account{}, err
 	}
-	return domain.RehydrateAccount(id, email, hash, created, updated, readNullableTS(r.DeletedAt)), nil
+	return domain.RehydrateAccount(
+		id,
+		email,
+		hash,
+		r.CredentialVersion,
+		created,
+		updated,
+		readNullableTS(r.DeletedAt),
+	), nil
 }
 
 func tokenFromRow(r authdb.RefreshToken) (domain.RefreshToken, error) {

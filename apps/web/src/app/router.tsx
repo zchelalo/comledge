@@ -27,6 +27,7 @@ import { SectionsPage } from '@/modules/article/presentation/pages/sections-page
 import { SignInPage } from '@/modules/auth/presentation/pages/sign-in-page'
 import { Capability } from '@/modules/user/domain/capabilities'
 import { HomePage } from '@/modules/user/presentation/pages/home-page'
+import { ProfilePage } from '@/modules/user/presentation/pages/profile-page'
 import { RoleCreatePage } from '@/modules/user/presentation/pages/role-create-page'
 import { RoleEditPage } from '@/modules/user/presentation/pages/role-edit-page'
 import { RolesPage } from '@/modules/user/presentation/pages/roles-page'
@@ -49,6 +50,10 @@ const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/sign-in',
   validateSearch: (search) => ({
+    notice:
+      search.notice === 'password-changed'
+        ? ('password-changed' as const)
+        : undefined,
     redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
   }),
 })
@@ -64,6 +69,11 @@ const homeRoute = createRoute({
   component: HomePage,
   getParentRoute: () => authenticatedRoute,
   path: '/',
+})
+const profileRoute = createRoute({
+  component: ProfilePage,
+  getParentRoute: () => authenticatedRoute,
+  path: '/profile',
 })
 const articlesWorkspaceRoute = createRoute({
   component: ArticleWorkspace,
@@ -272,6 +282,7 @@ const routeTree = rootRoute.addChildren([
   signInRoute,
   authenticatedRoute.addChildren([
     homeRoute,
+    profileRoute,
     articlesWorkspaceRoute.addChildren([
       articlesRoute,
       articleCreateRoute,
