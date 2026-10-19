@@ -225,17 +225,33 @@ lock de mantenimiento.
 ### Actualizar producción existente
 
 Para desplegar sobre la VM ya en producción, no para la primera instalación. El
-deploy se hace **después** de que el código esté revisado, versionado y con CI
-verde en `main`; el release se construye **fuera de Lightsail**, porque la VM de
-1 GiB no compila Go ni Vite.
+deploy se hace **después** de que el código esté revisado, versionado e integrado
+en `main`; el release se construye **fuera de Lightsail**, porque la VM de 1 GiB
+no compila Go ni Vite.
+
+> **Sin GitHub Actions.** Este repositorio no ejecuta CI remota. La validación es
+> local y el gate es la revisión humana: guarda la salida de los comandos y el
+> SHA validado junto a la aprobación del cambio. La ausencia de checks remotos
+> **no** equivale a aprobación.
 
 1. Validar y construir en tu máquina. Con todos los cambios versionados y el
    árbol limpio:
 
    ```bash
    pnpm nx run-many -t lint,typecheck,build,test
+   pnpm nx run web-e2e:e2e -- tests/profile-password.spec.ts
    git status -sb
+   git rev-parse HEAD
+   ```
 
+   `pnpm nx run-many` cubre `api` y `web`; el E2E de Playwright es aparte. Si
+   `apps/web-e2e/test-results` no es escribible (por ejemplo, porque pertenece a
+   `root` de una ejecución anterior), pásale `--output=/tmp/pw-results` en lugar
+   de borrarlo con privilegios. No hagas cambios de contraseña ni de datos sobre
+   la base de producción para validar el flujo: usa una base desechable y una
+   cuenta de prueba.
+
+   ```bash
    pnpm nx run api:build
    pnpm nx run web:build
    (cd apps/api && go build -o bin/comledge-bootstrap-admin ./cmd/bootstrap-admin)
@@ -305,10 +321,37 @@ verde en `main`; el release se construye **fuera de Lightsail**, porque la VM de
    automáticamente.
 
 6. Verificar: `current` apunta al SHA desplegado, `/api/health`, login y el flujo
-   afectado; en la VM, estado de la API, timer y respaldos. Tras un despliegue
-   correcto quedan el release activo y el anterior; la poda no borra PostgreSQL ni
-   S3, y no limpia tarballs antiguos de `/tmp` ni directorios `.attempt-*`. No
+   afectado; en la VM, estado de la API, timer y respaldos. Con una cuenta de
+   prueba autorizada, abre Perfil, cambia la contraseña, comprueba que el login
+   anterior deja de servir, que la contraseña nueva funciona y que un access
+   token previo recibe 401; `/api/health` por sí solo no demuestra nada de eso.
+   Tras un despliegue correcto quedan el release activo y el anterior; la poda no
+   borra PostgreSQL ni S3. El script elimina el `.tar.gz` que acaba de desplegar
+   de `/tmp` (y lo conserva solo si el preflight aborta antes de mutar), pero no
+   limpia tarballs antiguos de otras ejecuciones ni directorios `.attempt-*`. No
    borres releases, `.attempt-*`, `comledge_previous` ni respaldos a mano.
+
+### Migración 000014 y tokens de acceso
+
+El release incluye `000014_user_credential_version`, que agrega
+`users.credential_version` (`DEFAULT 0`) y hace que login y refresh emitan access
+tokens con la versión de credencial; el verificador rechaza cualquier token cuya
+versión no coincida con la almacenada. Consecuencias operativas:
+
+- Los access tokens emitidos **antes** del despliegue siguen siendo válidos
+  mientras la cuenta esté en versión 0. En cuanto el usuario cambia o rota su
+  contraseña (versión ≥ 1), sus tokens anteriores dejan de servir de inmediato,
+  sin esperar a que expiren.
+- Un cambio de contraseña concurrente con un login o refresh ya no puede dejar un
+  refresh token utilizable; verifícalo en el smoke test descrito arriba.
+- **Rollback:** `deploy-release.sh` no revierte migraciones. La columna con
+  `DEFAULT 0` es compatible con el binario anterior, pero ese binario **no
+  comprueba `credential_version`**, así que volver atrás reactivaría access
+  tokens ya emitidos. No ejecutes el `down` de `000014` como rollback rutinario:
+  borra el estado de invalidación. Si un despliegue fallido obliga a volver al
+  binario anterior, revisa si hubo cambios de contraseña durante la ventana y, si
+  necesitas invalidación estricta, rota las llaves JWT de acceso o restaura un
+  punto anterior en coordinación, en lugar de degradar la migración.
 
 7. **Cerrar SSH siempre**, incluso si el despliegue falla. Devuelve
    `ssh_allowed_cidrs = []`, revisa que el plan **solo** cierre el puerto 22 y

@@ -96,7 +96,10 @@ unbounded database work and ambiguous empty pages with continuation cursors.
 Soft-deleted users and roles do not contribute permissions. Every authenticated
 request revalidates the account state after the access token is verified, so a
 soft-deleted or deactivated account cannot keep operating with a still-valid
-access token.
+access token. Access tokens also carry the account credential version, and the
+verifier rejects any token whose version no longer matches the stored value, so
+changing or rotating a password invalidates previously issued access tokens
+immediately instead of waiting for them to expire.
 
 `GET /users/me/capabilities` exposes the actor's effective global capabilities
 for navigation and other UI affordances. It is not an authorization boundary;
@@ -105,6 +108,13 @@ every API operation still performs its own authorization check.
 Users may read and update their own profile without `user.manage`. Self-service
 updates cannot change email unless the actor also has `user.manage`. Reading or
 updating another user's profile requires `user.manage`.
+
+Users may change their own password through `POST /auth/change-password` by
+proving the current password. This self-service operation does not require
+`user.manage`, increments the account credential version, revokes the account's
+refresh tokens, and is audited as `user.password_changed`. It is distinct from
+administrative credential rotation. The profile UI is limited to this operation;
+names and email remain read-only there.
 
 Administrators with `article_type.manage` or `article_level.manage` may list and
 search active users, roles, and the permission catalog needed to configure the
@@ -131,8 +141,9 @@ catalogs needed to assign access to users. Mutating role definitions still
 requires `role.manage`. Creating, restoring, deactivating, rotating credentials,
 and changing another user's roles or direct global permissions require
 `user.manage`. Users cannot deactivate themselves or rotate their own password
-through administration. Credential rotation and deactivation revoke the
-target's active refresh tokens.
+through administration; they change their own password through the self-service
+endpoint instead. Credential rotation and deactivation revoke the target's
+active refresh tokens.
 
 The web client hides administration navigation and guards administration routes
 with the corresponding effective global capability. These guards are usability

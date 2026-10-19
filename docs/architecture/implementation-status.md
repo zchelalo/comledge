@@ -29,7 +29,12 @@ not yet available. New features must update this table.
 The current user administration slice includes active/inactive cursor lists,
 profile editing, role and direct global permission assignment, audited account
 creation and restoration, protected generated-password rotation, and role
-definition management. Permission-definition screens remain partial.
+definition management. Permission-definition screens remain partial. Any
+authenticated user can change their own password from the profile page through
+`POST /auth/change-password`; the operation verifies the current password,
+increments the account credential version, revokes refresh tokens, and is
+audited as `user.password_changed`. Both self-service changes and administrative
+rotation invalidate previously issued access tokens through that version.
 
 Article type and level administration includes searchable bidirectional cursor
 lists, key-based browser URLs, create/edit/delete flows, behavior fields, and
