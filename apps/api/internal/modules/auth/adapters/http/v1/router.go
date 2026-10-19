@@ -18,5 +18,9 @@ func NewRouter(handler *Handler, middleware *middleware.Middleware) *Router {
 func (router *Router) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/login", router.handler.Login)
 	mux.HandleFunc("POST /auth/refresh", router.handler.Refresh)
+	mux.Handle(
+		"POST /auth/change-password",
+		router.middleware.Auth(http.HandlerFunc(router.handler.ChangePassword)),
+	)
 	mux.Handle("POST /auth/logout", router.middleware.Auth(http.HandlerFunc(router.handler.Logout)))
 }

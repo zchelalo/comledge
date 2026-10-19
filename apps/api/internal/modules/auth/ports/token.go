@@ -8,13 +8,14 @@ import (
 )
 
 type AccessClaims struct {
-	SubjectID domain.AccountID
-	IssuedAt  time.Time
-	ExpiresAt time.Time
+	SubjectID         domain.AccountID
+	CredentialVersion int64
+	IssuedAt          time.Time
+	ExpiresAt         time.Time
 }
 
 type TokenIssuer interface {
-	IssueAccess(ctx context.Context, accountID domain.AccountID) (string, error)
+	IssueAccess(ctx context.Context, accountID domain.AccountID, credentialVersion int64) (string, error)
 	IssueRefresh(ctx context.Context, accountID domain.AccountID) (string, error)
 }
 

@@ -40,7 +40,8 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) er
 
 const getAccountByEmail = `-- name: GetAccountByEmail :one
 SELECT id, email, password_hash, created_at, updated_at, deleted_at,
-       first_name, second_name, first_last_name, second_last_name
+       first_name, second_name, first_last_name, second_last_name,
+       credential_version
 FROM users
 WHERE email = $1
   AND deleted_at IS NULL
@@ -60,13 +61,44 @@ func (q *Queries) GetAccountByEmail(ctx context.Context, email string) (User, er
 		&i.SecondName,
 		&i.FirstLastName,
 		&i.SecondLastName,
+		&i.CredentialVersion,
+	)
+	return i, err
+}
+
+const getAccountByEmailForUpdate = `-- name: GetAccountByEmailForUpdate :one
+SELECT id, email, password_hash, created_at, updated_at, deleted_at,
+       first_name, second_name, first_last_name, second_last_name,
+       credential_version
+FROM users
+WHERE email = $1
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+func (q *Queries) GetAccountByEmailForUpdate(ctx context.Context, email string) (User, error) {
+	row := q.db.QueryRow(ctx, getAccountByEmailForUpdate, email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.FirstName,
+		&i.SecondName,
+		&i.FirstLastName,
+		&i.SecondLastName,
+		&i.CredentialVersion,
 	)
 	return i, err
 }
 
 const getAccountByID = `-- name: GetAccountByID :one
 SELECT id, email, password_hash, created_at, updated_at, deleted_at,
-       first_name, second_name, first_last_name, second_last_name
+       first_name, second_name, first_last_name, second_last_name,
+       credential_version
 FROM users
 WHERE id = $1
   AND deleted_at IS NULL
@@ -86,6 +118,59 @@ func (q *Queries) GetAccountByID(ctx context.Context, id uuid.UUID) (User, error
 		&i.SecondName,
 		&i.FirstLastName,
 		&i.SecondLastName,
+		&i.CredentialVersion,
 	)
 	return i, err
+}
+
+const getAccountByIDForUpdate = `-- name: GetAccountByIDForUpdate :one
+SELECT id, email, password_hash, created_at, updated_at, deleted_at,
+       first_name, second_name, first_last_name, second_last_name,
+       credential_version
+FROM users
+WHERE id = $1
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+func (q *Queries) GetAccountByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, getAccountByIDForUpdate, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.FirstName,
+		&i.SecondName,
+		&i.FirstLastName,
+		&i.SecondLastName,
+		&i.CredentialVersion,
+	)
+	return i, err
+}
+
+const updateAccountPassword = `-- name: UpdateAccountPassword :execrows
+UPDATE users
+SET password_hash = $2,
+    credential_version = credential_version + 1,
+    updated_at = $3
+WHERE id = $1
+  AND deleted_at IS NULL
+`
+
+type UpdateAccountPasswordParams struct {
+	ID           uuid.UUID          `json:"id"`
+	PasswordHash string             `json:"password_hash"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) UpdateAccountPassword(ctx context.Context, arg UpdateAccountPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateAccountPassword, arg.ID, arg.PasswordHash, arg.UpdatedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
