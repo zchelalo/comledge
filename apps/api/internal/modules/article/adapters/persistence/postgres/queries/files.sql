@@ -10,12 +10,18 @@ FROM article_files WHERE id = $1;
 SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
 FROM article_files WHERE id = $1 FOR UPDATE;
 
--- name: ListArticleFiles :many
+-- name: ListArticleAttachments :many
+-- Only normal attachments are listed. Inline editor images are resolved
+-- individually and must not appear in the article resources section.
 SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
 FROM article_files
-WHERE article_id = $1 AND status = 'available' AND deleted_at IS NULL
-ORDER BY created_at DESC, id DESC
-LIMIT $2;
+WHERE article_id = $1
+  AND status = 'available'
+  AND deleted_at IS NULL
+  AND NOT inline_image
+  AND (sqlc.narg(cursor_id)::uuid IS NULL OR id < sqlc.narg(cursor_id)::uuid)
+ORDER BY id DESC
+LIMIT sqlc.arg(limit_count)::int;
 
 -- name: ListArticleFilesByIDs :many
 SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image

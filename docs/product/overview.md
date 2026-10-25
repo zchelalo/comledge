@@ -16,6 +16,8 @@ architectural option and is not part of the current data model.
   Confidential.
 - A **section** organizes navigation independently from type and level.
 - An **article file** is a private attachment whose access follows its article.
+- An **article external link** is a labeled HTTPS reference to a resource hosted
+  elsewhere, such as a Drive folder; its access controls remain external.
 - An **article contributor** is a user who created, edited, or published article
   content; contribution credit remains even if permissions later change.
 - A **user profile** has a structured personal name. Users may update their own

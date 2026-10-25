@@ -4,10 +4,12 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/archive"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/confirmupload"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/create"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createexternallink"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createlevel"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createsection"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createtype"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/delete"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deleteexternallink"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletefile"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletelevel"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletesection"
@@ -29,6 +31,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticletypeacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreateoptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectory"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listexternallinks"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listfiles"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listlevels"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listoptions"
@@ -73,6 +76,9 @@ type UseCases struct {
 	ListFiles                 *listfiles.UseCase
 	GetFile                   *getfile.UseCase
 	DeleteFile                *deletefile.UseCase
+	ListExternalLinks         *listexternallinks.UseCase
+	CreateExternalLink        *createexternallink.UseCase
+	DeleteExternalLink        *deleteexternallink.UseCase
 	ReassignOwner             *reassignowner.UseCase
 	CreateType                *createtype.UseCase
 	GetType                   *gettype.UseCase

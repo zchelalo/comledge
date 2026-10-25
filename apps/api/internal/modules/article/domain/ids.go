@@ -12,6 +12,8 @@ type (
 	UserID         struct{ value uuid.UUID }
 	RoleID         struct{ value uuid.UUID }
 	ArticleFileID  struct{ value uuid.UUID }
+
+	ArticleExternalLinkID struct{ value uuid.UUID }
 )
 
 func newID(value uuid.UUID, invalid error) (uuid.UUID, error) {
@@ -66,21 +68,28 @@ func NewArticleFileID(value uuid.UUID) (ArticleFileID, error) {
 	return ArticleFileID{value}, err
 }
 
-func (id ArticleID) UUID() uuid.UUID      { return id.value }
-func (id ArticleID) String() string       { return id.value.String() }
-func (id VersionID) UUID() uuid.UUID      { return id.value }
-func (id VersionID) String() string       { return id.value.String() }
-func (id SectionID) UUID() uuid.UUID      { return id.value }
-func (id SectionID) String() string       { return id.value.String() }
-func (id ArticleTypeID) UUID() uuid.UUID  { return id.value }
-func (id ArticleTypeID) String() string   { return id.value.String() }
-func (id ArticleLevelID) UUID() uuid.UUID { return id.value }
-func (id ArticleLevelID) String() string  { return id.value.String() }
-func (id PermissionID) UUID() uuid.UUID   { return id.value }
-func (id PermissionID) String() string    { return id.value.String() }
-func (id UserID) UUID() uuid.UUID         { return id.value }
-func (id UserID) String() string          { return id.value.String() }
-func (id RoleID) UUID() uuid.UUID         { return id.value }
-func (id RoleID) String() string          { return id.value.String() }
-func (id ArticleFileID) UUID() uuid.UUID  { return id.value }
-func (id ArticleFileID) String() string   { return id.value.String() }
+func NewArticleExternalLinkID(value uuid.UUID) (ArticleExternalLinkID, error) {
+	value, err := newID(value, ErrInvalidArticleExternalLinkID)
+	return ArticleExternalLinkID{value}, err
+}
+
+func (id ArticleID) UUID() uuid.UUID             { return id.value }
+func (id ArticleID) String() string              { return id.value.String() }
+func (id VersionID) UUID() uuid.UUID             { return id.value }
+func (id VersionID) String() string              { return id.value.String() }
+func (id SectionID) UUID() uuid.UUID             { return id.value }
+func (id SectionID) String() string              { return id.value.String() }
+func (id ArticleTypeID) UUID() uuid.UUID         { return id.value }
+func (id ArticleTypeID) String() string          { return id.value.String() }
+func (id ArticleLevelID) UUID() uuid.UUID        { return id.value }
+func (id ArticleLevelID) String() string         { return id.value.String() }
+func (id PermissionID) UUID() uuid.UUID          { return id.value }
+func (id PermissionID) String() string           { return id.value.String() }
+func (id UserID) UUID() uuid.UUID                { return id.value }
+func (id UserID) String() string                 { return id.value.String() }
+func (id RoleID) UUID() uuid.UUID                { return id.value }
+func (id RoleID) String() string                 { return id.value.String() }
+func (id ArticleFileID) UUID() uuid.UUID         { return id.value }
+func (id ArticleFileID) String() string          { return id.value.String() }
+func (id ArticleExternalLinkID) UUID() uuid.UUID { return id.value }
+func (id ArticleExternalLinkID) String() string  { return id.value.String() }

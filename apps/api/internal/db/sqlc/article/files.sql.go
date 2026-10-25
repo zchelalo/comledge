@@ -109,21 +109,28 @@ func (q *Queries) GetArticleFileByIDForUpdate(ctx context.Context, id uuid.UUID)
 	return i, err
 }
 
-const listArticleFiles = `-- name: ListArticleFiles :many
+const listArticleAttachments = `-- name: ListArticleAttachments :many
 SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
 FROM article_files
-WHERE article_id = $1 AND status = 'available' AND deleted_at IS NULL
-ORDER BY created_at DESC, id DESC
-LIMIT $2
+WHERE article_id = $1
+  AND status = 'available'
+  AND deleted_at IS NULL
+  AND NOT inline_image
+  AND ($2::uuid IS NULL OR id < $2::uuid)
+ORDER BY id DESC
+LIMIT $3::int
 `
 
-type ListArticleFilesParams struct {
-	ArticleID uuid.UUID `json:"article_id"`
-	Limit     int32     `json:"limit"`
+type ListArticleAttachmentsParams struct {
+	ArticleID  uuid.UUID  `json:"article_id"`
+	CursorID   *uuid.UUID `json:"cursor_id"`
+	LimitCount int32      `json:"limit_count"`
 }
 
-func (q *Queries) ListArticleFiles(ctx context.Context, arg ListArticleFilesParams) ([]ArticleFile, error) {
-	rows, err := q.db.Query(ctx, listArticleFiles, arg.ArticleID, arg.Limit)
+// Only normal attachments are listed. Inline editor images are resolved
+// individually and must not appear in the article resources section.
+func (q *Queries) ListArticleAttachments(ctx context.Context, arg ListArticleAttachmentsParams) ([]ArticleFile, error) {
+	rows, err := q.db.Query(ctx, listArticleAttachments, arg.ArticleID, arg.CursorID, arg.LimitCount)
 	if err != nil {
 		return nil, err
 	}

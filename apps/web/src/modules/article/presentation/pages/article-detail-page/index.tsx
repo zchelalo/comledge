@@ -34,6 +34,7 @@ import {
   replaceArticleTempImages,
   replaceKnownArticleTempImages,
 } from '@/modules/article/presentation/components/article-form'
+import { ArticleResources } from '@/modules/article/presentation/components/article-resources'
 import {
   CatalogACLEditor,
   emptyCatalogACLDraft,
@@ -685,6 +686,7 @@ export function ArticleDetailPage() {
           }}
         />
       </article>
+      <ArticleResources articleId={detail.article.id} canEdit={editable} />
       {detail.capabilities.includes('article.manage_permissions') ? (
         <section className={styles.acl}>
           <CatalogACLEditor

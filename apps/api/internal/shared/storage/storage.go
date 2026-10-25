@@ -30,6 +30,7 @@ type Storage interface {
 		key string,
 		expires time.Duration,
 		useInternalEndpoint bool,
+		downloadName string,
 	) (string, time.Time, error)
 	Stat(ctx context.Context, key string) (ObjectInfo, bool, error)
 	Exists(ctx context.Context, key string) (bool, error)

@@ -187,6 +187,35 @@ be deleted and returns an `article_file_referenced` conflict. Unconfirmed
 uploads older than the configured TTL are marked as errors and removed by the
 cleanup worker.
 
+The upload limit is selected from the persisted classification, never from a
+second client declaration: inline editor images keep the image limit, while
+normal attachments use the attachment limit (25 MiB by default). Request and
+confirmation validate the same limit, and confirmation still measures the real
+object. Article detail reads expose the effective attachment limit so the client
+rejects oversized files with the same value the API enforces. Attachments accept an explicit allowlist of passive document and image
+formats (PDF, Office/OpenDocument documents, plain text, CSV, Markdown, and the
+supported raster images); active formats such as HTML, SVG, and executables are
+rejected. The attachment list is paginated, excludes inline editor images, and
+is shown below the article content. Attachment downloads are signed with a
+download disposition, while inline images keep their inline rendering. The
+article detail page offers upload, download, and removal after the article has
+been created; the idempotent creation flow never carries local binaries or
+signed URLs.
+
+## External resource links
+
+An article may also reference external resources, such as a Google Drive folder,
+as a separate list from its body links. External links belong to the article,
+not to a version, so editing, publishing, or restoring text does not duplicate
+them. Each link stores a required label and an HTTPS URL, is created by an
+authenticated actor, and is soft-deleted. Listing requires `article.view`;
+creating and deleting additionally require `article.edit`. The API validates and
+normalizes the URL, rejects embedded credentials and non-HTTPS schemes, and
+records create and delete as audit events in the same transaction as the
+mutation. Links are opened in a new tab with `rel="noopener noreferrer"`.
+Comledge does not store, download, or enforce access to the remote resource;
+its permissions remain owned by the external service.
+
 Editors insert images from the toolbar. An image node stores the internal
 attachment in `attrs.file_id` and its alternative text in `attrs.alt`; signed
 download URLs and local `blob:` previews are used only for rendering and are

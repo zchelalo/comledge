@@ -74,6 +74,33 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 
 vi.mock('@/modules/article/application/articles', () => ({
+  downloadArticleAttachment: vi.fn(),
+  useArticleAttachmentsQuery: () => ({
+    data: { pages: [] },
+    fetchNextPage: vi.fn(),
+    hasNextPage: false,
+    isError: false,
+    isFetchingNextPage: false,
+    isLoading: false,
+    refetch: vi.fn(),
+  }),
+  useArticleExternalLinksQuery: () => ({
+    data: { pages: [] },
+    fetchNextPage: vi.fn(),
+    hasNextPage: false,
+    isError: false,
+    isFetchingNextPage: false,
+    isLoading: false,
+    refetch: vi.fn(),
+  }),
+  useCreateArticleExternalLinkMutation: () => ({
+    isPending: false,
+    mutateAsync: vi.fn(),
+  }),
+  useDeleteArticleExternalLinkMutation: () => ({
+    isPending: false,
+    mutateAsync: vi.fn(),
+  }),
   downloadArticle: vi.fn(),
   downloadMarkdownArticle: vi.fn(),
   useArchiveArticleMutation: () => ({ mutateAsync: vi.fn() }),

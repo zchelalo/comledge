@@ -178,6 +178,16 @@ type ArticleCreationAttempt struct {
 	ResultSnapshot json.RawMessage    `json:"result_snapshot"`
 }
 
+type ArticleExternalLink struct {
+	ID        uuid.UUID          `json:"id"`
+	ArticleID uuid.UUID          `json:"article_id"`
+	Label     string             `json:"label"`
+	Url       string             `json:"url"`
+	CreatedBy uuid.UUID          `json:"created_by"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+}
+
 type ArticleFile struct {
 	ID              uuid.UUID               `json:"id"`
 	ArticleID       uuid.UUID               `json:"article_id"`

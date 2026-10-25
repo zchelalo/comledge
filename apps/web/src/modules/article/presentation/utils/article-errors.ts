@@ -22,6 +22,21 @@ export function articleErrorMessageKey(error: unknown) {
     case 'article_type_not_found':
     case 'section_not_found':
       return 'articles.feedback.notFound'
+    case 'invalid_external_link_label':
+      return 'articles.resources.links.invalidLabel'
+    case 'invalid_external_link_url':
+      return 'articles.resources.links.invalidUrl'
+    case 'article_external_link_not_found':
+      return 'articles.resources.links.notFound'
+    case 'article_file_referenced':
+      return 'articles.resources.files.referenced'
+    case 'invalid_file_size':
+      return 'articles.resources.files.invalidSize'
+    case 'invalid_mime_type':
+      return 'articles.resources.files.invalidType'
+    case 'article_file_not_ready':
+    case 'article_file_not_found':
+      return 'articles.resources.files.uploadFailed'
     default:
       return 'articles.feedback.requestFailed'
   }

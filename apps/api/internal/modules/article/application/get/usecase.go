@@ -14,13 +14,14 @@ import (
 )
 
 type UseCase struct {
-	articles     ports.ArticleStore
-	versions     ports.VersionStore
-	catalog      ports.CatalogStore
-	contributors ports.ContributorStore
-	sections     ports.SectionPathStore
-	authorizer   *authorize.Checker
-	clock        clock.Clock
+	articles           ports.ArticleStore
+	versions           ports.VersionStore
+	catalog            ports.CatalogStore
+	contributors       ports.ContributorStore
+	sections           ports.SectionPathStore
+	authorizer         *authorize.Checker
+	attachmentMaxBytes int64
+	clock              clock.Clock
 }
 
 func New(
@@ -30,29 +31,32 @@ func New(
 	contributors ports.ContributorStore,
 	sections ports.SectionPathStore,
 	authorizer *authorize.Checker,
+	attachmentMaxBytes int64,
 	clock clock.Clock,
 ) *UseCase {
 	return &UseCase{
-		articles:     articles,
-		versions:     versions,
-		catalog:      catalog,
-		contributors: contributors,
-		sections:     sections,
-		authorizer:   authorizer,
-		clock:        clock,
+		articles:           articles,
+		versions:           versions,
+		catalog:            catalog,
+		contributors:       contributors,
+		sections:           sections,
+		authorizer:         authorizer,
+		attachmentMaxBytes: attachmentMaxBytes,
+		clock:              clock,
 	}
 }
 
 type Result struct {
-	Article           domain.Article
-	Version           domain.Version
-	Contributors      []domain.Contributor
-	ContributorLabels map[domain.UserID]string
-	OwnerLabel        string
-	ArticleType       domain.ArticleType
-	ArticleLevel      domain.ArticleLevel
-	SectionPath       []domain.Section
-	Capabilities      []string
+	Article            domain.Article
+	Version            domain.Version
+	Contributors       []domain.Contributor
+	ContributorLabels  map[domain.UserID]string
+	OwnerLabel         string
+	ArticleType        domain.ArticleType
+	ArticleLevel       domain.ArticleLevel
+	SectionPath        []domain.Section
+	Capabilities       []string
+	AttachmentMaxBytes int64
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
@@ -161,15 +165,16 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		}
 	}
 	return Result{
-		Article:           article,
-		Version:           version,
-		Contributors:      contributors,
-		ContributorLabels: labels,
-		OwnerLabel:        labels[article.OwnerID()],
-		ArticleType:       articleType,
-		ArticleLevel:      articleLevel,
-		SectionPath:       sectionPath,
-		Capabilities:      capabilities,
+		Article:            article,
+		Version:            version,
+		Contributors:       contributors,
+		ContributorLabels:  labels,
+		OwnerLabel:         labels[article.OwnerID()],
+		ArticleType:        articleType,
+		ArticleLevel:       articleLevel,
+		SectionPath:        sectionPath,
+		Capabilities:       capabilities,
+		AttachmentMaxBytes: uc.attachmentMaxBytes,
 	}, nil
 }
 

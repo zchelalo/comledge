@@ -1,6 +1,9 @@
+import { z } from 'zod'
 import {
   type ArticleContentBase,
   type ArticleContentInput,
+  type ArticleExternalLink,
+  type ArticleExternalLinkInput,
   type ArticleFile,
   type ArticleFileUploadInput,
   type ArticleInput,
@@ -10,6 +13,7 @@ import {
   type ArticleTypeInput,
   type ArticleUpload,
   articleDetailSchema,
+  articleExternalLinkSchema,
   articleFileSchema,
   articleLevelSchema,
   articleListItemSchema,
@@ -104,6 +108,59 @@ export const articleApi = {
       path: '/api/v1/articles',
     })
     return parseArticleMutation(envelope.data)
+  },
+  async listArticleAttachments(
+    articleId: string,
+    options: { cursor?: string; limit: number },
+    signal?: AbortSignal,
+  ) {
+    const search = new URLSearchParams({ limit: String(options.limit) })
+    if (options.cursor) search.set('cursor', options.cursor)
+    const envelope = await apiRequest<unknown, CursorMeta>({
+      path: `/api/v1/articles/${articleId}/files?${search.toString()}`,
+      signal,
+    })
+    const meta: CursorMeta = envelope.meta ?? {}
+    return {
+      files: z.array(articleFileSchema).parse(envelope.data),
+      meta,
+    }
+  },
+  async listArticleExternalLinks(
+    articleId: string,
+    options: { cursor?: string; limit: number },
+    signal?: AbortSignal,
+  ) {
+    const search = new URLSearchParams({ limit: String(options.limit) })
+    if (options.cursor) search.set('cursor', options.cursor)
+    const envelope = await apiRequest<{ external_links: unknown }, CursorMeta>({
+      path: `/api/v1/articles/${articleId}/external-links?${search.toString()}`,
+      signal,
+    })
+    const meta: CursorMeta = envelope.meta ?? {}
+    return {
+      links: z
+        .array(articleExternalLinkSchema)
+        .parse(envelope.data?.external_links),
+      meta,
+    }
+  },
+  async createArticleExternalLink(
+    articleId: string,
+    input: ArticleExternalLinkInput,
+  ): Promise<ArticleExternalLink> {
+    const envelope = await apiRequest<{ external_link: unknown }>({
+      body: input,
+      method: 'POST',
+      path: `/api/v1/articles/${articleId}/external-links`,
+    })
+    return articleExternalLinkSchema.parse(envelope.data?.external_link)
+  },
+  async deleteArticleExternalLink(articleId: string, linkId: string) {
+    await apiRequest({
+      method: 'DELETE',
+      path: `/api/v1/articles/${articleId}/external-links/${linkId}`,
+    })
   },
   async requestArticleFileUpload(
     articleId: string,

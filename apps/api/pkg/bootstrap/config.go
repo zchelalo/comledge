@@ -58,6 +58,7 @@ type Config struct {
 	StorageUploadURLTTL      time.Duration
 	StorageDownloadURLTTL    time.Duration
 	StorageMaxUploadBytes    int64
+	AttachmentMaxBytes       int64
 	AbandonedUploadTTL       time.Duration
 	InlineImageOrphanTTL     time.Duration
 	AbandonedPollInterval    time.Duration
@@ -82,6 +83,7 @@ func LoadConfig(dotenvPath string) (Config, error) {
 			"STORAGE_UPLOAD_URL_TTL":         "15m",
 			"STORAGE_DOWNLOAD_URL_TTL":       "15m",
 			"STORAGE_MAX_UPLOAD_BYTES":       10485760,
+			"ARTICLE_ATTACHMENT_MAX_BYTES":   26214400,
 			"ABANDONED_UPLOAD_TTL":           "1h",
 			"INLINE_IMAGE_ORPHAN_TTL":        "168h",
 			"ABANDONED_UPLOAD_POLL_INTERVAL": "1m",
@@ -215,7 +217,9 @@ func LoadConfig(dotenvPath string) (Config, error) {
 			loadErr = err
 			return
 		}
-		if k.Int64("STORAGE_MAX_UPLOAD_BYTES") <= 0 || k.Int("ABANDONED_UPLOAD_BATCH_SIZE") <= 0 {
+		if k.Int64("STORAGE_MAX_UPLOAD_BYTES") <= 0 ||
+			k.Int64("ARTICLE_ATTACHMENT_MAX_BYTES") <= 0 ||
+			k.Int("ABANDONED_UPLOAD_BATCH_SIZE") <= 0 {
 			loadErr = fmt.Errorf("storage upload limits must be greater than zero")
 			return
 		}
@@ -270,6 +274,7 @@ func LoadConfig(dotenvPath string) (Config, error) {
 			StorageUploadURLTTL:      storageUploadTTL,
 			StorageDownloadURLTTL:    storageDownloadTTL,
 			StorageMaxUploadBytes:    k.Int64("STORAGE_MAX_UPLOAD_BYTES"),
+			AttachmentMaxBytes:       k.Int64("ARTICLE_ATTACHMENT_MAX_BYTES"),
 			AbandonedUploadTTL:       abandonedTTL,
 			InlineImageOrphanTTL:     inlineImageOrphanTTL,
 			AbandonedPollInterval:    abandonedPollInterval,

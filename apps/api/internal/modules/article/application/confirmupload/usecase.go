@@ -33,21 +33,23 @@ type Result struct {
 }
 
 type UseCase struct {
-	downloadTTL  time.Duration
-	maxBytes     int64
-	articles     ports.ArticleStore
-	files        ports.FileStore
-	catalog      ports.CatalogStore
-	authorizer   *authorize.Checker
-	storage      sharedstorage.Storage
-	audit        ports.AuditAppender
-	transactions tx.Manager
-	clock        clock.Clock
+	downloadTTL         time.Duration
+	inlineImageMaxBytes int64
+	attachmentMaxBytes  int64
+	articles            ports.ArticleStore
+	files               ports.FileStore
+	catalog             ports.CatalogStore
+	authorizer          *authorize.Checker
+	storage             sharedstorage.Storage
+	audit               ports.AuditAppender
+	transactions        tx.Manager
+	clock               clock.Clock
 }
 
 func New(
 	downloadTTL time.Duration,
-	maxBytes int64,
+	inlineImageMaxBytes int64,
+	attachmentMaxBytes int64,
 	articles ports.ArticleStore,
 	files ports.FileStore,
 	catalog ports.CatalogStore,
@@ -58,16 +60,17 @@ func New(
 	clock clock.Clock,
 ) *UseCase {
 	return &UseCase{
-		downloadTTL:  downloadTTL,
-		maxBytes:     maxBytes,
-		articles:     articles,
-		files:        files,
-		catalog:      catalog,
-		authorizer:   authorizer,
-		storage:      storage,
-		audit:        audit,
-		transactions: transactions,
-		clock:        clock,
+		downloadTTL:         downloadTTL,
+		inlineImageMaxBytes: inlineImageMaxBytes,
+		attachmentMaxBytes:  attachmentMaxBytes,
+		articles:            articles,
+		files:               files,
+		catalog:             catalog,
+		authorizer:          authorizer,
+		storage:             storage,
+		audit:               audit,
+		transactions:        transactions,
+		clock:               clock,
 	}
 }
 
@@ -174,11 +177,16 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 	}
 	result := Result{File: file}
 	if file.Status() == enums.ArticleFileStatusAvailable {
+		downloadName := ""
+		if !file.InlineImage() {
+			downloadName = file.OriginalName()
+		}
 		result.DownloadURL, result.ExpiresAt, err = useCase.storage.PresignDownload(
 			ctx,
 			file.StoragePath(),
 			useCase.downloadTTL,
 			false,
+			downloadName,
 		)
 	}
 	if err != nil {
@@ -235,7 +243,11 @@ func (useCase *UseCase) inspectAvailableObject(
 	if !exists {
 		return sharedstorage.ObjectInfo{}, ports.ErrArticleFileNotReady
 	}
-	if info.Size <= 0 || info.Size > useCase.maxBytes {
+	maxBytes := useCase.attachmentMaxBytes
+	if file.InlineImage() {
+		maxBytes = useCase.inlineImageMaxBytes
+	}
+	if info.Size <= 0 || info.Size > maxBytes {
 		return info, filecommon.ErrInvalidFileSize
 	}
 	return info, nil
