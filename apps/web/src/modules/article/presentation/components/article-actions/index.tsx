@@ -2,6 +2,8 @@ import {
   Archive,
   Download,
   FileUp,
+  Link2,
+  Paperclip,
   Send,
   Trash2,
   UserRoundCog,
@@ -45,6 +47,8 @@ export function ArticleActions({
   slug,
   title,
   onArchive,
+  onAttachFile,
+  onAttachLink,
   onDelete,
   onImport,
   onOwnerUpdated,
@@ -59,6 +63,8 @@ export function ArticleActions({
   slug: string
   title: string
   onArchive: () => Promise<void>
+  onAttachFile?: () => void
+  onAttachLink?: () => void
   onDelete: () => Promise<void>
   onImport?: () => void
   onOwnerUpdated: () => Promise<unknown>
@@ -70,7 +76,15 @@ export function ArticleActions({
   const [name, setName] = useState('')
   const [pendingExport, setPendingExport] = useState(false)
   const can = articleActionVisibility(capabilities, hasDraft)
-  const hasAnyAction = Object.values(can).some(Boolean) || Boolean(onImport)
+  const canAttachFile =
+    capabilities.includes('article.edit') && Boolean(onAttachFile)
+  const canAttachLink =
+    capabilities.includes('article.edit') && Boolean(onAttachLink)
+  const hasAnyAction =
+    Object.values(can).some(Boolean) ||
+    Boolean(onImport) ||
+    canAttachFile ||
+    canAttachLink
   const exportServer = async (format: 'pdf' | 'plain_text') => {
     try {
       setPendingExport(true)
@@ -85,6 +99,16 @@ export function ArticleActions({
     <>
       {hasAnyAction ? (
         <RowActionsMenu label={t('articles.actions.more')}>
+          {canAttachFile ? (
+            <button type='button' onClick={onAttachFile}>
+              <Paperclip /> {t('articles.actions.attachFile')}
+            </button>
+          ) : null}
+          {canAttachLink ? (
+            <button type='button' onClick={onAttachLink}>
+              <Link2 /> {t('articles.actions.attachLink')}
+            </button>
+          ) : null}
           {can.export ? (
             <>
               <button

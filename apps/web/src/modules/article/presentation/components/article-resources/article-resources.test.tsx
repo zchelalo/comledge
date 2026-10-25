@@ -49,6 +49,9 @@ describe('ArticleResources', () => {
   let roots: Root[] = []
 
   beforeEach(async () => {
+    ;(
+      globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true
     await i18n.changeLanguage('es')
     state.files = [
       {
@@ -88,17 +91,46 @@ describe('ArticleResources', () => {
     expect(view.container.textContent).toContain('manual.pdf')
     expect(view.container.textContent).toContain('Carpeta de Drive')
     expect(view.container.textContent).toContain('drive.google.com')
-    expect(view.container.textContent).not.toContain('Adjuntar archivo')
-    expect(view.container.textContent).not.toContain('Agregar enlace')
+    expect(
+      view.container.querySelector('button[aria-label="Adjuntar archivo"]'),
+    ).toBeNull()
+    expect(
+      view.container.querySelector('button[aria-label="Adjuntar enlace"]'),
+    ).toBeNull()
     expect(
       view.container.querySelector('button[aria-label^="Eliminar"]'),
     ).toBeNull()
   })
 
-  it('offers upload and link forms to an editor', async () => {
+  it('offers add controls and the link modal to an editor', async () => {
     const view = await render(true)
     roots.push(view.root)
-    expect(view.container.textContent).toContain('Adjuntar archivo')
-    expect(view.container.textContent).toContain('Agregar enlace')
+    const addLink = view.container.querySelector(
+      'button[aria-label="Adjuntar enlace"]',
+    ) as HTMLButtonElement
+    expect(
+      view.container.querySelector('button[aria-label="Adjuntar archivo"]'),
+    ).not.toBeNull()
+    expect(addLink).not.toBeNull()
+
+    await act(async () => addLink.click())
+
+    expect(document.body.textContent).toContain('Adjuntar enlace')
+    expect(
+      document.body.querySelector('input[id$="-link-label"]'),
+    ).not.toBeNull()
+    expect(document.body.querySelector('input[id$="-link-url"]')).not.toBeNull()
+  })
+
+  it('shows the empty state instead of an error without attachments', async () => {
+    state.files = []
+    const view = await render(false)
+    roots.push(view.root)
+    expect(view.container.textContent).toContain(
+      'Este artículo todavía no tiene archivos adjuntos.',
+    )
+    expect(view.container.textContent).not.toContain(
+      'No se pudieron cargar los recursos.',
+    )
   })
 })

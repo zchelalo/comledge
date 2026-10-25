@@ -34,7 +34,10 @@ import {
   replaceArticleTempImages,
   replaceKnownArticleTempImages,
 } from '@/modules/article/presentation/components/article-form'
-import { ArticleResources } from '@/modules/article/presentation/components/article-resources'
+import {
+  ArticleResources,
+  type ArticleResourcesHandle,
+} from '@/modules/article/presentation/components/article-resources'
 import {
   CatalogACLEditor,
   emptyCatalogACLDraft,
@@ -125,6 +128,7 @@ export function ArticleDetailPage() {
   const uploadedRef = useRef<Record<string, string>>({})
   const editorRef = useRef<RichTextEditorHandle>(null)
   const articleRef = useRef<HTMLElement>(null)
+  const resourcesRef = useRef<ArticleResourcesHandle>(null)
   const saveDockRef = useRef<HTMLDivElement>(null)
   const appliedDockOffsetRef = useRef(0)
   const clampedClass = styles.saveDockClamped
@@ -621,6 +625,14 @@ export function ArticleDetailPage() {
               markdown={markdown}
               slug={detail.article.slug}
               title={title || detail.version.title}
+              onAttachFile={
+                editable
+                  ? () => resourcesRef.current?.focusAttachments()
+                  : undefined
+              }
+              onAttachLink={
+                editable ? () => resourcesRef.current?.focusLinks() : undefined
+              }
               onPublish={() =>
                 submit(publishCurrent, t('articles.feedback.published'))
               }
@@ -686,7 +698,11 @@ export function ArticleDetailPage() {
           }}
         />
       </article>
-      <ArticleResources articleId={detail.article.id} canEdit={editable} />
+      <ArticleResources
+        ref={resourcesRef}
+        articleId={detail.article.id}
+        canEdit={editable}
+      />
       {detail.capabilities.includes('article.manage_permissions') ? (
         <section className={styles.acl}>
           <CatalogACLEditor

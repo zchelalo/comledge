@@ -4,7 +4,6 @@ import {
   FileImage,
   FileSpreadsheet,
   FileText,
-  Paperclip,
   Plus,
   Presentation,
   RefreshCw,
@@ -13,7 +12,10 @@ import {
 import {
   type ChangeEvent,
   type FormEvent,
+  forwardRef,
+  useEffect,
   useId,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -76,18 +78,44 @@ function linkHost(value: string) {
   }
 }
 
-export function ArticleResources({
-  articleId,
-  canEdit,
-  maxAttachmentBytes = ARTICLE_ATTACHMENT_MAX_BYTES,
-}: {
+function revealResource(
+  panel: HTMLElement | null,
+  control: HTMLButtonElement | null,
+) {
+  const reduceMotion =
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  control?.focus({ preventScroll: true })
+  panel?.scrollIntoView({
+    behavior: reduceMotion ? 'auto' : 'smooth',
+    block: 'start',
+  })
+}
+
+export type ArticleResourcesHandle = {
+  focusAttachments: () => void
+  focusLinks: () => void
+}
+
+type ArticleResourcesProps = {
   articleId: string
   canEdit: boolean
   maxAttachmentBytes?: number
-}) {
+}
+
+export const ArticleResources = forwardRef<
+  ArticleResourcesHandle,
+  ArticleResourcesProps
+>(function ArticleResources(
+  { articleId, canEdit, maxAttachmentBytes = ARTICLE_ATTACHMENT_MAX_BYTES },
+  ref,
+) {
   const { i18n, t } = useTranslation(Namespace.Article)
   const headingId = useId()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const fileSectionRef = useRef<HTMLElement>(null)
+  const linkSectionRef = useRef<HTMLElement>(null)
+  const fileAddRef = useRef<HTMLButtonElement>(null)
+  const linkAddRef = useRef<HTMLButtonElement>(null)
   const attachments = useArticleAttachmentsQuery(articleId)
   const links = useArticleExternalLinksQuery(articleId)
   const createLink = useCreateArticleExternalLinkMutation(articleId)
@@ -102,6 +130,7 @@ export function ArticleResources({
   const [linkToDelete, setLinkToDelete] = useState<ArticleExternalLink | null>(
     null,
   )
+  const [linkModalOpen, setLinkModalOpen] = useState(false)
   const [linkLabel, setLinkLabel] = useState('')
   const [linkURL, setLinkURL] = useState('')
   const [linkError, setLinkError] = useState<string | null>(null)
@@ -115,6 +144,21 @@ export function ArticleResources({
     [links.data],
   )
   const maxLabel = attachmentMaxLabel(maxAttachmentBytes, i18n.language)
+
+  useEffect(() => {
+    if (!linkModalOpen) return
+    const timer = window.setTimeout(() => {
+      document.getElementById(`${headingId}-link-label`)?.focus()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [headingId, linkModalOpen])
+
+  useImperativeHandle(ref, () => ({
+    focusAttachments: () =>
+      revealResource(fileSectionRef.current, fileAddRef.current),
+    focusLinks: () =>
+      revealResource(linkSectionRef.current, linkAddRef.current),
+  }))
 
   const completeUpload = async () => {
     setPending(null)
@@ -249,6 +293,8 @@ export function ArticleResources({
       await createLink.mutateAsync({ label: linkLabel, url: linkURL })
       setLinkLabel('')
       setLinkURL('')
+      setLinkError(null)
+      setLinkModalOpen(false)
       toast.success(t('articles.resources.links.created'))
     } catch (error) {
       setLinkError(t(articleErrorMessageKey(error)))
@@ -290,6 +336,7 @@ export function ArticleResources({
       </header>
       <div className={styles.grid}>
         <section
+          ref={fileSectionRef}
           className={styles.panel}
           aria-labelledby={`${headingId}-files`}
         >
@@ -303,12 +350,15 @@ export function ArticleResources({
             </Title>
             {canEdit ? (
               <Button
-                appearance='outlined'
+                ref={fileAddRef}
+                className={styles.addButton}
+                variant='ghost'
+                aria-label={t('articles.resources.files.upload')}
+                title={t('articles.resources.files.upload')}
                 disabled={uploading || Boolean(pending)}
                 onClick={() => fileInputRef.current?.click()}
               >
-                <Paperclip size={16} aria-hidden='true' />
-                {t('articles.resources.files.upload')}
+                <Plus aria-hidden='true' />
               </Button>
             ) : null}
           </div>
@@ -437,6 +487,7 @@ export function ArticleResources({
           ) : null}
         </section>
         <section
+          ref={linkSectionRef}
           className={styles.panel}
           aria-labelledby={`${headingId}-links`}
         >
@@ -448,6 +499,21 @@ export function ArticleResources({
             >
               {t('articles.resources.links.title')}
             </Title>
+            {canEdit ? (
+              <Button
+                ref={linkAddRef}
+                className={styles.addButton}
+                variant='ghost'
+                aria-label={t('articles.resources.links.attach')}
+                title={t('articles.resources.links.attach')}
+                onClick={() => {
+                  setLinkError(null)
+                  setLinkModalOpen(true)
+                }}
+              >
+                <Plus aria-hidden='true' />
+              </Button>
+            ) : null}
           </div>
           {links.isLoading ? (
             <Text className={styles.empty}>
@@ -522,48 +588,62 @@ export function ArticleResources({
               {t('articles.resources.loadMore')}
             </Button>
           ) : null}
-          {canEdit ? (
-            <form className={styles.form} onSubmit={submitLink}>
-              <div className={styles.field}>
-                <Label htmlFor={`${headingId}-link-label`}>
-                  {t('articles.resources.links.label')}
-                </Label>
-                <InputText
-                  id={`${headingId}-link-label`}
-                  maxLength={200}
-                  placeholder={t('articles.resources.links.labelPlaceholder')}
-                  value={linkLabel}
-                  onChange={(event) => setLinkLabel(event.target.value)}
-                />
-              </div>
-              <div className={styles.field}>
-                <Label htmlFor={`${headingId}-link-url`}>
-                  {t('articles.resources.links.url')}
-                </Label>
-                <InputText
-                  id={`${headingId}-link-url`}
-                  maxLength={2048}
-                  placeholder={t('articles.resources.links.urlPlaceholder')}
-                  type='url'
-                  value={linkURL}
-                  onChange={(event) => setLinkURL(event.target.value)}
-                />
-              </div>
-              {linkError ? (
-                <div className={styles.error} role='alert'>
-                  <Text>{linkError}</Text>
-                </div>
-              ) : null}
-              <div>
-                <Button type='submit' disabled={createLink.isPending}>
-                  <Plus size={16} aria-hidden='true' />
-                  {t('articles.resources.links.add')}
-                </Button>
-              </div>
-            </form>
-          ) : null}
         </section>
       </div>
+      <Dialog
+        open={linkModalOpen}
+        onClose={() => {
+          if (!createLink.isPending) setLinkModalOpen(false)
+        }}
+        title={t('articles.resources.links.dialogTitle')}
+        dismissible={!createLink.isPending}
+      >
+        <form className={styles.form} onSubmit={submitLink}>
+          <div className={styles.field}>
+            <Label htmlFor={`${headingId}-link-label`}>
+              {t('articles.resources.links.label')}
+            </Label>
+            <InputText
+              id={`${headingId}-link-label`}
+              maxLength={200}
+              placeholder={t('articles.resources.links.labelPlaceholder')}
+              value={linkLabel}
+              onChange={(event) => setLinkLabel(event.target.value)}
+            />
+          </div>
+          <div className={styles.field}>
+            <Label htmlFor={`${headingId}-link-url`}>
+              {t('articles.resources.links.url')}
+            </Label>
+            <InputText
+              id={`${headingId}-link-url`}
+              maxLength={2048}
+              placeholder={t('articles.resources.links.urlPlaceholder')}
+              type='url'
+              value={linkURL}
+              onChange={(event) => setLinkURL(event.target.value)}
+            />
+          </div>
+          {linkError ? (
+            <div className={styles.error} role='alert'>
+              <Text>{linkError}</Text>
+            </div>
+          ) : null}
+          <div className={styles.dialogActions}>
+            <Button
+              appearance='outlined'
+              disabled={createLink.isPending}
+              onClick={() => setLinkModalOpen(false)}
+            >
+              {t('articles.actions.cancel')}
+            </Button>
+            <Button type='submit' disabled={createLink.isPending}>
+              <Plus size={16} aria-hidden='true' />
+              {t('articles.resources.links.add')}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
       <Dialog
         open={fileToDelete !== null}
         onClose={() => setFileToDelete(null)}
@@ -618,4 +698,4 @@ export function ArticleResources({
       </Dialog>
     </section>
   )
-}
+})
