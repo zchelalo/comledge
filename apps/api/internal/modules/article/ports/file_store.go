@@ -16,7 +16,12 @@ type FileStore interface {
 		articleID domain.ArticleID,
 		ids []domain.ArticleFileID,
 	) ([]domain.ArticleFile, error)
-	ListByArticle(ctx context.Context, articleID domain.ArticleID, limit int32) ([]domain.ArticleFile, error)
+	ListByArticle(
+		ctx context.Context,
+		articleID domain.ArticleID,
+		cursor string,
+		limit int32,
+	) ([]domain.ArticleFile, string, error)
 	ListByArticleAndIDs(
 		ctx context.Context,
 		articleID domain.ArticleID,

@@ -1,0 +1,206 @@
+import { expect, type Page, test } from '@playwright/test'
+
+const now = '2026-09-19T10:00:00Z'
+const slug = 'resource-article'
+const articleId = 'article-resources'
+const admin = {
+  id: '01995ac1-bbe4-7ef2-a3c1-f718f3682a01',
+  email: 'admin@example.com',
+  first_name: 'Admin',
+  second_name: '',
+  first_last_name: 'User',
+  second_last_name: '',
+  display_name: 'Admin User',
+  created_at: now,
+  updated_at: now,
+}
+
+async function mockArticle(page: Page, capabilities: string[]) {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('comledge.web.language', 'es')
+  })
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/v1/users/me') {
+      await route.fulfill({ json: { data: { user: admin } } })
+      return
+    }
+    if (url.pathname === '/api/v1/users/me/capabilities') {
+      await route.fulfill({ json: { data: { capabilities: [] } } })
+      return
+    }
+    if (url.pathname === `/api/v1/articles/${slug}`) {
+      await route.fulfill({
+        json: {
+          data: {
+            article: {
+              id: articleId,
+              slug,
+              article_type_id: 'type-1',
+              article_level_id: 'level-1',
+              section_id: null,
+              created_by: admin.id,
+              owner_id: admin.id,
+              published_version_id: null,
+              draft_version_id: 'draft-1',
+              sort_order: 0,
+              created_at: now,
+              updated_at: now,
+            },
+            version: {
+              id: 'draft-1',
+              article_id: articleId,
+              version_number: 1,
+              revision: 1,
+              title: 'Recursos del artículo',
+              content_json: {
+                type: 'doc',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [
+                      { type: 'text', text: 'Contenido del artículo.' },
+                    ],
+                  },
+                ],
+              },
+              content_text: 'Contenido del artículo.',
+              status: 'draft',
+              created_by: admin.id,
+              last_updated_by: admin.id,
+              created_at: now,
+              updated_at: now,
+            },
+            article_type: {
+              id: 'type-1',
+              key: 'guide',
+              name: 'Guide',
+              description: '',
+              owner_can_edit: true,
+              owner_can_manage_permissions: true,
+              requires_publication: true,
+              created_at: now,
+              updated_at: now,
+            },
+            article_level: {
+              id: 'level-1',
+              key: 'internal',
+              name: 'Internal',
+              description: '',
+              sort_order: 10,
+              created_at: now,
+              updated_at: now,
+            },
+            section_path: [],
+            capabilities,
+            owner: { user_id: admin.id, display_name: admin.display_name },
+            contributors: [],
+          },
+        },
+      })
+      return
+    }
+    if (url.pathname === `/api/v1/articles/${articleId}/files`) {
+      await route.fulfill({
+        json: {
+          data: [
+            {
+              id: 'file-1',
+              article_id: articleId,
+              original_name: 'manual.pdf',
+              mime_type: 'application/pdf',
+              size_bytes: 2048,
+              status: 'available',
+              uploaded_by: admin.id,
+              uploaded_at: now,
+              created_at: now,
+            },
+          ],
+          meta: { page_size: 10 },
+        },
+      })
+      return
+    }
+    if (url.pathname === `/api/v1/articles/${articleId}/external-links`) {
+      await route.fulfill({
+        json: {
+          data: {
+            external_links: [
+              {
+                id: 'link-1',
+                article_id: articleId,
+                label: 'Carpeta de Drive',
+                url: 'https://drive.google.com/drive/folders/abc',
+                created_by: admin.id,
+                created_at: now,
+              },
+            ],
+          },
+          meta: { page_size: 10 },
+        },
+      })
+      return
+    }
+    await route.fallback()
+  })
+}
+
+test('a reader sees resources without modification controls', async ({
+  page,
+}) => {
+  await mockArticle(page, ['article.view'])
+  await page.goto(`/articles/${slug}`)
+
+  await expect(
+    page.getByRole('heading', { name: 'Archivos y enlaces' }),
+  ).toBeVisible()
+  await expect(page.getByText('manual.pdf')).toBeVisible()
+  await expect(
+    page.getByRole('link', {
+      name: 'Abrir Carpeta de Drive en una pestaña nueva',
+    }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Descargar manual.pdf' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Adjuntar archivo' }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Agregar enlace' }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Eliminar manual.pdf' }),
+  ).toHaveCount(0)
+})
+
+test('an editor can manage resources on a narrow viewport', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await mockArticle(page, ['article.view', 'article.edit'])
+  await page.goto(`/articles/${slug}`)
+
+  await expect(
+    page.getByRole('button', { name: 'Adjuntar archivo' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Agregar enlace' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Eliminar manual.pdf' }),
+  ).toBeVisible()
+  const link = page.getByRole('link', {
+    name: 'Abrir Carpeta de Drive en una pestaña nueva',
+  })
+  await expect(link).toHaveAttribute(
+    'href',
+    'https://drive.google.com/drive/folders/abc',
+  )
+  await expect(link).toHaveAttribute('target', '_blank')
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  )
+  expect(overflow).toBeLessThanOrEqual(1)
+})

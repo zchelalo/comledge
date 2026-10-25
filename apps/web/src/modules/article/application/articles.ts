@@ -1,5 +1,6 @@
 import {
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -11,6 +12,9 @@ import {
 import type {
   ArticleContentBase,
   ArticleContentInput,
+  ArticleExternalLink,
+  ArticleExternalLinkInput,
+  ArticleFile,
   ArticleInput,
   ArticleLevel,
   ArticleListOptions,
@@ -112,6 +116,87 @@ export async function resolveArticleImageUrl(
   const file = await articleApi.getArticleFile(articleId, fileId)
   if (!file.download_url) throw new Error('image unavailable')
   return file.download_url
+}
+
+export async function downloadArticleAttachment(
+  articleId: string,
+  fileId: string,
+) {
+  const file = await articleApi.getArticleFile(articleId, fileId)
+  if (!file.download_url) throw new Error('attachment unavailable')
+  const anchor = document.createElement('a')
+  anchor.href = file.download_url
+  anchor.rel = 'noopener noreferrer'
+  anchor.click()
+}
+
+export function articleAttachmentsQueryKey(articleId: string) {
+  return [...articlesQueryKey, 'attachments', articleId] as const
+}
+
+export function articleExternalLinksQueryKey(articleId: string) {
+  return [...articlesQueryKey, 'external-links', articleId] as const
+}
+
+export function useArticleAttachmentsQuery(articleId: string) {
+  return useInfiniteQuery<{ items: ArticleFile[]; nextCursor?: string }>({
+    enabled: Boolean(articleId),
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await articleApi.listArticleAttachments(
+        articleId,
+        { cursor: pageParam as string | undefined, limit: 10 },
+        signal,
+      )
+      return { items: page.files, nextCursor: page.meta.next_cursor }
+    },
+    queryKey: articleAttachmentsQueryKey(articleId),
+  })
+}
+
+export function useArticleExternalLinksQuery(articleId: string) {
+  return useInfiniteQuery<{
+    items: ArticleExternalLink[]
+    nextCursor?: string
+  }>({
+    enabled: Boolean(articleId),
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await articleApi.listArticleExternalLinks(
+        articleId,
+        { cursor: pageParam as string | undefined, limit: 10 },
+        signal,
+      )
+      return { items: page.links, nextCursor: page.meta.next_cursor }
+    },
+    queryKey: articleExternalLinksQueryKey(articleId),
+  })
+}
+
+export function useCreateArticleExternalLinkMutation(articleId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (input: ArticleExternalLinkInput) =>
+      articleApi.createArticleExternalLink(articleId, input),
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: articleExternalLinksQueryKey(articleId),
+      }),
+  })
+}
+
+export function useDeleteArticleExternalLinkMutation(articleId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (linkId: string) =>
+      articleApi.deleteArticleExternalLink(articleId, linkId),
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: articleExternalLinksQueryKey(articleId),
+      }),
+  })
 }
 
 export function useArticlesQuery(options: ArticleListOptions) {

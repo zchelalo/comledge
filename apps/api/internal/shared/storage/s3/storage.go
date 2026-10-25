@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
+	"path"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -107,18 +110,45 @@ func (storage *Storage) PresignDownload(
 	key string,
 	expires time.Duration,
 	useInternalEndpoint bool,
+	downloadName string,
 ) (string, time.Time, error) {
 	presigner := storage.publicPresigner
 	if useInternalEndpoint {
 		presigner = storage.internalPresigner
 	}
-	result, err := presigner.PresignGetObject(ctx, &s3.GetObjectInput{
+	input := &s3.GetObjectInput{
 		Bucket: aws.String(storage.bucket), Key: aws.String(key),
-	}, func(options *s3.PresignOptions) { options.Expires = expires })
+	}
+	if downloadName != "" {
+		input.ResponseContentDisposition = aws.String(attachmentDisposition(downloadName))
+	}
+	result, err := presigner.PresignGetObject(ctx, input, func(options *s3.PresignOptions) {
+		options.Expires = expires
+	})
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("presign get object: %w", err)
 	}
 	return result.URL, time.Now().UTC().Add(expires), nil
+}
+
+// attachmentDisposition forces a download and keeps a quoted ASCII fallback
+// alongside the UTF-8 name, because the signed query must remain header-safe.
+func attachmentDisposition(name string) string {
+	base := path.Base(strings.ReplaceAll(name, "\\", "/"))
+	if base == "." || base == "/" || strings.TrimSpace(base) == "" {
+		base = "download"
+	}
+	fallback := strings.Map(func(value rune) rune {
+		if value < 32 || value > 126 || value == '"' || value == '\\' {
+			return '_'
+		}
+		return value
+	}, base)
+	return fmt.Sprintf(
+		"attachment; filename=\"%s\"; filename*=UTF-8''%s",
+		fallback,
+		url.PathEscape(base),
+	)
 }
 
 func (storage *Storage) Exists(ctx context.Context, key string) (bool, error) {

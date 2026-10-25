@@ -57,6 +57,8 @@ func TestInlineImageReferenceNormalizationIntegration(t *testing.T) {
 	recentErrorFileID := inlineTestID(base, 8)
 	staleErrorFileID := inlineTestID(base, 9)
 	oldUpdatedFileID := inlineTestID(base, 10)
+	attachmentOneID := inlineTestID(base, 11)
+	attachmentTwoID := inlineTestID(base, 12)
 	unique := base.String()[24:]
 
 	// A valid reference in an uppercase, braced representation must be detected.
@@ -190,6 +192,22 @@ func TestInlineImageReferenceNormalizationIntegration(t *testing.T) {
 		}
 	}
 
+	for index, fileID := range []uuid.UUID{attachmentOneID, attachmentTwoID} {
+		if _, err := pool.Exec(
+			ctx,
+			`INSERT INTO article_files (id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, inline_image)
+			 VALUES ($1, $2, $3, $4, 'application/pdf', 10, 'available', 's3', $5, $6, false)`,
+			fileID,
+			articleID,
+			fmt.Sprintf("attachment-%d.pdf", index),
+			fmt.Sprintf("articles/it-attachment-%s-%d.pdf", unique, index),
+			userID,
+			uploadedAt,
+		); err != nil {
+			t.Fatalf("seed attachment file: %v", err)
+		}
+	}
+
 	article, err := domain.NewArticleID(articleID)
 	if err != nil {
 		t.Fatal(err)
@@ -244,6 +262,32 @@ func TestInlineImageReferenceNormalizationIntegration(t *testing.T) {
 	}
 	if len(first) != 1 || first[0].ID().UUID() != oldUpdatedFileID {
 		t.Fatalf("cleanup did not prefer the oldest retry attempt: %v", first)
+	}
+
+	firstAttachments, next, err := fileRepository.ListByArticle(ctx, article, "", 1)
+	if err != nil {
+		t.Fatalf("list first attachment page: %v", err)
+	}
+	if len(firstAttachments) != 1 ||
+		firstAttachments[0].ID().UUID() != attachmentTwoID {
+		t.Fatalf("first attachment page = %v, want %s", firstAttachments, attachmentTwoID)
+	}
+	if next == "" {
+		t.Fatal("first attachment page did not return a cursor")
+	}
+	secondAttachments, next, err := fileRepository.ListByArticle(ctx, article, next, 1)
+	if err != nil {
+		t.Fatalf("list second attachment page: %v", err)
+	}
+	if len(secondAttachments) != 1 ||
+		secondAttachments[0].ID().UUID() != attachmentOneID {
+		t.Fatalf("second attachment page = %v, want %s", secondAttachments, attachmentOneID)
+	}
+	if next != "" {
+		t.Fatalf(
+			"attachment pagination included inline images or non-available files; next cursor = %q",
+			next,
+		)
 	}
 }
 

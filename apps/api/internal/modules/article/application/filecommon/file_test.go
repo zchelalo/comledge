@@ -106,3 +106,39 @@ func TestIsInlineImageMimeType(t *testing.T) {
 		t.Fatal("unexpected inline image mime classification")
 	}
 }
+
+func TestValidateUploadAcceptsAttachmentAtLimit(t *testing.T) {
+	if err := ValidateUpload(
+		"report.pdf",
+		"application/pdf",
+		25*1024*1024,
+		25*1024*1024,
+	); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidateUploadRejectsOversizedAttachment(t *testing.T) {
+	err := ValidateUpload(
+		"report.pdf",
+		"application/pdf",
+		25*1024*1024+1,
+		25*1024*1024,
+	)
+	if !errors.Is(err, ErrInvalidFileSize) {
+		t.Fatalf("error = %v, want ErrInvalidFileSize", err)
+	}
+}
+
+func TestValidateUploadRejectsActiveContent(t *testing.T) {
+	for _, mimeType := range []string{"text/html", "image/svg+xml", "application/x-msdownload"} {
+		if err := ValidateUpload(
+			"resource",
+			mimeType,
+			10,
+			25*1024*1024,
+		); !errors.Is(err, ErrInvalidMimeType) {
+			t.Fatalf("mime %q error = %v, want ErrInvalidMimeType", mimeType, err)
+		}
+	}
+}

@@ -65,7 +65,11 @@
       "requiresPublication": "Requiere publicación",
       "requiresPublicationHelp": "El contenido debe completar el flujo de publicación."
     },
-    "table": { "name": "Nombre", "key": "Clave", "created": "Creado" },
+    "table": {
+      "name": "Nombre",
+      "key": "Clave",
+      "created": "Creado"
+    },
     "security": {
       "title": "Zona de peligro",
       "description": "Eliminar el tipo queda auditado y puede fallar si todavía está en uso."
@@ -266,7 +270,9 @@
       "manualCheckAction": "Ver artículos",
       "retry": "Reintentar"
     },
-    "detail": { "description": "{{type}} · {{level}} · {{status}}" },
+    "detail": {
+      "description": "{{type}} · {{level}} · {{status}}"
+    },
     "table": {
       "title": "Título",
       "type": "Tipo",
@@ -362,6 +368,52 @@
       "conflict": "Ese slug ya pertenece a un artículo activo.",
       "invalid": "Los datos del artículo no son válidos.",
       "forbidden": "No tienes permiso para realizar esta operación."
+    },
+    "resources": {
+      "title": "Archivos y enlaces",
+      "description": "Adjunta archivos privados de hasta {{size}} y enlaces externos, como una carpeta de Drive. Los permisos del enlace externo se administran en su propio servicio.",
+      "loading": "Cargando recursos…",
+      "loadError": "No se pudieron cargar los recursos.",
+      "loadMore": "Mostrar más",
+      "retry": "Reintentar",
+      "files": {
+        "title": "Archivos",
+        "upload": "Adjuntar archivo",
+        "empty": "Este artículo todavía no tiene archivos adjuntos.",
+        "pending": "{{name}} está pendiente de confirmación.",
+        "uploaded": "El archivo fue adjuntado.",
+        "deleted": "El archivo fue eliminado.",
+        "download": "Descargar {{name}}",
+        "delete": "Eliminar {{name}}",
+        "tooLarge": "El archivo supera el tamaño máximo de {{size}}.",
+        "emptyFile": "El archivo está vacío.",
+        "invalidType": "Este tipo de archivo no está permitido.",
+        "referenced": "El archivo se usa en una versión del artículo y no se puede eliminar.",
+        "invalidSize": "El archivo no cumple el límite de tamaño permitido.",
+        "uploadFailed": "No se pudo completar la subida. Reintenta para verificar el mismo archivo."
+      },
+      "links": {
+        "title": "Enlaces",
+        "empty": "Este artículo todavía no tiene enlaces externos.",
+        "label": "Nombre",
+        "labelPlaceholder": "Carpeta de Drive",
+        "url": "URL",
+        "urlPlaceholder": "https://drive.google.com/…",
+        "add": "Agregar enlace",
+        "created": "El enlace fue agregado.",
+        "deleted": "El enlace fue eliminado.",
+        "delete": "Eliminar {{name}}",
+        "open": "Abrir {{name}} en una pestaña nueva",
+        "invalidLabel": "Escribe un nombre para el enlace.",
+        "invalidUrl": "La URL debe comenzar con https://.",
+        "notFound": "El enlace ya no existe."
+      },
+      "confirm": {
+        "fileTitle": "Eliminar archivo",
+        "fileDescription": "{{name}} dejará de estar disponible para este artículo.",
+        "linkTitle": "Eliminar enlace",
+        "linkDescription": "{{name}} se quitará de este artículo."
+      }
     },
     "breadcrumbs": "Ruta del artículo",
     "workspace": {

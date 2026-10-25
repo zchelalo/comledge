@@ -34,6 +34,18 @@ func (router *Router) Register(mux *http.ServeMux) {
 	mux.Handle("POST /articles/{id}/files/{fileId}/confirm", auth(http.HandlerFunc(h.ConfirmFileUpload)))
 	mux.Handle("GET /articles/{id}/files/{fileId}", auth(http.HandlerFunc(h.GetArticleFile)))
 	mux.Handle("DELETE /articles/{id}/files/{fileId}", auth(http.HandlerFunc(h.DeleteArticleFile)))
+	mux.Handle(
+		"GET /articles/{id}/external-links",
+		auth(http.HandlerFunc(h.ListArticleExternalLinks)),
+	)
+	mux.Handle(
+		"POST /articles/{id}/external-links",
+		auth(http.HandlerFunc(h.CreateArticleExternalLink)),
+	)
+	mux.Handle(
+		"DELETE /articles/{id}/external-links/{linkId}",
+		auth(http.HandlerFunc(h.DeleteArticleExternalLink)),
+	)
 	mux.Handle("GET /articles/{id}/permissions", auth(http.HandlerFunc(h.ListArticleACLHandler)))
 	mux.Handle(
 		"PUT /articles/{id}/users/{userId}/permissions",

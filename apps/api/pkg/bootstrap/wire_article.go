@@ -10,10 +10,12 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/confirmupload"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/contribute"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/create"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createexternallink"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createlevel"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createsection"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createtype"
 	articledelete "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/delete"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deleteexternallink"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletefile"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletelevel"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletesection"
@@ -35,6 +37,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticletypeacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreateoptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectory"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listexternallinks"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listfiles"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listlevels"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listoptions"
@@ -81,6 +84,7 @@ func wireArticle(
 	userReferences := articlepg.NewUserReferenceRepository(deps.db)
 	roleReferences := articlepg.NewRoleReferenceRepository(deps.db)
 	files := articlepg.NewFileRepository(deps.db)
+	externalLinks := articlepg.NewExternalLinkRepository(deps.db)
 	contributors := articlepg.NewContributorRepository(deps.db)
 	creationAttempts := articlepg.NewCreationAttemptRepository(deps.db)
 	directory := articlepg.NewDirectoryRepository(deps.db)
@@ -116,6 +120,7 @@ func wireArticle(
 			contributors,
 			sections,
 			authorizer,
+			cfg.AttachmentMaxBytes,
 			deps.clock,
 		),
 		Edit: edit.New(
@@ -169,9 +174,10 @@ func wireArticle(
 		),
 		RequestUpload: requestupload.New(
 			requestupload.Config{
-				Provider:     cfg.StorageProvider,
-				MaxBytes:     cfg.StorageMaxUploadBytes,
-				UploadURLTTL: cfg.StorageUploadURLTTL,
+				Provider:            cfg.StorageProvider,
+				InlineImageMaxBytes: cfg.StorageMaxUploadBytes,
+				AttachmentMaxBytes:  cfg.AttachmentMaxBytes,
+				UploadURLTTL:        cfg.StorageUploadURLTTL,
 			},
 			articles,
 			files,
@@ -185,6 +191,7 @@ func wireArticle(
 		ConfirmUpload: confirmupload.New(
 			cfg.StorageDownloadURLTTL,
 			cfg.StorageMaxUploadBytes,
+			cfg.AttachmentMaxBytes,
 			articles,
 			files,
 			catalog,
@@ -211,6 +218,31 @@ func wireArticle(
 			deps.storage,
 			audit,
 			versions,
+			deps.transactions,
+			deps.clock,
+		),
+		ListExternalLinks: listexternallinks.New(
+			articles,
+			externalLinks,
+			catalog,
+			authorizer,
+		),
+		CreateExternalLink: createexternallink.New(
+			articles,
+			externalLinks,
+			catalog,
+			authorizer,
+			audit,
+			deps.transactions,
+			deps.ids,
+			deps.clock,
+		),
+		DeleteExternalLink: deleteexternallink.New(
+			articles,
+			externalLinks,
+			catalog,
+			authorizer,
+			audit,
 			deps.transactions,
 			deps.clock,
 		),

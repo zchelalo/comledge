@@ -26,9 +26,10 @@ var ErrInlineImageNotImage = apperror.New(
 )
 
 type Config struct {
-	Provider     string
-	MaxBytes     int64
-	UploadURLTTL time.Duration
+	Provider            string
+	InlineImageMaxBytes int64
+	AttachmentMaxBytes  int64
+	UploadURLTTL        time.Duration
 }
 
 type Result struct {
@@ -75,7 +76,16 @@ func New(
 
 func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, error) {
 	log := middleware.LoggerFrom(ctx)
-	if err := filecommon.ValidateUpload(command.OriginalName, command.MimeType, command.SizeBytes, useCase.config.MaxBytes); err != nil {
+	maxBytes := useCase.config.AttachmentMaxBytes
+	if command.InlineImage {
+		maxBytes = useCase.config.InlineImageMaxBytes
+	}
+	if err := filecommon.ValidateUpload(
+		command.OriginalName,
+		command.MimeType,
+		command.SizeBytes,
+		maxBytes,
+	); err != nil {
 		log.Warn("invalid article file upload", zap.String("stage", "validate_upload"), zap.Error(err))
 		return Result{}, err
 	}

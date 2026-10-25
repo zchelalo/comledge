@@ -65,7 +65,11 @@
       "requiresPublication": "Requires publication",
       "requiresPublicationHelp": "Content must complete the publication workflow."
     },
-    "table": { "name": "Name", "key": "Key", "created": "Created" },
+    "table": {
+      "name": "Name",
+      "key": "Key",
+      "created": "Created"
+    },
     "security": {
       "title": "Danger zone",
       "description": "Deletion is audited and may fail while the type is still in use."
@@ -266,7 +270,9 @@
       "manualCheckAction": "View articles",
       "retry": "Retry"
     },
-    "detail": { "description": "{{type}} · {{level}} · {{status}}" },
+    "detail": {
+      "description": "{{type}} · {{level}} · {{status}}"
+    },
     "table": {
       "title": "Title",
       "type": "Type",
@@ -362,6 +368,52 @@
       "conflict": "That slug already belongs to an active article.",
       "invalid": "The article data is invalid.",
       "forbidden": "You do not have permission to perform this operation."
+    },
+    "resources": {
+      "title": "Files and links",
+      "description": "Attach private files up to {{size}} and external links, such as a Drive folder. External link permissions are managed by that service.",
+      "loading": "Loading resources…",
+      "loadError": "Resources could not be loaded.",
+      "loadMore": "Show more",
+      "retry": "Retry",
+      "files": {
+        "title": "Files",
+        "upload": "Attach file",
+        "empty": "This article has no attached files yet.",
+        "pending": "{{name}} is awaiting confirmation.",
+        "uploaded": "The file was attached.",
+        "deleted": "The file was deleted.",
+        "download": "Download {{name}}",
+        "delete": "Delete {{name}}",
+        "tooLarge": "The file exceeds the {{size}} limit.",
+        "emptyFile": "The file is empty.",
+        "invalidType": "This file type is not allowed.",
+        "referenced": "The file is used by an article version and cannot be deleted.",
+        "invalidSize": "The file does not meet the allowed size limit.",
+        "uploadFailed": "The upload could not be completed. Retry to verify the same file."
+      },
+      "links": {
+        "title": "Links",
+        "empty": "This article has no external links yet.",
+        "label": "Name",
+        "labelPlaceholder": "Drive folder",
+        "url": "URL",
+        "urlPlaceholder": "https://drive.google.com/…",
+        "add": "Add link",
+        "created": "The link was added.",
+        "deleted": "The link was deleted.",
+        "delete": "Delete {{name}}",
+        "open": "Open {{name}} in a new tab",
+        "invalidLabel": "Enter a name for the link.",
+        "invalidUrl": "The URL must start with https://.",
+        "notFound": "The link no longer exists."
+      },
+      "confirm": {
+        "fileTitle": "Delete file",
+        "fileDescription": "{{name}} will no longer be available for this article.",
+        "linkTitle": "Delete link",
+        "linkDescription": "{{name}} will be removed from this article."
+      }
     },
     "breadcrumbs": "Article path",
     "workspace": {

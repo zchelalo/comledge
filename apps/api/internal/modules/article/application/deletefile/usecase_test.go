@@ -106,7 +106,7 @@ func (*storage) PresignUpload(context.Context, string, string, time.Duration, bo
 	return "", time.Time{}, nil
 }
 
-func (*storage) PresignDownload(context.Context, string, time.Duration, bool) (string, time.Time, error) {
+func (*storage) PresignDownload(context.Context, string, time.Duration, bool, string) (string, time.Time, error) {
 	return "", time.Time{}, nil
 }
 

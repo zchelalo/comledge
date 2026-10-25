@@ -193,6 +193,7 @@ export const articleDetailSchema = z.object({
   article_level: articleLevelSchema,
   section_path: z.array(sectionOptionSchema),
   capabilities: z.array(z.string()),
+  attachment_max_bytes: z.number().int().optional(),
   owner: z.object({ user_id: z.string(), display_name: z.string() }),
   contributors: z.array(
     z.object({
@@ -273,4 +274,20 @@ export type ArticleFileUploadInput = {
   mime_type: string
   size_bytes: number
   inline_image?: boolean
+}
+
+export const articleExternalLinkSchema = z.object({
+  id: z.string(),
+  article_id: z.string(),
+  label: z.string(),
+  url: z.string(),
+  created_by: z.string(),
+  created_at: z.string(),
+})
+
+export type ArticleExternalLink = z.infer<typeof articleExternalLinkSchema>
+
+export type ArticleExternalLinkInput = {
+  label: string
+  url: string
 }

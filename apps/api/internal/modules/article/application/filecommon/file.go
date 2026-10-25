@@ -25,8 +25,26 @@ var (
 	)
 )
 
-var allowedMimeTypes = map[string]struct{}{
-	"image/png": {}, "image/jpeg": {}, "image/gif": {}, "image/webp": {}, "application/pdf": {},
+// allowedAttachmentMimeTypes is an explicit allowlist of passive document and
+// image formats. Active content such as HTML, SVG, or executables is excluded.
+var allowedAttachmentMimeTypes = map[string]struct{}{
+	"application/pdf":    {},
+	"application/msword": {},
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": {},
+	"application/vnd.ms-excel": {},
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         {},
+	"application/vnd.ms-powerpoint":                                             {},
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation": {},
+	"application/vnd.oasis.opendocument.text":                                   {},
+	"application/vnd.oasis.opendocument.spreadsheet":                            {},
+	"application/vnd.oasis.opendocument.presentation":                           {},
+	"text/plain":    {},
+	"text/csv":      {},
+	"text/markdown": {},
+	"image/png":     {},
+	"image/jpeg":    {},
+	"image/gif":     {},
+	"image/webp":    {},
 }
 
 var inlineImageMimeTypes = map[string]struct{}{
@@ -160,11 +178,17 @@ func ParseIDs(
 	return actor, articleID, fileID, err
 }
 
-func ValidateUpload(originalName, mimeType string, sizeBytes, maxBytes int64) error {
+// ValidateUpload checks the fields common to every article file. Inline image
+// classification is validated by the caller, because a document is a valid
+// attachment but not a valid inline image.
+func ValidateUpload(
+	originalName, mimeType string,
+	sizeBytes, maxBytes int64,
+) error {
 	if strings.TrimSpace(originalName) == "" {
 		return ErrInvalidFileName
 	}
-	if _, ok := allowedMimeTypes[strings.ToLower(strings.TrimSpace(mimeType))]; !ok {
+	if _, ok := allowedAttachmentMimeTypes[strings.ToLower(strings.TrimSpace(mimeType))]; !ok {
 		return ErrInvalidMimeType
 	}
 	if sizeBytes <= 0 || sizeBytes > maxBytes {

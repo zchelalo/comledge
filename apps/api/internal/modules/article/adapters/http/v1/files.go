@@ -13,6 +13,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/requestupload"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
+	"github.com/zchelalo/comledge/apps/api/pkg/meta"
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
 )
 
@@ -120,16 +121,34 @@ func (handler *Handler) ListArticleFiles(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	files, err := handler.ListFiles.Execute(r.Context(), listfiles.Command{ActorID: actorID, ArticleID: articleID})
+	pageSize, ok := limit(w, r, handler.defaultLimit)
+	if !ok {
+		return
+	}
+	result, err := handler.ListFiles.Execute(
+		r.Context(),
+		listfiles.Command{
+			ActorID:   actorID,
+			ArticleID: articleID,
+			Cursor:    r.URL.Query().Get("cursor"),
+			Limit:     pageSize,
+		},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
 	}
-	result := make([]fileResponse, 0, len(files))
-	for _, file := range files {
-		result = append(result, fileView(file, "", time.Time{}))
+	items := make([]fileResponse, 0, len(result.Files))
+	for _, file := range result.Files {
+		items = append(items, fileView(file, "", time.Time{}))
 	}
-	response.WriteJSON(w, http.StatusOK, result, nil, middleware.RequestIDFrom(r.Context()))
+	response.WriteJSON(
+		w,
+		http.StatusOK,
+		items,
+		meta.New(result.NextCursor, "", pageSize),
+		middleware.RequestIDFrom(r.Context()),
+	)
 }
 
 func (handler *Handler) GetArticleFile(w http.ResponseWriter, r *http.Request) {

@@ -212,8 +212,8 @@ staging sobrante y los `.tar.gz` en `/tmp`; nunca toca PostgreSQL ni S3.
 comprueba que `comledge-pg-backup.service` no esté en ejecución. Cualquier duda
 —timer inactivo o no consultable, fallo al detenerlo, o servicio
 `active`/`activating`/`reloading`/`deactivating`— **aborta antes de tocar
-helpers, migraciones o el symlink**. Nunca interrumpe un dump en curso: espera a
-que el servicio termine.
+helpers, migraciones o el symlink**. Nunca interrumpe un dump en curso: debes
+reintentar cuando el servicio termine.
 
 Al terminar —con éxito o revirtiendo— vuelve a activar el timer y verifica que
 quede activo. Si no puede reactivarlo, el despliegue termina con error y exige
@@ -239,7 +239,8 @@ no compila Go ni Vite.
 
    ```bash
    pnpm nx run-many -t lint,typecheck,build,test
-   pnpm nx run web-e2e:e2e -- tests/profile-password.spec.ts
+   # Cambia el spec por el flujo afectado; este release usa:
+   pnpm nx run web-e2e:e2e -- tests/article-resources.spec.ts
    git status -sb
    git rev-parse HEAD
    ```
@@ -321,10 +322,11 @@ no compila Go ni Vite.
    automáticamente.
 
 6. Verificar: `current` apunta al SHA desplegado, `/api/health`, login y el flujo
-   afectado; en la VM, estado de la API, timer y respaldos. Con una cuenta de
-   prueba autorizada, abre Perfil, cambia la contraseña, comprueba que el login
-   anterior deja de servir, que la contraseña nueva funciona y que un access
-   token previo recibe 401; `/api/health` por sí solo no demuestra nada de eso.
+   afectado; en la VM, estado de la API, timer y respaldos. `/api/health` por sí
+   solo no demuestra nada de eso: recorre el flujo del release con una cuenta y
+   contenido de prueba autorizados. Para este release, sigue la subsección
+   «Migración 000015, adjuntos y enlaces»; el caso de contraseña está en
+   «Migración 000014 y tokens de acceso».
    Tras un despliegue correcto quedan el release activo y el anterior; la poda no
    borra PostgreSQL ni S3. El script elimina el `.tar.gz` que acaba de desplegar
    de `/tmp` (y lo conserva solo si el preflight aborta antes de mutar), pero no
@@ -343,7 +345,8 @@ versión no coincida con la almacenada. Consecuencias operativas:
   contraseña (versión ≥ 1), sus tokens anteriores dejan de servir de inmediato,
   sin esperar a que expiren.
 - Un cambio de contraseña concurrente con un login o refresh ya no puede dejar un
-  refresh token utilizable; verifícalo en el smoke test descrito arriba.
+  refresh token utilizable; verifícalo con el smoke de contraseña de esta
+  subsección.
 - **Rollback:** `deploy-release.sh` no revierte migraciones. La columna con
   `DEFAULT 0` es compatible con el binario anterior, pero ese binario **no
   comprueba `credential_version`**, así que volver atrás reactivaría access
@@ -352,6 +355,39 @@ versión no coincida con la almacenada. Consecuencias operativas:
   binario anterior, revisa si hubo cambios de contraseña durante la ventana y, si
   necesitas invalidación estricta, rota las llaves JWT de acceso o restaura un
   punto anterior en coordinación, en lugar de degradar la migración.
+
+Para el smoke de contraseña, con una cuenta de prueba autorizada abre Perfil,
+cambia la contraseña, comprueba que el login anterior deja de servir, que la
+contraseña nueva funciona y que un access token previo recibe 401. No hagas
+cambios de contraseña ni de datos sobre la base de producción para validar el
+flujo: usa una base desechable y una cuenta de prueba.
+
+### Migración 000015, adjuntos y enlaces
+
+El release incluye `000015_article_external_links`, que crea
+`article_external_links` y dos índices; no modifica columnas existentes. Los
+adjuntos usan `ARTICLE_ATTACHMENT_MAX_BYTES` (25 MiB por defecto si no se define
+en `/etc/comledge/api.env`); las imágenes inline conservan
+`STORAGE_MAX_UPLOAD_BYTES` (10 MiB por defecto). La página del artículo muestra
+el límite efectivo que expone la API.
+
+Smoke con una cuenta y contenido de prueba autorizados:
+
+- adjuntar un PDF pequeño desde la página del artículo y descargarlo; S3 debe
+  forzar la descarga;
+- añadir un enlace HTTPS, abrirlo en pestaña nueva y comprobar que un lector no ve
+  controles de alta o borrado;
+- comprobar que se rechaza localmente un archivo de más de 25 MiB y una URL sin
+  HTTPS;
+- confirmar que insertar y visualizar una imagen inline sigue funcionando.
+
+Si la subida falla antes de confirmar, revisa el CORS del bucket (`PUT` y `GET`
+desde `https://<app_domain>`) y los logs de la API. No cambies límites en caliente
+sin repetir el smoke.
+
+**Rollback:** `000015` es aditiva. Déjala aplicada al volver al binario anterior;
+ese binario ignora la tabla. Ejecutar su `down` borra los enlaces guardados y el
+índice de adjuntos, así que no es un rollback rutinario.
 
 7. **Cerrar SSH siempre**, incluso si el despliegue falla. Devuelve
    `ssh_allowed_cidrs = []`, revisa que el plan **solo** cierre el puerto 22 y

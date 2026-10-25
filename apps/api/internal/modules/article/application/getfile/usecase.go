@@ -71,7 +71,17 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 	if file.ArticleID() != articleID || file.Status() != enums.ArticleFileStatusAvailable || file.DeletedAt() != nil {
 		return Result{}, ports.ErrArticleFileNotFound
 	}
-	url, expiresAt, err := useCase.storage.PresignDownload(ctx, file.StoragePath(), useCase.downloadTTL, false)
+	downloadName := ""
+	if !file.InlineImage() {
+		downloadName = file.OriginalName()
+	}
+	url, expiresAt, err := useCase.storage.PresignDownload(
+		ctx,
+		file.StoragePath(),
+		useCase.downloadTTL,
+		false,
+		downloadName,
+	)
 	if err != nil {
 		return Result{}, err
 	}

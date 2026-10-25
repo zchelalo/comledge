@@ -110,7 +110,7 @@ func (value storage) PresignUpload(context.Context, string, string, time.Duratio
 	return "", time.Time{}, nil
 }
 
-func (value storage) PresignDownload(context.Context, string, time.Duration, bool) (string, time.Time, error) {
+func (value storage) PresignDownload(context.Context, string, time.Duration, bool, string) (string, time.Time, error) {
 	return "https://download", time.Now(), nil
 }
 
@@ -171,6 +171,7 @@ func TestExecuteRequiresExistingObjectBeforeAvailable(t *testing.T) {
 	useCase := New(
 		time.Minute,
 		100,
+		100,
 		articleStore{article: article},
 		files,
 		catalogStore{articleType: articleType},
@@ -203,6 +204,7 @@ func TestExecuteMarksAvailableAndAuditsOnce(t *testing.T) {
 	audit := &auditAppender{}
 	useCase := New(
 		time.Minute,
+		100,
 		100,
 		articleStore{article: article},
 		files,
@@ -247,6 +249,7 @@ func TestExecuteRejectsAndDeletesOversizedObject(t *testing.T) {
 	useCase := New(
 		time.Minute,
 		100,
+		100,
 		articleStore{article: article},
 		files,
 		catalogStore{articleType: articleType},
@@ -279,6 +282,7 @@ func TestExecuteChecksStorageBeforeOpeningTransaction(t *testing.T) {
 	active, existsInTransaction := false, false
 	useCase := New(
 		time.Minute,
+		100,
 		100,
 		articleStore{article: article},
 		&fileStore{file: file},
@@ -314,6 +318,7 @@ func TestExecuteHidesArticleWithoutView(t *testing.T) {
 	useCase := New(
 		time.Minute,
 		100,
+		100,
 		articleStore{article: article},
 		&fileStore{file: file},
 		catalogStore{articleType: articleType},
@@ -341,6 +346,7 @@ func TestExecuteRequiresEditAfterView(t *testing.T) {
 	article, articleType, file := fixture(t)
 	useCase := New(
 		time.Minute,
+		100,
 		100,
 		articleStore{article: article},
 		&fileStore{file: file},
@@ -387,6 +393,7 @@ func TestExecuteHidesArchivedArticle(t *testing.T) {
 	useCase := New(
 		time.Minute,
 		100,
+		100,
 		articleStore{article: article},
 		&fileStore{file: file},
 		catalogStore{articleType: articleType},
@@ -410,6 +417,80 @@ func TestExecuteHidesArchivedArticle(t *testing.T) {
 	)
 	if !errors.Is(err, ports.ErrArticleNotFound) {
 		t.Fatalf("error=%v", err)
+	}
+}
+
+func TestExecuteUsesPersistedClassificationForSizeLimit(t *testing.T) {
+	article, articleType, attachment := fixture(t)
+	files := &fileStore{file: attachment}
+	audit := &auditAppender{}
+	useCase := New(
+		time.Minute,
+		100,
+		200,
+		articleStore{article: article},
+		files,
+		catalogStore{articleType: articleType},
+		authorize.NewChecker(
+			permissionReader{allowed: map[string]bool{permissions.ArticleView: true, permissions.ArticleEdit: true}},
+		),
+		storage{exists: true, size: 150},
+		audit,
+		transactionManager{},
+		fixedClock{now: time.Now()},
+	)
+	_, err := useCase.Execute(
+		context.Background(),
+		Command{
+			ActorID:   article.CreatedBy().UUID(),
+			ArticleID: article.ID().UUID(),
+			FileID:    attachment.ID().UUID(),
+			Status:    enums.ArticleFileStatusAvailable,
+		},
+	)
+	if err != nil {
+		t.Fatalf("attachment within its own limit was rejected: %v", err)
+	}
+
+	inline := domain.NewArticleFile(
+		attachment.ID(),
+		attachment.ArticleID(),
+		attachment.OriginalName(),
+		attachment.StoragePath(),
+		attachment.MimeType(),
+		10,
+		attachment.StorageProvider(),
+		attachment.UploadedBy(),
+		true,
+		time.Now(),
+	)
+	files = &fileStore{file: inline}
+	useCase = New(
+		time.Minute,
+		100,
+		200,
+		articleStore{article: article},
+		files,
+		catalogStore{articleType: articleType},
+		authorize.NewChecker(
+			permissionReader{allowed: map[string]bool{permissions.ArticleView: true, permissions.ArticleEdit: true}},
+		),
+		storage{exists: true, size: 150},
+		&auditAppender{},
+		transactionManager{},
+		fixedClock{now: time.Now()},
+	)
+	_, err = useCase.Execute(
+		context.Background(),
+		Command{
+			ActorID:   article.CreatedBy().UUID(),
+			ArticleID: article.ID().UUID(),
+			FileID:    inline.ID().UUID(),
+			Status:    enums.ArticleFileStatusAvailable,
+		},
+	)
+	if !errors.Is(err, filecommon.ErrInvalidFileSize) {
+		t.Fatalf("inline image over its limit error = %v", err)
 	}
 }
 

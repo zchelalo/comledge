@@ -13,13 +13,17 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
+	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 )
 
 type fileQueries interface {
 	CreateArticleFile(context.Context, articledb.CreateArticleFileParams) error
 	GetArticleFileByID(context.Context, uuid.UUID) (articledb.ArticleFile, error)
 	GetArticleFileByIDForUpdate(context.Context, uuid.UUID) (articledb.ArticleFile, error)
-	ListArticleFiles(context.Context, articledb.ListArticleFilesParams) ([]articledb.ArticleFile, error)
+	ListArticleAttachments(
+		context.Context,
+		articledb.ListArticleAttachmentsParams,
+	) ([]articledb.ArticleFile, error)
 	ListArticleFilesByIDs(
 		context.Context,
 		articledb.ListArticleFilesByIDsParams,
@@ -98,13 +102,41 @@ func (repository *FileRepository) ByIDsForArticle(
 func (repository *FileRepository) ListByArticle(
 	ctx context.Context,
 	articleID domain.ArticleID,
+	cursor string,
 	limit int32,
-) ([]domain.ArticleFile, error) {
-	rows, err := repository.q.ListArticleFiles(
+) ([]domain.ArticleFile, string, error) {
+	if limit <= 0 {
+		return nil, "", apperror.ErrInvalidLimit
+	}
+	var cursorID *uuid.UUID
+	if cursor != "" {
+		value, err := pagination.DecodeCursor(cursor)
+		if err != nil {
+			return nil, "", apperror.ErrInvalidCursor.Because(err)
+		}
+		cursorID = &value
+	}
+	rows, err := repository.q.ListArticleAttachments(
 		ctx,
-		articledb.ListArticleFilesParams{ArticleID: articleID.UUID(), Limit: limit},
+		articledb.ListArticleAttachmentsParams{
+			ArticleID:  articleID.UUID(),
+			CursorID:   cursorID,
+			LimitCount: limit + 1,
+		},
 	)
-	return mapFiles("article.FileRepository.ListByArticle", rows, err)
+	if err != nil {
+		return nil, "", pgerrors.Map("article.FileRepository.ListByArticle", err)
+	}
+	next := ""
+	if len(rows) > int(limit) {
+		rows = rows[:limit]
+		next = pagination.EncodeCursor(rows[len(rows)-1].ID)
+	}
+	files, err := mapFiles("article.FileRepository.ListByArticle", rows, err)
+	if err != nil {
+		return nil, "", err
+	}
+	return files, next, nil
 }
 
 func (repository *FileRepository) ListByArticleAndIDs(
