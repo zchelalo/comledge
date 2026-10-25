@@ -15,7 +15,24 @@ const admin = {
   updated_at: now,
 }
 
-async function mockArticle(page: Page, capabilities: string[]) {
+async function mockArticle(
+  page: Page,
+  capabilities: string[],
+  options: { files?: unknown[] } = {},
+) {
+  const files = options.files ?? [
+    {
+      id: 'file-1',
+      article_id: articleId,
+      original_name: 'manual.pdf',
+      mime_type: 'application/pdf',
+      size_bytes: 2048,
+      status: 'available',
+      uploaded_by: admin.id,
+      uploaded_at: now,
+      created_at: now,
+    },
+  ]
   await page.addInitScript(() => {
     window.localStorage.setItem('comledge.web.language', 'es')
   })
@@ -101,24 +118,7 @@ async function mockArticle(page: Page, capabilities: string[]) {
       return
     }
     if (url.pathname === `/api/v1/articles/${articleId}/files`) {
-      await route.fulfill({
-        json: {
-          data: [
-            {
-              id: 'file-1',
-              article_id: articleId,
-              original_name: 'manual.pdf',
-              mime_type: 'application/pdf',
-              size_bytes: 2048,
-              status: 'available',
-              uploaded_by: admin.id,
-              uploaded_at: now,
-              created_at: now,
-            },
-          ],
-          meta: { page_size: 10 },
-        },
-      })
+      await route.fulfill({ json: { data: files, meta: { page_size: 10 } } })
       return
     }
     if (url.pathname === `/api/v1/articles/${articleId}/external-links`) {
@@ -167,11 +167,56 @@ test('a reader sees resources without modification controls', async ({
     page.getByRole('button', { name: 'Adjuntar archivo' }),
   ).toHaveCount(0)
   await expect(
-    page.getByRole('button', { name: 'Agregar enlace' }),
+    page.getByRole('button', { name: 'Adjuntar enlace' }),
   ).toHaveCount(0)
   await expect(
     page.getByRole('button', { name: 'Eliminar manual.pdf' }),
   ).toHaveCount(0)
+})
+
+test('an article without attachments shows the empty state, not an error', async ({
+  page,
+}) => {
+  await mockArticle(page, ['article.view'], { files: [] })
+  await page.goto(`/articles/${slug}`)
+
+  await expect(
+    page.getByText('Este artículo todavía no tiene archivos adjuntos.'),
+  ).toBeVisible()
+  await expect(
+    page.getByText('No se pudieron cargar los recursos.'),
+  ).toHaveCount(0)
+})
+
+test('resource panels split evenly on desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await mockArticle(page, ['article.view'])
+  await page.goto(`/articles/${slug}`)
+
+  const files = page.getByRole('region', { name: 'Archivos', exact: true })
+  const links = page.getByRole('region', { name: 'Enlaces', exact: true })
+  await expect(files).toBeVisible()
+  await expect(links).toBeVisible()
+
+  const [filesBox, linksBox] = await Promise.all([
+    files.boundingBox(),
+    links.boundingBox(),
+  ])
+  expect(filesBox).not.toBeNull()
+  expect(linksBox).not.toBeNull()
+  expect(
+    Math.abs((filesBox?.width ?? 0) - (linksBox?.width ?? 0)),
+  ).toBeLessThanOrEqual(1)
+
+  const [filesList, linksList] = await Promise.all([
+    files.locator('ul').boundingBox(),
+    links.locator('ul').boundingBox(),
+  ])
+  expect(filesList).not.toBeNull()
+  expect(linksList).not.toBeNull()
+  expect(
+    Math.abs((filesList?.y ?? 0) - (linksList?.y ?? 0)),
+  ).toBeLessThanOrEqual(1)
 })
 
 test('an editor can manage resources on a narrow viewport', async ({
@@ -185,11 +230,37 @@ test('an editor can manage resources on a narrow viewport', async ({
     page.getByRole('button', { name: 'Adjuntar archivo' }),
   ).toBeVisible()
   await expect(
-    page.getByRole('button', { name: 'Agregar enlace' }),
+    page.getByRole('button', { name: 'Adjuntar enlace' }),
   ).toBeVisible()
   await expect(
     page.getByRole('button', { name: 'Eliminar manual.pdf' }),
   ).toBeVisible()
+
+  const fileChooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Adjuntar archivo' }).click()
+  await fileChooser
+
+  await page.getByRole('button', { name: 'Más acciones' }).click()
+  await page
+    .getByRole('menu')
+    .getByRole('button', { name: 'Adjuntar enlace' })
+    .click()
+  await expect(
+    page.getByRole('button', { name: 'Adjuntar enlace' }),
+  ).toBeFocused()
+  await expect(
+    page.getByRole('button', { name: 'Adjuntar enlace' }),
+  ).toBeInViewport()
+
+  await page.getByRole('button', { name: 'Adjuntar enlace' }).click()
+  await expect(
+    page.getByRole('dialog', { name: 'Adjuntar enlace' }),
+  ).toBeVisible()
+  await expect(page.getByLabel('Nombre')).toBeFocused()
+  await page.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(
+    page.getByRole('dialog', { name: 'Adjuntar enlace' }),
+  ).toHaveCount(0)
   const link = page.getByRole('link', {
     name: 'Abrir Carpeta de Drive en una pestaña nueva',
   })

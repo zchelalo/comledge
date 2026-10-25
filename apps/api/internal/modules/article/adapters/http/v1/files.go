@@ -142,12 +142,34 @@ func (handler *Handler) ListArticleFiles(w http.ResponseWriter, r *http.Request)
 	for _, file := range result.Files {
 		items = append(items, fileView(file, "", time.Time{}))
 	}
+	writeFileList(
+		w,
+		items,
+		result.NextCursor,
+		pageSize,
+		middleware.RequestIDFrom(r.Context()),
+	)
+}
+
+// writeFileList always serializes the data field, including an empty array.
+// The envelope omits empty values, so passing the slice directly would make an
+// article without attachments look like a malformed response to clients.
+func writeFileList(
+	w http.ResponseWriter,
+	items []fileResponse,
+	nextCursor string,
+	pageSize int32,
+	requestID string,
+) {
+	if items == nil {
+		items = make([]fileResponse, 0)
+	}
 	response.WriteJSON(
 		w,
 		http.StatusOK,
-		items,
-		meta.New(result.NextCursor, "", pageSize),
-		middleware.RequestIDFrom(r.Context()),
+		&items,
+		meta.New(nextCursor, "", pageSize),
+		requestID,
 	)
 }
 
