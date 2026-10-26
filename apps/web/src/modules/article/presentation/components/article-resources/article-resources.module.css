@@ -5,16 +5,12 @@
 }
 
 .header {
-  align-items: start;
-  display: flex;
-  gap: var(--spacing-4);
-  justify-content: space-between;
+  display: block;
 }
 
 .description {
   color: var(--color-muted);
   margin-top: var(--spacing-2);
-  max-width: 65ch;
 }
 
 .grid {
@@ -170,7 +166,8 @@
   padding: var(--spacing-3) var(--spacing-4);
 }
 
-.pending {
+.pending,
+.uploadState {
   align-items: center;
   background: var(--color-surface);
   border-radius: var(--border-radius-md);
@@ -181,9 +178,32 @@
   padding: var(--spacing-3) var(--spacing-4);
 }
 
-.pending p {
+.pending p,
+.uploadText {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.pendingError {
+  border: 1px solid var(--color-danger);
+}
+
+.uploadText {
+  flex: 1;
+}
+
+.spinner {
+  animation: spin 900ms linear infinite;
+  color: var(--color-muted);
+  flex: none;
+  height: var(--icon-size-sm);
+  width: var(--icon-size-sm);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .pendingActions {
@@ -213,5 +233,11 @@
 @media (max-width: 900px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
   }
 }

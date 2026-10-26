@@ -4,6 +4,7 @@ import {
   FileImage,
   FileSpreadsheet,
   FileText,
+  LoaderCircle,
   Plus,
   Presentation,
   RefreshCw,
@@ -161,14 +162,15 @@ export const ArticleResources = forwardRef<
   }))
 
   const completeUpload = async () => {
+    await attachments.refetch()
     setPending(null)
     setFailure(null)
     setUploadError(null)
     toast.success(t('articles.resources.files.uploaded'))
-    await attachments.refetch()
   }
 
   const createUpload = async (file: File) => {
+    setPending({ file })
     const mimeType = attachmentMimeType(file)
     const upload = await articleApi.requestArticleFileUpload(articleId, {
       inline_image: false,
@@ -198,10 +200,12 @@ export const ArticleResources = forwardRef<
     if (invalid) {
       setFailure(invalid)
       setPending(null)
+      setUploadError(null)
       return
     }
     setFailure(null)
     setUploadError(null)
+    setPending({ file })
     setUploading(true)
     try {
       await createUpload(file)
@@ -374,17 +378,36 @@ export const ArticleResources = forwardRef<
               <Text>{failureMessage(failure)}</Text>
             </div>
           ) : null}
-          {pending ? (
-            <div className={styles.pending} role='status'>
+          {uploading ? (
+            <div className={styles.uploadState} role='status'>
+              <LoaderCircle className={styles.spinner} aria-hidden='true' />
+              <div className={styles.uploadText}>
+                {pending ? (
+                  <Text className={styles.name}>{pending.file.name}</Text>
+                ) : null}
+                <Text className={styles.meta} typographySize='small'>
+                  {t('articles.resources.files.uploading')}
+                </Text>
+              </div>
+            </div>
+          ) : pending ? (
+            <div
+              className={
+                uploadError
+                  ? `${styles.pending} ${styles.pendingError}`
+                  : styles.pending
+              }
+              role={uploadError ? 'alert' : 'status'}
+            >
               <Text typographySize='small'>
-                {t('articles.resources.files.pending', {
-                  name: pending.file.name,
-                })}
+                {uploadError ??
+                  t('articles.resources.files.pending', {
+                    name: pending.file.name,
+                  })}
               </Text>
               <div className={styles.pendingActions}>
                 <Button
                   variant='ghost'
-                  disabled={uploading}
                   onClick={() => {
                     setPending(null)
                     setUploadError(null)
@@ -394,18 +417,12 @@ export const ArticleResources = forwardRef<
                 </Button>
                 <Button
                   appearance='outlined'
-                  disabled={uploading}
                   onClick={() => void retryUpload()}
                 >
                   <RefreshCw size={16} aria-hidden='true' />
                   {t('articles.resources.retry')}
                 </Button>
               </div>
-            </div>
-          ) : null}
-          {uploadError ? (
-            <div className={styles.error} role='alert'>
-              <Text>{uploadError}</Text>
             </div>
           ) : null}
           {attachments.isLoading ? (
@@ -422,7 +439,7 @@ export const ArticleResources = forwardRef<
                 {t('articles.resources.retry')}
               </Button>
             </div>
-          ) : files.length === 0 ? (
+          ) : files.length === 0 && pending ? null : files.length === 0 ? (
             <Text className={styles.empty}>
               {t('articles.resources.files.empty')}
             </Text>
