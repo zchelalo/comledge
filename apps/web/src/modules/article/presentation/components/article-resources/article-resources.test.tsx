@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@/i18n'
+import { articleApi } from '@/modules/article/adapters/http'
 import { ArticleResources } from '@/modules/article/presentation/components/article-resources'
 
 const state = vi.hoisted(() => ({
@@ -21,6 +22,14 @@ function query(items: Record<string, unknown>[]) {
   })
 }
 
+vi.mock('@/modules/article/adapters/http', () => ({
+  articleApi: {
+    confirmArticleFileUpload: vi.fn(),
+    deleteArticleFile: vi.fn(),
+    requestArticleFileUpload: vi.fn(),
+  },
+}))
+
 vi.mock('@/modules/article/application/articles', () => ({
   downloadArticleAttachment: vi.fn(),
   useArticleAttachmentsQuery: () => query(state.files)(),
@@ -34,6 +43,20 @@ vi.mock('@/modules/article/application/articles', () => ({
     mutateAsync: vi.fn(),
   }),
 }))
+
+async function chooseFile(container: HTMLElement, file: File) {
+  const input = container.querySelector(
+    'input[type="file"]',
+  ) as HTMLInputElement
+  Object.defineProperty(input, 'files', {
+    configurable: true,
+    value: [file],
+  })
+  await act(async () => {
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await Promise.resolve()
+  })
+}
 
 async function render(canEdit: boolean) {
   const container = document.createElement('div')
@@ -52,6 +75,7 @@ describe('ArticleResources', () => {
     ;(
       globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
+    vi.clearAllMocks()
     await i18n.changeLanguage('es')
     state.files = [
       {
@@ -131,6 +155,60 @@ describe('ArticleResources', () => {
     )
     expect(view.container.textContent).not.toContain(
       'No se pudieron cargar los recursos.',
+    )
+  })
+
+  it('shows an indeterminate upload state without the empty message', async () => {
+    state.files = []
+    vi.mocked(articleApi.requestArticleFileUpload).mockReturnValue(
+      new Promise<never>(() => {}),
+    )
+    const view = await render(true)
+    roots.push(view.root)
+
+    await chooseFile(
+      view.container,
+      new File([new Uint8Array(10)], 'informe.pdf', {
+        type: 'application/pdf',
+      }),
+    )
+
+    expect(view.container.textContent).toContain('Adjuntando archivo…')
+    expect(view.container.textContent).toContain('informe.pdf')
+    expect(view.container.textContent).not.toContain(
+      'Este artículo todavía no tiene archivos adjuntos.',
+    )
+    expect(view.container.textContent).not.toContain('Reintentar')
+  })
+
+  it('shows a recoverable failure with enabled actions', async () => {
+    state.files = []
+    vi.mocked(articleApi.requestArticleFileUpload).mockRejectedValueOnce(
+      new Error('network'),
+    )
+    const view = await render(true)
+    roots.push(view.root)
+
+    await chooseFile(
+      view.container,
+      new File([new Uint8Array(10)], 'informe.pdf', {
+        type: 'application/pdf',
+      }),
+    )
+
+    expect(view.container.textContent).toContain(
+      'No se pudo completar la operación.',
+    )
+    const retry = Array.from(view.container.querySelectorAll('button')).find(
+      (button) => button.textContent?.includes('Reintentar'),
+    )
+    const cancel = Array.from(view.container.querySelectorAll('button')).find(
+      (button) => button.textContent?.includes('Cancelar'),
+    )
+    expect(retry?.disabled).toBe(false)
+    expect(cancel?.disabled).toBe(false)
+    expect(view.container.textContent).not.toContain(
+      'Este artículo todavía no tiene archivos adjuntos.',
     )
   })
 })

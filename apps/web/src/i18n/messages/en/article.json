@@ -382,6 +382,7 @@
         "title": "Files",
         "upload": "Attach file",
         "empty": "This article has no attached files yet.",
+        "uploading": "Attaching file…",
         "pending": "{{name}} is awaiting confirmation.",
         "uploaded": "The file was attached.",
         "deleted": "The file was deleted.",

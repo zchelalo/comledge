@@ -382,6 +382,7 @@
         "title": "Archivos",
         "upload": "Adjuntar archivo",
         "empty": "Este artículo todavía no tiene archivos adjuntos.",
+        "uploading": "Adjuntando archivo…",
         "pending": "{{name}} está pendiente de confirmación.",
         "uploaded": "El archivo fue adjuntado.",
         "deleted": "El archivo fue eliminado.",
