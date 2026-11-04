@@ -18,7 +18,11 @@ const admin = {
 async function mockArticle(
   page: Page,
   capabilities: string[],
-  options: { files?: unknown[] } = {},
+  options: {
+    canonicalSlug?: string
+    files?: unknown[]
+    routeSlug?: string
+  } = {},
 ) {
   const files = options.files ?? [
     {
@@ -46,13 +50,18 @@ async function mockArticle(
       await route.fulfill({ json: { data: { capabilities: [] } } })
       return
     }
-    if (url.pathname === `/api/v1/articles/${slug}`) {
+    const routeSlug = options.routeSlug ?? slug
+    const canonicalSlug = options.canonicalSlug ?? slug
+    if (
+      url.pathname === `/api/v1/articles/${routeSlug}` ||
+      url.pathname === `/api/v1/articles/${canonicalSlug}`
+    ) {
       await route.fulfill({
         json: {
           data: {
             article: {
               id: articleId,
-              slug,
+              slug: canonicalSlug,
               article_type_id: 'type-1',
               article_level_id: 'level-1',
               section_id: null,
@@ -188,6 +197,19 @@ test('an article without attachments shows the empty state, not an error', async
   ).toHaveCount(0)
 })
 
+test('an old slug opens the canonical article URL', async ({ page }) => {
+  await mockArticle(page, ['article.view'], {
+    canonicalSlug: slug,
+    routeSlug: 'old-slug',
+  })
+  await page.goto('/articles/old-slug')
+
+  await expect(page).toHaveURL(new RegExp(`/articles/${slug}$`))
+  await expect(
+    page.getByRole('heading', { name: 'Archivos y enlaces' }),
+  ).toBeVisible()
+})
+
 test('resource panels split evenly on desktop', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await mockArticle(page, ['article.view'])
@@ -261,6 +283,23 @@ test('an editor can manage resources on a narrow viewport', async ({
   await expect(
     page.getByRole('dialog', { name: 'Adjuntar enlace' }),
   ).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Más acciones' }).click()
+  await page
+    .getByRole('menu')
+    .getByRole('button', { name: 'Editar título y slug' })
+    .click()
+  const identityDialog = page.getByRole('dialog', {
+    name: 'Editar título y slug',
+  })
+  await expect(identityDialog).toBeVisible()
+  await expect(
+    identityDialog.getByLabel('Título', { exact: true }),
+  ).toHaveValue('Recursos del artículo')
+  await expect(identityDialog.getByLabel('Slug', { exact: true })).toHaveValue(
+    slug,
+  )
+  await identityDialog.getByRole('button', { name: 'Cancelar' }).click()
   const link = page.getByRole('link', {
     name: 'Abrir Carpeta de Drive en una pestaña nueva',
   })

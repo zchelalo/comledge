@@ -331,6 +331,7 @@
       "saveOwner": "Save owner",
       "attachFile": "Attach file",
       "attachLink": "Attach link",
+      "rename": "Edit title and slug",
       "more": "More actions",
       "cancel": "Cancel",
       "retry": "Retry",
@@ -370,6 +371,21 @@
       "conflict": "That slug already belongs to an active article.",
       "invalid": "The article data is invalid.",
       "forbidden": "You do not have permission to perform this operation."
+    },
+    "rename": {
+      "title": "Edit title and slug",
+      "description": "Change the article identity without modifying its content. Previous links will keep working.",
+      "titleLabel": "Title",
+      "slugLabel": "Slug",
+      "urlPreview": "The URL will be /articles/{{slug}}.",
+      "oldLinks": "Previous URLs will still open this article.",
+      "saveContentFirst": "Save the content changes before editing the title and slug.",
+      "save": "Save identity",
+      "saved": "The title and slug were updated.",
+      "invalidTitle": "The title is required and must be at most 200 characters.",
+      "invalidSlug": "The slug is required, must be at most 100 characters, and cannot be \"new\", contain /, ?, # or be a UUID.",
+      "slugConflict": "That slug is already in use.",
+      "conflict": "Another user changed the title or slug. Reload the page and try again."
     },
     "resources": {
       "title": "Files and links",

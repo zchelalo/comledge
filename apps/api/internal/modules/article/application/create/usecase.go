@@ -7,11 +7,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
-	"strings"
 	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/slugcommon"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
@@ -363,28 +363,8 @@ func canonicalJSON(raw json.RawMessage) []byte {
 	return encoded
 }
 
-func invalidSlug(err error) error {
-	return apperror.Wrap(
-		"article.Create",
-		apperror.InvalidArgument,
-		"invalid_slug",
-		"invalid article slug",
-		err,
-	)
-}
-
 func newArticleSlug(value string) (domain.Slug, error) {
-	slug, err := domain.NewSlug(value)
-	if err != nil {
-		return domain.Slug{}, invalidSlug(err)
-	}
-	if strings.EqualFold(slug.String(), "new") || strings.ContainsAny(slug.String(), "/?#") {
-		return domain.Slug{}, invalidSlug(domain.ErrInvalidSlug)
-	}
-	if _, parseErr := uuid.Parse(slug.String()); parseErr == nil {
-		return domain.Slug{}, invalidSlug(domain.ErrInvalidSlug)
-	}
-	return slug, nil
+	return slugcommon.Parse(value)
 }
 
 func ptrUUID(value uuid.UUID) *uuid.UUID { return &value }

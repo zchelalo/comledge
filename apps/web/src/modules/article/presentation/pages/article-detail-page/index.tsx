@@ -34,6 +34,7 @@ import {
   replaceArticleTempImages,
   replaceKnownArticleTempImages,
 } from '@/modules/article/presentation/components/article-form'
+import { ArticleIdentityEditor } from '@/modules/article/presentation/components/article-identity-editor'
 import {
   ArticleResources,
   type ArticleResourcesHandle,
@@ -96,6 +97,7 @@ export function ArticleDetailPage() {
   const [busy, setBusy] = useState(false)
   const [markdown, setMarkdown] = useState('')
   const [importOpen, setImportOpen] = useState(false)
+  const [renameOpen, setRenameOpen] = useState(false)
   const busyRef = useRef(false)
   const editableRef = useRef(false)
   const importKeyRef = useRef('')
@@ -106,6 +108,15 @@ export function ArticleDetailPage() {
     void currentArticleId
     setImportOpen(false)
   }, [currentArticleId])
+  const canonicalSlug = query.data?.article.slug
+  useEffect(() => {
+    if (!articleSlug || !canonicalSlug || canonicalSlug === articleSlug) return
+    void navigate({
+      to: '/articles/$articleSlug',
+      params: { articleSlug: canonicalSlug },
+      replace: true,
+    })
+  }, [articleSlug, canonicalSlug, navigate])
   const appliedVersion = useRef('')
   const base = useRef<{ revision: number; versionId: string } | null>(null)
   const revision = useRef(0)
@@ -449,6 +460,23 @@ export function ArticleDetailPage() {
       setBusy(false)
     }
   }
+  const handleIdentitySaved = async (result: ArticleMutationResult) => {
+    setRenameOpen(false)
+    setTitle(result.version.title)
+    setDirty(false)
+    base.current = {
+      revision: result.version.revision,
+      versionId: result.version.id,
+    }
+    await query.refetch().catch(() => undefined)
+    if (result.article.slug !== articleSlug) {
+      await navigate({
+        to: '/articles/$articleSlug',
+        params: { articleSlug: result.article.slug },
+        replace: true,
+      })
+    }
+  }
   const saveCurrent = async () => {
     const atRevision = revision.current
     const source = { json: content.json, text: content.text }
@@ -608,7 +636,7 @@ export function ArticleDetailPage() {
         <SectionsButton />
       </div>
       <PageHeader
-        title={detail.version.title}
+        title={title || detail.version.title}
         description={t('articles.detail.description', {
           type: detail.article_type.name,
           level: detail.article_level.name || '—',
@@ -654,6 +682,10 @@ export function ArticleDetailPage() {
                 editable && !busy ? () => setImportOpen(true) : undefined
               }
               onOwnerUpdated={() => query.refetch()}
+              onRename={editable ? () => setRenameOpen(true) : undefined}
+              renameDisabledReason={
+                dirty ? t('articles.rename.saveContentFirst') : undefined
+              }
             />
           </div>
         }
@@ -702,6 +734,19 @@ export function ArticleDetailPage() {
         ref={resourcesRef}
         articleId={detail.article.id}
         canEdit={editable}
+        maxAttachmentBytes={detail.attachment_max_bytes}
+      />
+      <ArticleIdentityEditor
+        articleId={detail.article.id}
+        baseMetadataRevision={detail.article.metadata_revision ?? 0}
+        baseRevision={detail.version.revision}
+        baseVersionId={detail.version.id}
+        contentDirty={dirty}
+        currentSlug={detail.article.slug}
+        currentTitle={detail.version.title}
+        open={renameOpen}
+        onClose={() => setRenameOpen(false)}
+        onSaved={handleIdentitySaved}
       />
       {detail.capabilities.includes('article.manage_permissions') ? (
         <section className={styles.acl}>

@@ -147,6 +147,7 @@ type articleResponse struct {
 	PublishedVersionID *string `json:"published_version_id,omitempty"`
 	DraftVersionID     *string `json:"draft_version_id,omitempty"`
 	SortOrder          int     `json:"sort_order"`
+	MetadataRevision   int64   `json:"metadata_revision"`
 	CreatedAt          string  `json:"created_at"`
 	UpdatedAt          string  `json:"updated_at"`
 	ArchivedAt         *string `json:"archived_at,omitempty"`
@@ -207,6 +208,7 @@ func toArticle(value domain.Article) articleResponse {
 		PublishedVersionID: stringID(value.PublishedVersionID()),
 		DraftVersionID:     stringID(value.DraftVersionID()),
 		SortOrder:          value.SortOrder(),
+		MetadataRevision:   value.MetadataRevision(),
 		CreatedAt:          value.CreatedAt().UTC().Format(time.RFC3339),
 		UpdatedAt:          value.UpdatedAt().UTC().Format(time.RFC3339),
 		ArchivedAt:         timestamp(value.ArchivedAt()),

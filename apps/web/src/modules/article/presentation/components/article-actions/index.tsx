@@ -4,6 +4,7 @@ import {
   FileUp,
   Link2,
   Paperclip,
+  Pencil,
   Send,
   Trash2,
   UserRoundCog,
@@ -53,6 +54,8 @@ export function ArticleActions({
   onImport,
   onOwnerUpdated,
   onPublish,
+  onRename,
+  renameDisabledReason,
 }: {
   articleId: string
   capabilities: string[]
@@ -69,6 +72,8 @@ export function ArticleActions({
   onImport?: () => void
   onOwnerUpdated: () => Promise<unknown>
   onPublish: () => Promise<void>
+  onRename?: () => void
+  renameDisabledReason?: string
 }) {
   const { t } = useTranslation(Namespace.Article)
   const [confirm, setConfirm] = useState<'archive' | 'delete'>()
@@ -80,11 +85,13 @@ export function ArticleActions({
     capabilities.includes('article.edit') && Boolean(onAttachFile)
   const canAttachLink =
     capabilities.includes('article.edit') && Boolean(onAttachLink)
+  const canRename = capabilities.includes('article.edit') && Boolean(onRename)
   const hasAnyAction =
     Object.values(can).some(Boolean) ||
     Boolean(onImport) ||
     canAttachFile ||
-    canAttachLink
+    canAttachLink ||
+    canRename
   const exportServer = async (format: 'pdf' | 'plain_text') => {
     try {
       setPendingExport(true)
@@ -99,6 +106,16 @@ export function ArticleActions({
     <>
       {hasAnyAction ? (
         <RowActionsMenu label={t('articles.actions.more')}>
+          {canRename ? (
+            <button
+              type='button'
+              disabled={Boolean(renameDisabledReason)}
+              title={renameDisabledReason}
+              onClick={onRename}
+            >
+              <Pencil /> {t('articles.actions.rename')}
+            </button>
+          ) : null}
           {canAttachFile ? (
             <button type='button' onClick={onAttachFile}>
               <Paperclip /> {t('articles.actions.attachFile')}

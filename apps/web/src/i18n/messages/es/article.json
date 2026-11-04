@@ -331,6 +331,7 @@
       "saveOwner": "Guardar propietario",
       "attachFile": "Adjuntar archivo",
       "attachLink": "Adjuntar enlace",
+      "rename": "Editar título y slug",
       "more": "Más acciones",
       "cancel": "Cancelar",
       "retry": "Reintentar",
@@ -370,6 +371,21 @@
       "conflict": "Ese slug ya pertenece a un artículo activo.",
       "invalid": "Los datos del artículo no son válidos.",
       "forbidden": "No tienes permiso para realizar esta operación."
+    },
+    "rename": {
+      "title": "Editar título y slug",
+      "description": "Cambia la identidad del artículo sin modificar su contenido. Los enlaces anteriores seguirán funcionando.",
+      "titleLabel": "Título",
+      "slugLabel": "Slug",
+      "urlPreview": "La URL será /articles/{{slug}}.",
+      "oldLinks": "Las URLs anteriores seguirán llevando a este artículo.",
+      "saveContentFirst": "Guarda los cambios del contenido antes de editar el título y el slug.",
+      "save": "Guardar identidad",
+      "saved": "El título y el slug fueron actualizados.",
+      "invalidTitle": "El título es obligatorio y debe tener máximo 200 caracteres.",
+      "invalidSlug": "El slug es obligatorio, debe tener máximo 100 caracteres y no puede ser «new», contener /, ?, # ni ser un UUID.",
+      "slugConflict": "Ese slug ya está en uso.",
+      "conflict": "Otro usuario cambió el título o el slug. Recarga la página e inténtalo de nuevo."
     },
     "resources": {
       "title": "Archivos y enlaces",

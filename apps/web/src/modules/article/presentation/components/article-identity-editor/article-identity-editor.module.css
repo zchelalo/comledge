@@ -1,0 +1,30 @@
+.form {
+  display: grid;
+  gap: var(--spacing-4);
+}
+
+.field {
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+.hint,
+.warning {
+  color: var(--color-muted);
+}
+
+.warning {
+  color: var(--color-warning);
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-3);
+  justify-content: flex-end;
+  margin-top: var(--spacing-6);
+}

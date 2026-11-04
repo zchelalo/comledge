@@ -55,7 +55,7 @@ func (q *Queries) CreateArticle(ctx context.Context, arg CreateArticleParams) er
 }
 
 const getArticleByID = `-- name: GetArticleByID :one
-SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at
+SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at, metadata_revision
 FROM articles
 WHERE id = $1
   AND deleted_at IS NULL
@@ -80,12 +80,13 @@ func (q *Queries) GetArticleByID(ctx context.Context, id uuid.UUID) (Article, er
 		&i.UpdatedAt,
 		&i.ArchivedAt,
 		&i.DeletedAt,
+		&i.MetadataRevision,
 	)
 	return i, err
 }
 
 const getArticleByIDForUpdate = `-- name: GetArticleByIDForUpdate :one
-SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at
+SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at, metadata_revision
 FROM articles
 WHERE id = $1
   AND deleted_at IS NULL
@@ -110,14 +111,15 @@ func (q *Queries) GetArticleByIDForUpdate(ctx context.Context, id uuid.UUID) (Ar
 		&i.UpdatedAt,
 		&i.ArchivedAt,
 		&i.DeletedAt,
+		&i.MetadataRevision,
 	)
 	return i, err
 }
 
 const getArticleBySlug = `-- name: GetArticleBySlug :one
-SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at
+SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at, metadata_revision
 FROM articles
-WHERE slug = $1
+WHERE id = (SELECT r.article_id FROM article_slug_routes r WHERE r.slug = $1)
   AND deleted_at IS NULL
   AND archived_at IS NULL
 `
@@ -140,6 +142,7 @@ func (q *Queries) GetArticleBySlug(ctx context.Context, slug string) (Article, e
 		&i.UpdatedAt,
 		&i.ArchivedAt,
 		&i.DeletedAt,
+		&i.MetadataRevision,
 	)
 	return i, err
 }
@@ -681,9 +684,10 @@ SET slug = $2,
     published_version_id = $7,
     draft_version_id = $8,
     sort_order = $9,
-    updated_at = $10,
-    archived_at = $11,
-    deleted_at = $12
+    metadata_revision = $10,
+    updated_at = $11,
+    archived_at = $12,
+    deleted_at = $13
 WHERE id = $1
 `
 
@@ -697,6 +701,7 @@ type UpdateArticleParams struct {
 	PublishedVersionID *uuid.UUID         `json:"published_version_id"`
 	DraftVersionID     *uuid.UUID         `json:"draft_version_id"`
 	SortOrder          int32              `json:"sort_order"`
+	MetadataRevision   int32              `json:"metadata_revision"`
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt         pgtype.Timestamptz `json:"archived_at"`
 	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
@@ -713,6 +718,7 @@ func (q *Queries) UpdateArticle(ctx context.Context, arg UpdateArticleParams) (i
 		arg.PublishedVersionID,
 		arg.DraftVersionID,
 		arg.SortOrder,
+		arg.MetadataRevision,
 		arg.UpdatedAt,
 		arg.ArchivedAt,
 		arg.DeletedAt,
