@@ -19,4 +19,5 @@ tags = {
 # provider, or set github_oidc_provider_arn explicitly.
 # github_deploy_enabled = true
 # github_repository     = "zchelalo/comledge"
+# github_create_oidc_provider = true # Only when the provider does not exist yet.
 # github_oidc_provider_arn = "arn:aws:iam::000000000000:oidc-provider/token.actions.githubusercontent.com"

@@ -10,19 +10,46 @@ variable "github_repository" {
   default     = "zchelalo/comledge"
 }
 
+variable "github_oidc_subject" {
+  description = "Exact immutable GitHub OIDC subject allowed to assume the deployment role."
+  type        = string
+  default     = "repo:zchelalo@65685698/comledge@1360614089:environment:production"
+}
+
 variable "github_oidc_provider_arn" {
   description = "Existing GitHub OIDC provider ARN. Empty discovers the standard provider."
   type        = string
   default     = ""
 }
 
+variable "github_create_oidc_provider" {
+  description = "Create the GitHub OIDC provider when it does not already exist."
+  type        = bool
+  default     = false
+}
+
+resource "aws_iam_openid_connect_provider" "github" {
+  count = var.github_deploy_enabled && var.github_create_oidc_provider ? 1 : 0
+  url   = "https://token.actions.githubusercontent.com"
+
+  client_id_list = ["sts.amazonaws.com"]
+  thumbprint_list = [
+    "06d927fecd0a84aeba28aad1d808139470fe95c3",
+    "2d74d6dfd96eea55ad7baafa0d3c6552b2dadc37",
+    "ab9d0263244dd0326eb67015705a667e79cfe998",
+    "6938fd4d98bab03faadb97b34396831e3780aea1",
+    "1c58a3a8518e8759bf075b76b750d4f2df264fdd",
+  ]
+}
+
 data "aws_iam_openid_connect_provider" "github" {
-  count = var.github_deploy_enabled && var.github_oidc_provider_arn == "" ? 1 : 0
+  count = var.github_deploy_enabled && !var.github_create_oidc_provider && var.github_oidc_provider_arn == "" ? 1 : 0
   url   = "https://token.actions.githubusercontent.com"
 }
 
 locals {
   github_oidc_provider_arn = var.github_oidc_provider_arn != "" ? var.github_oidc_provider_arn : try(
+    aws_iam_openid_connect_provider.github[0].arn,
     data.aws_iam_openid_connect_provider.github[0].arn,
     "",
   )
@@ -60,7 +87,7 @@ data "aws_iam_policy_document" "github_deploy_assume_role" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:environment:production"]
+      values   = [var.github_oidc_subject]
     }
   }
 }
