@@ -24,6 +24,7 @@ func (router *Router) Register(mux *http.ServeMux) {
 	mux.Handle("GET /article-options/{kind}", auth(http.HandlerFunc(h.ListArticleOptions)))
 	mux.Handle("GET /articles/{id}/directory/{kind}", auth(http.HandlerFunc(h.ListArticleDirectory)))
 	mux.Handle("PATCH /articles/{id}", auth(http.HandlerFunc(h.EditArticle)))
+	mux.Handle("PATCH /articles/{id}/identity", auth(http.HandlerFunc(h.RenameArticle)))
 	mux.Handle("POST /articles/{id}/publish", auth(http.HandlerFunc(h.PublishArticle)))
 	mux.Handle("POST /articles/{id}/archive", auth(http.HandlerFunc(h.ArchiveArticle)))
 	mux.Handle("DELETE /articles/{id}", auth(http.HandlerFunc(h.DeleteArticle)))

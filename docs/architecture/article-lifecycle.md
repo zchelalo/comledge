@@ -101,9 +101,22 @@ effective version.
   article.
 - Contributors are derived from content creation, editing, and publication, not
   from current ACL grants. Removing a permission does not remove prior credit.
-- The article slug, type, level, and section are selected at creation and are
-  not changed by the current content-editing flow. Browser reads use the slug;
-  mutations continue to use the immutable article ID.
+- The article type, level, and section are selected at creation and are not
+  changed by the current content-editing flow. Browser reads use the canonical
+  slug; mutations continue to use the immutable article ID.
+- Title and slug are editable from the article identity action. The title belongs
+  to the editable version, so changing it follows draft/publication semantics.
+  The slug belongs to the article; changing it advances `metadata_revision` and
+  keeps every previous slug resolvable through `article_slug_routes`. Previous
+  URLs authorize and select the version exactly like the canonical URL, then the
+  web replaces the address with the canonical slug.
+- Renaming is atomic for title and slug. It requires `article.view` and
+  `article.edit`, checks both the version revision and the article metadata
+  revision, and appends `article.renamed` in the same transaction. A stale
+  revision returns a conflict instead of overwriting another editor.
+- The slug namespace is shared by current and historical slugs. Soft-deleting an
+  article releases its routes; archived articles keep their routes but remain
+  inaccessible through normal reads.
 - Article discovery treats sections as the navigation hierarchy. Omitting the
   section filter lists every visible article; `section_id=none` lists visible
   articles that have no section.

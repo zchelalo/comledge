@@ -13,6 +13,7 @@ At minimum, audit:
 - workflow/status changes;
 - article, type, level, user, and role administration;
 - confirmed article uploads and article file deletion;
+- article title/slug changes;
 - creation and deletion of article external resource links;
 - granting or removing `system.admin`.
 

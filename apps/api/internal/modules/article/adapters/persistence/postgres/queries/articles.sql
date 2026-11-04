@@ -3,21 +3,21 @@ INSERT INTO articles (id, slug, article_type_id, article_level_id, section_id, c
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);
 
 -- name: GetArticleByID :one
-SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at
+SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at, metadata_revision
 FROM articles
 WHERE id = $1
   AND deleted_at IS NULL
   AND archived_at IS NULL;
 
 -- name: GetArticleBySlug :one
-SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at
+SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at, metadata_revision
 FROM articles
-WHERE slug = $1
+WHERE id = (SELECT r.article_id FROM article_slug_routes r WHERE r.slug = $1)
   AND deleted_at IS NULL
   AND archived_at IS NULL;
 
 -- name: GetArticleByIDForUpdate :one
-SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at
+SELECT id, slug, article_type_id, article_level_id, section_id, created_by, owner_id, published_version_id, draft_version_id, sort_order, created_at, updated_at, archived_at, deleted_at, metadata_revision
 FROM articles
 WHERE id = $1
   AND deleted_at IS NULL
@@ -278,7 +278,8 @@ SET slug = $2,
     published_version_id = $7,
     draft_version_id = $8,
     sort_order = $9,
-    updated_at = $10,
-    archived_at = $11,
-    deleted_at = $12
+    metadata_revision = $10,
+    updated_at = $11,
+    archived_at = $12,
+    deleted_at = $13
 WHERE id = $1;

@@ -158,6 +158,7 @@ type Article struct {
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt         pgtype.Timestamptz `json:"archived_at"`
 	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
+	MetadataRevision   int32              `json:"metadata_revision"`
 }
 
 type ArticleContributor struct {
@@ -224,6 +225,12 @@ type ArticleRolePermission struct {
 	GrantedBy    uuid.UUID              `json:"granted_by"`
 	CreatedAt    pgtype.Timestamptz     `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz     `json:"updated_at"`
+}
+
+type ArticleSlugRoute struct {
+	Slug      string             `json:"slug"`
+	ArticleID uuid.UUID          `json:"article_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
 type ArticleType struct {

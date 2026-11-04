@@ -111,7 +111,7 @@ func articleFrom(r articledb.Article) (domain.Article, error) {
 	if e != nil {
 		return domain.Article{}, e
 	}
-	return domain.RehydrateArticle(
+	return domain.RehydrateArticleWithMetadata(
 		id,
 		sl,
 		ty,
@@ -122,6 +122,7 @@ func articleFrom(r articledb.Article) (domain.Article, error) {
 		pub,
 		dr,
 		int(r.SortOrder),
+		int64(r.MetadataRevision),
 		c,
 		u,
 		optTime(r.ArchivedAt),

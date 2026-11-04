@@ -17,6 +17,7 @@ type Article struct {
 	publishedVersionID *VersionID
 	draftVersionID     *VersionID
 	sortOrder          int
+	metadataRevision   int64
 	createdAt          time.Time
 	updatedAt          time.Time
 	archivedAt         *time.Time
@@ -57,6 +58,38 @@ func RehydrateArticle(
 	createdAt, updatedAt time.Time,
 	archivedAt, deletedAt *time.Time,
 ) Article {
+	return RehydrateArticleWithMetadata(
+		id,
+		slug,
+		articleTypeID,
+		articleLevelID,
+		sectionID,
+		createdBy,
+		ownerID,
+		publishedVersionID,
+		draftVersionID,
+		sortOrder,
+		0,
+		createdAt,
+		updatedAt,
+		archivedAt,
+		deletedAt,
+	)
+}
+
+func RehydrateArticleWithMetadata(
+	id ArticleID,
+	slug Slug,
+	articleTypeID ArticleTypeID,
+	articleLevelID ArticleLevelID,
+	sectionID *SectionID,
+	createdBy, ownerID UserID,
+	publishedVersionID, draftVersionID *VersionID,
+	sortOrder int,
+	metadataRevision int64,
+	createdAt, updatedAt time.Time,
+	archivedAt, deletedAt *time.Time,
+) Article {
 	return Article{
 		id:                 id,
 		slug:               slug,
@@ -68,6 +101,7 @@ func RehydrateArticle(
 		publishedVersionID: publishedVersionID,
 		draftVersionID:     draftVersionID,
 		sortOrder:          sortOrder,
+		metadataRevision:   metadataRevision,
 		createdAt:          createdAt,
 		updatedAt:          updatedAt,
 		archivedAt:         archivedAt,
@@ -93,12 +127,13 @@ func (article Article) DraftOrPublishedVersionID() *VersionID {
 	}
 	return article.publishedVersionID
 }
-func (article Article) SortOrder() int         { return article.sortOrder }
-func (article Article) CreatedAt() time.Time   { return article.createdAt }
-func (article Article) UpdatedAt() time.Time   { return article.updatedAt }
-func (article Article) ArchivedAt() *time.Time { return article.archivedAt }
-func (article Article) DeletedAt() *time.Time  { return article.deletedAt }
-func (article Article) IsArchived() bool       { return article.archivedAt != nil }
+func (article Article) SortOrder() int          { return article.sortOrder }
+func (article Article) MetadataRevision() int64 { return article.metadataRevision }
+func (article Article) CreatedAt() time.Time    { return article.createdAt }
+func (article Article) UpdatedAt() time.Time    { return article.updatedAt }
+func (article Article) ArchivedAt() *time.Time  { return article.archivedAt }
+func (article Article) DeletedAt() *time.Time   { return article.deletedAt }
+func (article Article) IsArchived() bool        { return article.archivedAt != nil }
 
 func (article *Article) SetDraftVersion(versionID VersionID, now time.Time) error {
 	if article.IsArchived() {
@@ -143,4 +178,16 @@ func (article *Article) SoftDelete(now time.Time) {
 func (article *Article) ChangeOwner(ownerID UserID, now time.Time) {
 	article.ownerID = ownerID
 	article.updatedAt = now
+}
+
+// RenameSlug keeps previous slugs resolvable through the slug-route registry.
+// The metadata revision advances only when the canonical slug changes.
+func (article *Article) RenameSlug(slug Slug, now time.Time) bool {
+	if article.IsArchived() || article.slug == slug {
+		return false
+	}
+	article.slug = slug
+	article.metadataRevision++
+	article.updatedAt = now
+	return true
 }

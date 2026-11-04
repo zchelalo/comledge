@@ -16,6 +16,7 @@ import (
 	articlelist "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/list"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/publish"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/reassignowner"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/rename"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/meta"
@@ -38,6 +39,14 @@ type contentBody struct {
 	ContentText   string          `json:"content_text"`
 	BaseVersionID *string         `json:"base_version_id"`
 	BaseRevision  *int64          `json:"base_revision"`
+}
+
+type identityBody struct {
+	Title                string  `json:"title"`
+	Slug                 string  `json:"slug"`
+	BaseVersionID        *string `json:"base_version_id"`
+	BaseRevision         *int64  `json:"base_revision"`
+	BaseMetadataRevision *int64  `json:"base_metadata_revision"`
 }
 
 type articleListResponse struct {
@@ -356,6 +365,51 @@ func (handler *Handler) EditArticle(w http.ResponseWriter, r *http.Request) {
 		w,
 		200,
 		map[string]any{"article": toArticle(result.Article), "version": toVersion(result.Version)},
+		nil,
+		middleware.RequestIDFrom(r.Context()),
+	)
+}
+
+func (handler *Handler) RenameArticle(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := actor(w, r)
+	if !ok {
+		return
+	}
+	articleID, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var body identityBody
+	if !decode(w, r, &body) {
+		return
+	}
+	baseVersionID, ok := optionalBodyID(w, r, body.BaseVersionID)
+	if !ok {
+		return
+	}
+	result, err := handler.Rename.Execute(
+		r.Context(),
+		rename.Command{
+			ActorID:              actorID,
+			ArticleID:            articleID,
+			Title:                body.Title,
+			Slug:                 body.Slug,
+			BaseVersionID:        baseVersionID,
+			BaseRevision:         body.BaseRevision,
+			BaseMetadataRevision: body.BaseMetadataRevision,
+		},
+	)
+	if err != nil {
+		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
+		return
+	}
+	response.WriteJSON(
+		w,
+		200,
+		map[string]any{
+			"article": toArticle(result.Article),
+			"version": toVersion(result.Version),
+		},
 		nil,
 		middleware.RequestIDFrom(r.Context()),
 	)

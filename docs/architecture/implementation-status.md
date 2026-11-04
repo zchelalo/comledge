@@ -16,6 +16,7 @@ implemented.
 | Markdown article import (web) | N/A | N/A | N/A | Yes (create form and existing article) |
 | Article files and object storage | Yes | Yes | Yes | Yes (editor images, paginated attachments, download/delete) |
 | Article external resource links | Yes | Yes | Yes | Yes (list, create, delete) |
+| Article title and slug editing | Yes | Yes | Yes | Yes (identity modal, historical slug routes) |
 | Article collections and contributor credits | Yes | Yes | Yes | Partial (HTTP) |
 | Sections and catalog lists | Yes | Yes | Yes | Sections, types, and levels complete |
 | Search and cursor pagination | Partial | Partial | Partial (ACL-filtered article search) | Yes (articles and administration catalogs) |

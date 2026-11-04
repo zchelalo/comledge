@@ -18,6 +18,7 @@ var (
 		"article external link not found",
 	)
 	ErrArticleFileNotReady = apperror.New(apperror.Conflict, "article_file_not_ready", "article file is not available")
+	ErrSlugTaken           = apperror.New(apperror.Conflict, "slug_conflict", "that slug is already in use")
 	ErrSectionCycle        = apperror.New(
 		apperror.InvalidArgument,
 		"section_cycle",

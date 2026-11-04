@@ -52,6 +52,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeuserlevelpermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeuserpermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeusertypepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/rename"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/requestupload"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setarticlerolepermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setarticleuserpermissions"
@@ -127,6 +128,16 @@ func wireArticle(
 			articles,
 			versions,
 			files,
+			catalog,
+			authorizer,
+			audit,
+			deps.transactions,
+			deps.ids,
+			deps.clock,
+		),
+		Rename: rename.New(
+			articles,
+			versions,
 			catalog,
 			authorizer,
 			audit,

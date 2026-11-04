@@ -45,6 +45,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeuserlevelpermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeuserpermission"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/removeusertypepermission"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/rename"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/requestupload"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setarticlerolepermissions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/setarticleuserpermissions"
@@ -67,6 +68,7 @@ type UseCases struct {
 	Create                    *create.UseCase
 	Get                       *get.UseCase
 	Edit                      *edit.UseCase
+	Rename                    *rename.UseCase
 	Publish                   *publish.UseCase
 	Archive                   *archive.UseCase
 	Delete                    *delete.UseCase

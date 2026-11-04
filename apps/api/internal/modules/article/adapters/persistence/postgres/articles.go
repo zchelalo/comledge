@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
@@ -477,12 +478,20 @@ func (r *ArticleRepository) Update(c context.Context, a domain.Article) error {
 			PublishedVersionID: versionUUID(a.PublishedVersionID()),
 			DraftVersionID:     versionUUID(a.DraftVersionID()),
 			SortOrder:          int32(a.SortOrder()),
+			MetadataRevision:   int32(a.MetadataRevision()),
 			UpdatedAt:          ts(a.UpdatedAt()),
 			ArchivedAt:         nts(a.ArchivedAt()),
 			DeletedAt:          nts(a.DeletedAt()),
 		},
 	)
 	if e != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(e, &pgErr) &&
+			pgErr.Code == "23505" &&
+			(pgErr.ConstraintName == "article_slug_routes_pkey" ||
+				pgErr.ConstraintName == "articles_slug_active_idx") {
+			return ports.ErrSlugTaken
+		}
 		return pgerrors.Map("article.ArticleRepository.Update", e)
 	}
 	if affected == 0 {
