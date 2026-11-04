@@ -112,6 +112,10 @@ vi.mock('@/modules/article/application/articles', () => ({
   }),
   useDeleteArticleMutation: () => ({ mutateAsync: vi.fn() }),
   usePublishArticleMutation: () => ({ mutateAsync: vi.fn() }),
+  useRenameArticleMutation: () => ({
+    isPending: false,
+    mutateAsync: vi.fn(),
+  }),
   useUpdateArticleMutation: () => ({
     mutateAsync: (variables: unknown) => mutationState.save(variables),
   }),

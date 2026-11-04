@@ -15,6 +15,7 @@ import type {
   ArticleExternalLink,
   ArticleExternalLinkInput,
   ArticleFile,
+  ArticleIdentityInput,
   ArticleInput,
   ArticleLevel,
   ArticleListOptions,
@@ -318,6 +319,15 @@ export function useUpdateArticleMutation(id: string) {
       input: ArticleContentInput
       base?: ArticleContentBase
     }) => articleApi.updateArticle(id, variables.input, variables.base),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRenameArticleMutation(id: string) {
+  const invalidate = useInvalidateArticles()
+  return useMutation({
+    mutationFn: (input: ArticleIdentityInput) =>
+      articleApi.renameArticle(id, input),
     onSuccess: invalidate,
   })
 }

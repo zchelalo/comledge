@@ -6,6 +6,7 @@ import {
   type ArticleExternalLinkInput,
   type ArticleFile,
   type ArticleFileUploadInput,
+  type ArticleIdentityInput,
   type ArticleInput,
   type ArticleLevelInput,
   type ArticleListOptions,
@@ -215,6 +216,14 @@ export const articleApi = {
       },
       method: 'PATCH',
       path: `/api/v1/articles/${id}`,
+    })
+    return parseArticleMutation(envelope.data)
+  },
+  async renameArticle(id: string, input: ArticleIdentityInput) {
+    const envelope = await apiRequest<{ article: unknown; version: unknown }>({
+      body: input,
+      method: 'PATCH',
+      path: `/api/v1/articles/${id}/identity`,
     })
     return parseArticleMutation(envelope.data)
   },

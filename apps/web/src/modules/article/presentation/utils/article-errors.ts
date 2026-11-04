@@ -14,6 +14,10 @@ export function articleErrorMessageKey(error: unknown) {
       return 'articles.feedback.emptyPublish'
     case 'version_conflict':
       return 'articles.feedback.versionConflict'
+    case 'identity_conflict':
+      return 'articles.rename.conflict'
+    case 'slug_conflict':
+      return 'articles.rename.slugConflict'
     case 'draft_not_confirmed':
     case 'publish_not_confirmed':
       return 'articles.feedback.notConfirmed'

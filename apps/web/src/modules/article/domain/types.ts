@@ -164,6 +164,7 @@ export const articleSchema = z.object({
   published_version_id: z.string().nullable().optional(),
   draft_version_id: z.string().nullable().optional(),
   sort_order: z.number().int(),
+  metadata_revision: z.number().int().optional().default(0),
   created_at: z.string(),
   updated_at: z.string(),
   archived_at: z.string().nullable().optional(),
@@ -228,6 +229,14 @@ export type ArticleInput = ArticleContentInput & {
   article_type_id: string
   article_level_id: string
   section_id: string | null
+}
+
+export type ArticleIdentityInput = {
+  title: string
+  slug: string
+  base_version_id: string
+  base_revision: number
+  base_metadata_revision: number
 }
 
 export type ArticleListOptions = {
