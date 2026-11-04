@@ -222,6 +222,29 @@ respaldos) antes de darlo por recuperado. No lances `comledge-pg-backup.service`
 a mano mientras haya un despliegue en curso: el script antiguo no participa del
 lock de mantenimiento.
 
+### Despliegue por GitHub Actions
+
+El workflow `Deploy production` (`.github/workflows/deploy.yml`) es manual
+(`workflow_dispatch`) y recibe el **SHA completo** de un commit contenido en
+`main`. No despliega pull requests ni ramas.
+
+Prerrequisitos, revisados antes de habilitar el workflow:
+
+- entorno GitHub `production` con revisores obligatorios y sin bypass;
+- secreto `AWS_DEPLOY_ROLE_ARN` con el ARN del rol OIDC;
+- secretos `LIGHTSAIL_SSH_PRIVATE_KEY` y `LIGHTSAIL_KNOWN_HOSTS`;
+- proveedor OIDC de GitHub ya existente en la cuenta. El rol se crea con
+  `github_deploy_enabled = true` en `infra/bootstrap`, usando
+  `github_oidc_provider_arn` si el proveedor no es el estándar. La política
+  permite solo abrir/cerrar puertos de Lightsail y leer la IP estática; no usa
+  claves AWS permanentes.
+
+El workflow reconstruye y valida el SHA, empaqueta el release, abre 22 solo para
+la IP del runner, ejecuta `deploy-release.sh` y **cierra el puerto en un paso
+`always()`**. Comprueba el host contra el secreto `LIGHTSAIL_KNOWN_HOSTS`, nunca
+con `StrictHostKeyChecking=no`. El despliegue manual de esta sección sigue siendo
+la vía de recuperación si el runner o AWS fallan antes de limpiar el puerto.
+
 ### Actualizar producción existente
 
 Para desplegar sobre la VM ya en producción, no para la primera instalación. El
@@ -229,10 +252,11 @@ deploy se hace **después** de que el código esté revisado, versionado e integ
 en `main`; el release se construye **fuera de Lightsail**, porque la VM de 1 GiB
 no compila Go ni Vite.
 
-> **Sin GitHub Actions.** Este repositorio no ejecuta CI remota. La validación es
-> local y el gate es la revisión humana: guarda la salida de los comandos y el
-> SHA validado junto a la aprobación del cambio. La ausencia de checks remotos
-> **no** equivale a aprobación.
+> **CI y despliegue.** El workflow `CI` valida pull requests y `main`. El
+> despliegue de producción se ejecuta manualmente desde el workflow
+> `Deploy production` con un SHA integrado en `main`; también se conserva el
+> procedimiento manual de esta sección como recuperación. El gate sigue siendo
+> la revisión humana: no interpretes la ausencia de checks como aprobación.
 
 1. Validar y construir en tu máquina. Con todos los cambios versionados y el
    árbol limpio:
@@ -388,6 +412,21 @@ sin repetir el smoke.
 **Rollback:** `000015` es aditiva. Déjala aplicada al volver al binario anterior;
 ese binario ignora la tabla. Ejecutar su `down` borra los enlaces guardados y el
 índice de adjuntos, así que no es un rollback rutinario.
+
+### Migración 000016, título y slug
+
+El release incluye `000016_article_identity`, que agrega `articles.metadata_revision`,
+crea `article_slug_routes` con sus rutas históricas y un trigger de sincronización.
+Es aditiva y el binario anterior conserva los datos, pero **no resuelve URLs
+históricas** porque desconoce la tabla. **No ejecutes su `down`**: eliminaría el
+historial de URLs. Ante un rollback, mantén la tabla y programa un release
+correctivo.
+
+Smoke con una cuenta y artículo de prueba autorizados: cambia solo el slug y
+comprueba que la URL anterior abre el artículo y termina en el slug canónico;
+cambia solo el título y confirma que requiere publicar cuando el tipo lo exige;
+intenta un slug ya usado y verifica el conflicto; comprueba que un lector no ve
+la acción de edición de identidad.
 
 7. **Cerrar SSH siempre**, incluso si el despliegue falla. Devuelve
    `ssh_allowed_cidrs = []`, revisa que el plan **solo** cierre el puerto 22 y

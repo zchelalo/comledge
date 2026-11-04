@@ -3,6 +3,11 @@ output "state_bucket_name" {
   value       = aws_s3_bucket.terraform_state.id
 }
 
+output "github_deploy_role_arn" {
+  description = "Role ARN to store as the AWS_DEPLOY_ROLE_ARN GitHub environment secret."
+  value       = try(aws_iam_role.github_deploy[0].arn, null)
+}
+
 output "backend_config_example" {
   description = "Backend configuration values for infra/lightsail."
   value = {

@@ -1,0 +1,183 @@
+name: Deploy production
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit SHA from main
+        required: true
+        type: string
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+
+      - name: Verify the release SHA belongs to main
+        env:
+          RELEASE_SHA: ${{ inputs.sha }}
+        run: |
+          if ! [[ "${RELEASE_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "sha must be a full 40-character commit SHA" >&2
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "${RELEASE_SHA}" origin/main
+          test "$(git rev-parse HEAD)" = "${RELEASE_SHA}"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.27.1
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Validate
+        run: pnpm nx run-many -t lint,typecheck,build,test --skip-nx-cache
+
+      - name: Build release binaries and web
+        run: |
+          pnpm nx run api:build --skip-nx-cache
+          pnpm nx run web:build --skip-nx-cache
+          (cd apps/api && go build -o bin/comledge-bootstrap-admin ./cmd/bootstrap-admin)
+          (cd apps/api && GOBIN="$PWD/bin" go install -tags postgres \
+            github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3)
+
+      - name: Package release
+        run: |
+          release_id="$(git rev-parse --short=12 HEAD)"
+          echo "RELEASE_ID=${release_id}" >> "$GITHUB_ENV"
+          staging="$(mktemp -d)"
+          cp apps/api/bin/comledge-api apps/api/bin/comledge-bootstrap-admin \
+            apps/api/bin/migrate "$staging/"
+          cp infra/lightsail/runtime/scripts/restore-postgres.sh "$staging/"
+          cp infra/lightsail/runtime/scripts/backup-postgres.sh "$staging/"
+          cp -r apps/web/dist "$staging/web"
+          cp -r apps/api/internal/db/migrations "$staging/migrations"
+          tar -czf "/tmp/comledge-${release_id}.tar.gz" -C "$staging" .
+          (cd /tmp && sha256sum "comledge-${release_id}.tar.gz" \
+            > "comledge-${release_id}.tar.gz.sha256")
+          test -f "$staging/web/index.html"
+          test -f "$staging/migrations/000016_article_identity.up.sql"
+          if tar -tzf "/tmp/comledge-${release_id}.tar.gz" |
+            grep -Eq '(^|/)\.env$|\.pem$|\.tfvars$|\.tar\.gz$'; then
+            echo "release archive contains a forbidden file" >&2
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comledge-release
+          path: |
+            /tmp/comledge-*.tar.gz
+            /tmp/comledge-*.tar.gz.sha256
+          retention-days: 7
+
+  deploy:
+    needs: build
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: comledge-release
+          path: /tmp/comledge-release
+
+      - name: Verify release checksum
+        run: |
+          archive="$(ls /tmp/comledge-release/comledge-*.tar.gz)"
+          checksum="${archive}.sha256"
+          (cd /tmp/comledge-release && sha256sum -c "$(basename "${checksum}")")
+          release_id="$(basename "${archive}" .tar.gz)"
+          echo "RELEASE_ID=${release_id#comledge-}" >> "$GITHUB_ENV"
+          echo "ARCHIVE=${archive}" >> "$GITHUB_ENV"
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - name: Open SSH for the runner and deploy
+        env:
+          LIGHTSAIL_INSTANCE: comledge-app
+          STATIC_IP_NAME: comledge-app-ip
+          LIGHTSAIL_SSH_PRIVATE_KEY: ${{ secrets.LIGHTSAIL_SSH_PRIVATE_KEY }}
+          LIGHTSAIL_KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
+        run: |
+          runner_ip="$(curl -fsS https://checkip.amazonaws.com)"
+          echo "RUNNER_IP=${runner_ip}" >> "$GITHUB_ENV"
+          aws lightsail open-instance-public-ports \
+            --instance-name "${LIGHTSAIL_INSTANCE}" \
+            --port-info fromPort=22,toPort=22,protocol=TCP,cidrs="${runner_ip}/32"
+          host="$(aws lightsail get-static-ip \
+            --static-ip-name "${STATIC_IP_NAME}" \
+            --query 'staticIp.ipAddress' --output text)"
+          echo "LIGHTSAIL_HOST=${host}" >> "$GITHUB_ENV"
+
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "${LIGHTSAIL_SSH_PRIVATE_KEY}" > ~/.ssh/comledge-deploy.pem
+          chmod 0600 ~/.ssh/comledge-deploy.pem
+          printf '%s\n' "${LIGHTSAIL_KNOWN_HOSTS}" > ~/.ssh/known_hosts
+          chmod 0600 ~/.ssh/known_hosts
+
+          scp -i ~/.ssh/comledge-deploy.pem \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            infra/lightsail/runtime/scripts/deploy-release.sh \
+            "${ARCHIVE}" \
+            "ubuntu@${host}:/tmp/"
+          ssh -i ~/.ssh/comledge-deploy.pem \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "ubuntu@${host}" \
+            "sudo bash /tmp/deploy-release.sh /tmp/$(basename "${ARCHIVE}") ${RELEASE_ID}"
+
+      - name: Verify deployed release
+        if: success()
+        run: |
+          curl -fsS https://comledge.coen.mx/api/health >/dev/null
+          curl -fsS -o /dev/null https://comledge.coen.mx/
+          ssh -i ~/.ssh/comledge-deploy.pem \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "ubuntu@${LIGHTSAIL_HOST}" \
+            "set -e
+             test \"\$(readlink -f /opt/comledge/current)\" = \"/opt/comledge/releases/${RELEASE_ID}\"
+             systemctl is-active comledge-api caddy comledge-pg-backup.timer
+             test \"\$(systemctl show comledge-pg-backup.service -p Result --value)\" = success
+             sudo -u postgres psql -d comledge -Atc \"select version || '|' || dirty from schema_migrations\" | grep -qx '16|false'"
+
+      - name: Close temporary SSH
+        if: always()
+        env:
+          LIGHTSAIL_INSTANCE: comledge-app
+        run: |
+          if [ -z "${RUNNER_IP:-}" ]; then
+            echo "runner IP was not recorded; no SSH rule to close"
+            exit 0
+          fi
+          aws lightsail close-instance-public-ports \
+            --instance-name "${LIGHTSAIL_INSTANCE}" \
+            --port-info fromPort=22,toPort=22,protocol=TCP,cidrs="${RUNNER_IP}/32"
