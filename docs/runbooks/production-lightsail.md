@@ -252,11 +252,13 @@ deploy se hace **después** de que el código esté revisado, versionado e integ
 en `main`; el release se construye **fuera de Lightsail**, porque la VM de 1 GiB
 no compila Go ni Vite.
 
-> **CI y despliegue.** El workflow `CI` valida pull requests y `main`. El
-> despliegue de producción se ejecuta manualmente desde el workflow
-> `Deploy production` con un SHA integrado en `main`; también se conserva el
-> procedimiento manual de esta sección como recuperación. El gate sigue siendo
-> la revisión humana: no interpretes la ausencia de checks como aprobación.
+> **CI y despliegue.** El workflow `CI` valida pull requests y `main` con
+> `nx affected`. El despliegue de producción se ejecuta manualmente desde el
+> workflow `Deploy production` con un SHA integrado en `main`; ese workflow
+> repite la validación completa con `--skip-nx-cache` antes de empaquetar.
+> También se conserva el procedimiento manual de esta sección como recuperación.
+> El gate sigue siendo la revisión humana: no interpretes la ausencia de checks
+> como aprobación.
 
 1. Validar y construir en tu máquina. Con todos los cambios versionados y el
    árbol limpio:
@@ -269,7 +271,11 @@ no compila Go ni Vite.
    git rev-parse HEAD
    ```
 
-   `pnpm nx run-many` cubre `api` y `web`; el E2E de Playwright es aparte. Si
+   `pnpm nx run-many` selecciona todos los proyectos que declaran esos targets:
+   `api`, `web` e `infra`; `api` no tiene `typecheck`. El E2E de Playwright es
+   aparte y no forma parte de `test`. Enumerar varios targets no impone una
+   secuencia global entre ellos; Nx solo respeta los `dependsOn` declarados. Para
+   limitar la validación a las aplicaciones usa `--projects=api,web`. Si
    `apps/web-e2e/test-results` no es escribible (por ejemplo, porque pertenece a
    `root` de una ejecución anterior), pásale `--output=/tmp/pw-results` en lugar
    de borrarlo con privilegios. No hagas cambios de contraseña ni de datos sobre
@@ -283,6 +289,9 @@ no compila Go ni Vite.
    (cd apps/api && GOBIN="$PWD/bin" go install -tags postgres \
      github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3)
    ```
+
+   La relación entre targets, caché y proyectos afectados está en
+   [`docs/guidelines/nx-workspace.md`](../guidelines/nx-workspace.md).
 
 2. Empaquetar el release con el SHA de `main` ya publicado. El ID debe ser nuevo:
    el script rechaza uno que ya exista en `/opt/comledge/releases`.
