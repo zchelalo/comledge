@@ -2,14 +2,16 @@
 
 Nx monorepo for an enterprise documentation platform.
 
-This initial iteration contains only the project scaffold:
+`apps/api` is a modular Go monolith, `apps/web` is a React/Vite SPA, and
+`apps/web-e2e` contains the Playwright suite. `infra` holds the Lightsail and
+Terraform assets.
 
-- `apps/api`: Go 1.27.1 monolith running in Docker.
-- `apps/web`: React/Vite SPA running on the host.
-- `apps/web-e2e`: reserved space for Playwright.
-- `.docker/compose.yml`: API, PostgreSQL y Adminer.
-
-It does not include articles, authentication, permissions, domain logic, or migrations yet.
+The platform already covers authentication, users, roles and permissions, article
+types and levels, article versions and publication, Markdown import and exports,
+private attachments, external links, collections, and ACL-filtered search.
+Workflows, custom fields, and multi-tenancy are not implemented. The authoritative
+capability matrix is
+[`docs/architecture/implementation-status.md`](docs/architecture/implementation-status.md).
 
 ## Requirements
 
@@ -34,35 +36,53 @@ sudo apt-get install -y build-essential
 
 ## Development
 
-Start the complete backend (API, PostgreSQL, and Adminer):
+Start the API and the web dev server together:
+
+```bash
+pnpm dev
+```
+
+They start in parallel; Nx does not wait for the API to be ready before starting
+Vite. To run them separately:
 
 ```bash
 pnpm nx serve api
+pnpm nx serve web
 ```
 
-JWT keys are generated automatically on the first API start. To generate them manually:
+`pnpm nx serve api` creates `apps/api/.env` and the JWT keys when they are
+missing, then starts the API, PostgreSQL, and MinIO through Docker Compose. The
+container applies pending migrations before Air starts the server. Adminer is
+not part of that service selection; start it explicitly when needed:
+
+```bash
+docker compose --env-file apps/api/.env -f .docker/compose.yml up -d adminer
+```
+
+To generate the JWT keys manually:
 
 ```bash
 pnpm nx run api:keys
 ```
 
-The API container applies pending migrations before starting. Seed the local administrator and example catalog data once the database is available:
+Seed the local administrator and example catalog data once the database is
+available:
 
 ```bash
 pnpm nx run api:seed
 ```
 
-The local administrator credentials are `admin@example.com` / `change-me`. The seed is idempotent and is disabled when `ENVIRONMENT=production`.
+The local administrator credentials are `admin@example.com` / `change-me`. The
+seed is idempotent and is disabled when `ENVIRONMENT=production`.
 
-The API runs at `http://localhost:8000` and Adminer at `http://localhost:8080`.
+Services:
 
-Start the web app on the host:
-
-```bash
-pnpm nx serve web
-```
-
-The SPA runs at `http://localhost:5173`.
+- Web: `http://localhost:5173`
+- API: `http://localhost:8000`
+- PostgreSQL: `localhost:5432`
+- Adminer: `http://localhost:8080`
+- MinIO S3 API: `http://localhost:9000`
+- MinIO console: `http://localhost:9001`
 
 Other commands:
 
@@ -71,9 +91,13 @@ pnpm nx run api:down
 pnpm nx run api:logs
 pnpm nx run api:migrate
 pnpm nx run api:migrate-down
-pnpm nx run-many -t lint,typecheck,build
+pnpm nx run-many -t lint,typecheck,build,test
+pnpm nx run web-e2e:e2e
 pnpm nx show projects
 ```
+
+`run-many` includes `infra`; use `--projects=api,web` to validate only the
+applications.
 
 The API test target runs the race detector:
 
@@ -81,8 +105,18 @@ The API test target runs the race detector:
 pnpm nx run api:test
 ```
 
+Playwright starts Vite from `apps/web-e2e/playwright.config.ts` but does not
+start the API.
+
 ## Structure
 
-The API is a modular monolith. The `auth`, `user`, and `article` modules only have reserved space; they do not contain an implementation yet.
+- `apps/api/internal/modules`: `article`, `audit`, `auth`, and `user` business
+  modules.
+- `apps/web/src/modules`: `article`, `auth`, and `user` frontend modules.
+- `docs`: product, architecture, guidelines, ADRs, and runbooks.
+- `infra`: Lightsail bootstrap, runtime scripts, and Terraform.
+- `.docker/compose.yml`: API, PostgreSQL, MinIO, and Adminer.
 
-See the [architecture guidelines](docs/guidelines/) and the [local runbook](docs/runbooks/local-urls.md).
+See the [Nx workspace guide](docs/guidelines/nx-workspace.md), the
+[architecture guidelines](docs/guidelines/), and the
+[local runbook](docs/runbooks/local-development.md).
