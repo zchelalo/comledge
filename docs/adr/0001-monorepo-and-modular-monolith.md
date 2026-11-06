@@ -4,7 +4,7 @@
 
 The project uses a single Nx/pnpm repository. The API is a modular Go monolith and runs in Docker during development. The React/Vite web app runs on the host to preserve a fast development cycle.
 
-Submodules and microservices are not used. PostgreSQL runs in Docker, and future migrations will be executed with `golang-migrate`.
+Submodules and microservices are not used. PostgreSQL runs in Docker, and migrations are executed with `golang-migrate`. The API container applies pending migrations on start, and production releases run them during deployment.
 
 ## Invariants
 
