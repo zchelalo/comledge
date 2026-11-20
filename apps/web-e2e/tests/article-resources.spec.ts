@@ -241,6 +241,16 @@ test('resource panels split evenly on desktop', async ({ page }) => {
   ).toBeLessThanOrEqual(1)
 })
 
+test('the attachment picker accepts any file type', async ({ page }) => {
+  await mockArticle(page, ['article.view', 'article.edit'])
+  await page.goto(`/articles/${slug}`)
+
+  const files = page.getByRole('region', { name: 'Archivos', exact: true })
+  await expect(files.locator('input[type="file"]')).not.toHaveAttribute(
+    'accept',
+  )
+})
+
 test('an editor can manage resources on a narrow viewport', async ({
   page,
 }) => {

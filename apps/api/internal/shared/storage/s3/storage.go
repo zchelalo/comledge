@@ -86,6 +86,9 @@ func New(ctx context.Context, cfg Config) (*Storage, error) {
 
 var _ sharedstorage.Storage = (*Storage)(nil)
 
+// binaryContentType keeps attachment downloads unrenderable by the browser.
+const binaryContentType = "application/octet-stream"
+
 func (storage *Storage) PresignUpload(
 	ctx context.Context,
 	key, contentType string,
@@ -116,12 +119,7 @@ func (storage *Storage) PresignDownload(
 	if useInternalEndpoint {
 		presigner = storage.internalPresigner
 	}
-	input := &s3.GetObjectInput{
-		Bucket: aws.String(storage.bucket), Key: aws.String(key),
-	}
-	if downloadName != "" {
-		input.ResponseContentDisposition = aws.String(attachmentDisposition(downloadName))
-	}
+	input := downloadInput(storage.bucket, key, downloadName)
 	result, err := presigner.PresignGetObject(ctx, input, func(options *s3.PresignOptions) {
 		options.Expires = expires
 	})
@@ -129,6 +127,20 @@ func (storage *Storage) PresignDownload(
 		return "", time.Time{}, fmt.Errorf("presign get object: %w", err)
 	}
 	return result.URL, time.Now().UTC().Add(expires), nil
+}
+
+// downloadInput builds the signed GET request. Attachments keep their original
+// name in a download disposition and a binary content type, so a browser never
+// renders uploaded scripts, archives, or HTML as a trusted document. Inline
+// images pass an empty name and keep their stored content type.
+func downloadInput(bucket, key, downloadName string) *s3.GetObjectInput {
+	input := &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)}
+	if downloadName == "" {
+		return input
+	}
+	input.ResponseContentDisposition = aws.String(attachmentDisposition(downloadName))
+	input.ResponseContentType = aws.String(binaryContentType)
+	return input
 }
 
 // attachmentDisposition forces a download and keeps a quoted ASCII fallback

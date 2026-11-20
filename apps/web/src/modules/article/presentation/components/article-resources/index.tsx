@@ -43,7 +43,6 @@ import type {
 } from '@/modules/article/domain/types'
 import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
 import {
-  ARTICLE_ATTACHMENT_ACCEPT,
   ARTICLE_ATTACHMENT_MAX_BYTES,
   type AttachmentFailure,
   attachmentMaxLabel,
@@ -316,15 +315,10 @@ export const ArticleResources = forwardRef<
     }
   }
 
-  const failureMessage = (value: AttachmentFailure) => {
-    if (value === 'empty') return t('articles.resources.files.emptyFile')
-    if (value === 'tooLarge') {
-      return t('articles.resources.files.tooLarge', {
-        size: maxLabel,
-      })
-    }
-    return t('articles.resources.files.invalidType')
-  }
+  const failureMessage = (value: AttachmentFailure) =>
+    value === 'empty'
+      ? t('articles.resources.files.emptyFile')
+      : t('articles.resources.files.tooLarge', { size: maxLabel })
 
   return (
     <section className={styles.root} aria-labelledby={headingId}>
@@ -366,13 +360,7 @@ export const ArticleResources = forwardRef<
               </Button>
             ) : null}
           </div>
-          <input
-            ref={fileInputRef}
-            hidden
-            type='file'
-            accept={ARTICLE_ATTACHMENT_ACCEPT}
-            onChange={selectFile}
-          />
+          <input ref={fileInputRef} hidden type='file' onChange={selectFile} />
           {failure ? (
             <div className={styles.error} role='alert'>
               <Text>{failureMessage(failure)}</Text>

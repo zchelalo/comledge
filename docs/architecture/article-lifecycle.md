@@ -184,7 +184,12 @@ authorization, does not upload the original file, and does not interpret file
 metadata as type, level, or section. Embedded images and frontmatter are rejected
 before the draft changes because the editor cannot represent them; importing
 several files in sequence therefore keeps the title and slug proposed by the
-first file.
+first file. The conversion normalizes Markdown soft line breaks to the space they
+render as, so a wrapped paragraph does not become extra line breaks in the body,
+plain text, or exports. Explicit hard breaks, paragraph separation, and line
+breaks inside code blocks are preserved. Blank lines at the start or end of the
+file are dropped instead of becoming empty paragraphs, because they add no
+content and a leading one would hide the H1 used for the title.
 
 ## Article files
 
