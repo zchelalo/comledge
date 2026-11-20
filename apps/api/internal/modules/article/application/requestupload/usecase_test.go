@@ -44,13 +44,13 @@ func TestExecuteRejectsDocumentAsInlineImage(t *testing.T) {
 	}
 }
 
-func TestExecuteRejectsUnsupportedMimeType(t *testing.T) {
+func TestExecuteRejectsMalformedMimeType(t *testing.T) {
 	useCase := newValidationUseCase()
 	_, err := useCase.Execute(
 		context.Background(),
 		Command{
 			OriginalName: "page.html",
-			MimeType:     "text/html",
+			MimeType:     "not a media type",
 			SizeBytes:    10,
 		},
 	)

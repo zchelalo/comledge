@@ -184,7 +184,12 @@ authorization, does not upload the original file, and does not interpret file
 metadata as type, level, or section. Embedded images and frontmatter are rejected
 before the draft changes because the editor cannot represent them; importing
 several files in sequence therefore keeps the title and slug proposed by the
-first file.
+first file. The conversion normalizes Markdown soft line breaks to the space they
+render as, so a wrapped paragraph does not become extra line breaks in the body,
+plain text, or exports. Explicit hard breaks, paragraph separation, and line
+breaks inside code blocks are preserved. Blank lines at the start or end of the
+file are dropped instead of becoming empty paragraphs, because they add no
+content and a leading one would hide the H1 used for the title.
 
 ## Article files
 
@@ -205,15 +210,19 @@ second client declaration: inline editor images keep the image limit, while
 normal attachments use the attachment limit (25 MiB by default). Request and
 confirmation validate the same limit, and confirmation still measures the real
 object. Article detail reads expose the effective attachment limit so the client
-rejects oversized files with the same value the API enforces. Attachments accept an explicit allowlist of passive document and image
-formats (PDF, Office/OpenDocument documents, plain text, CSV, Markdown, and the
-supported raster images); active formats such as HTML, SVG, and executables are
-rejected. The attachment list is paginated, excludes inline editor images, and
-is shown below the article content. Attachment downloads are signed with a
-download disposition, while inline images keep their inline rendering. The
-article detail page offers upload, download, and removal after the article has
-been created; the idempotent creation flow never carries local binaries or
-signed URLs.
+rejects oversized files with the same value the API enforces. Attachments accept
+any file type, including archives, scripts, and files without an extension or a
+declared media type; a missing media type is stored as
+`application/octet-stream`. The API only checks that the media type metadata is
+well formed, because the attachment is stored and returned as an opaque binary
+and is never executed, decompressed, or previewed. The attachment list is
+paginated, excludes inline editor images, and is shown below the article content.
+Attachment downloads are signed with a download disposition and a binary content
+type, so a browser never renders an uploaded HTML page, SVG, or script as a
+trusted document. Inline images keep their image allowlist and their inline
+rendering. The article detail page offers upload, download, and removal after the
+article has been created; the idempotent creation flow never carries local
+binaries or signed URLs.
 
 ## External resource links
 

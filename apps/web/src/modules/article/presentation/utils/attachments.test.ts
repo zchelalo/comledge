@@ -19,7 +19,7 @@ describe('article attachments', () => {
     ).toBeNull()
   })
 
-  it('rejects an oversized, empty, or active file', () => {
+  it('rejects an oversized or empty file', () => {
     expect(
       validateAttachment(
         file('report.pdf', 'application/pdf', ARTICLE_ATTACHMENT_MAX_BYTES + 1),
@@ -28,7 +28,18 @@ describe('article attachments', () => {
     expect(validateAttachment(file('empty.pdf', 'application/pdf', 0))).toBe(
       'empty',
     )
-    expect(validateAttachment(file('page.html', 'text/html', 10))).toBe('type')
+  })
+
+  it('accepts any file type, including archives, scripts, and html', () => {
+    expect(
+      validateAttachment(file('bundle.zip', 'application/zip', 10)),
+    ).toBeNull()
+    expect(validateAttachment(file('deploy.ps1', '', 10))).toBeNull()
+    expect(
+      validateAttachment(file('run.sh', 'application/x-sh', 10)),
+    ).toBeNull()
+    expect(validateAttachment(file('LICENSE', '', 10))).toBeNull()
+    expect(validateAttachment(file('page.html', 'text/html', 10))).toBeNull()
   })
 
   it('derives a mime type when the browser omits it', () => {
@@ -38,6 +49,24 @@ describe('article attachments', () => {
     expect(
       attachmentMimeType(file('data.csv', 'application/octet-stream', 10)),
     ).toBe('text/csv')
+    expect(
+      attachmentMimeType(file('notes.txt', 'Text/Plain; Charset=UTF-8', 10)),
+    ).toBe('text/plain')
+  })
+
+  it('falls back to a generic binary type for unknown files', () => {
+    expect(attachmentMimeType(file('bundle.zip', '', 10))).toBe(
+      'application/octet-stream',
+    )
+    expect(attachmentMimeType(file('deploy.ps1', '', 10))).toBe(
+      'application/octet-stream',
+    )
+    expect(attachmentMimeType(file('LICENSE', '', 10))).toBe(
+      'application/octet-stream',
+    )
+    expect(attachmentMimeType(file('notes.constructor', '', 10))).toBe(
+      'application/octet-stream',
+    )
   })
 
   it('formats bytes in a readable unit', () => {

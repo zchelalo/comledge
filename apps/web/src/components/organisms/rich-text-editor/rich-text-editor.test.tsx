@@ -258,6 +258,37 @@ describe('RichTextEditor hydration', () => {
     expect(tiptap?.textContent).not.toContain('Imported')
   })
 
+  it('normalizes soft line breaks and edge blank lines when parsing', async () => {
+    const ref = createRef<RichTextEditorHandle>()
+    await act(async () => {
+      root.render(<RichTextEditor ref={ref} label='content' />)
+    })
+    const parse = (markdown: string) => ref.current?.parseMarkdown(markdown)
+
+    const wrapped = parse('line one\nline two\r\nline three')
+    expect(wrapped).toMatchObject({ status: 'ok' })
+    if (wrapped?.status !== 'ok') throw new Error('expected a parsed document')
+    expect(wrapped.document.content).toHaveLength(1)
+    expect(wrapped.document.content?.[0]?.content?.[0]?.text).toBe(
+      'line one line two line three',
+    )
+
+    const padded = parse('\n\n# Title\n\nBody\n\n\n')
+    expect(padded).toMatchObject({ status: 'ok' })
+    if (padded?.status !== 'ok') throw new Error('expected a parsed document')
+    expect(padded.document.content?.map((node) => node.type)).toEqual([
+      'heading',
+      'paragraph',
+    ])
+
+    const fenced = parse('```sh\nline one\nline two\n```')
+    expect(fenced).toMatchObject({ status: 'ok' })
+    if (fenced?.status !== 'ok') throw new Error('expected a parsed document')
+    expect(fenced.document.content?.[0]?.content?.[0]?.text).toBe(
+      'line one\nline two',
+    )
+  })
+
   it('appends blocks with one separator after existing content', async () => {
     const ref = createRef<RichTextEditorHandle>()
     await act(async () => {

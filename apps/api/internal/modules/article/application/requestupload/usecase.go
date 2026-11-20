@@ -80,16 +80,17 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 	if command.InlineImage {
 		maxBytes = useCase.config.InlineImageMaxBytes
 	}
+	mimeType := filecommon.NormalizeMimeType(command.MimeType)
 	if err := filecommon.ValidateUpload(
 		command.OriginalName,
-		command.MimeType,
+		mimeType,
 		command.SizeBytes,
 		maxBytes,
 	); err != nil {
 		log.Warn("invalid article file upload", zap.String("stage", "validate_upload"), zap.Error(err))
 		return Result{}, err
 	}
-	if command.InlineImage && !filecommon.IsInlineImageMimeType(command.MimeType) {
+	if command.InlineImage && !filecommon.IsInlineImageMimeType(mimeType) {
 		log.Warn("invalid inline article image upload", zap.String("stage", "validate_inline_image"))
 		return Result{}, ErrInlineImageNotImage
 	}
@@ -113,7 +114,7 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 		articleID,
 		strings.TrimSpace(command.OriginalName),
 		filecommon.BuildStoragePath(fileID.UUID(), command.OriginalName, now),
-		strings.ToLower(strings.TrimSpace(command.MimeType)),
+		mimeType,
 		command.SizeBytes,
 		useCase.config.Provider,
 		actor,

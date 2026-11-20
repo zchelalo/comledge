@@ -181,6 +181,30 @@ describe('ArticleResources', () => {
     expect(view.container.textContent).not.toContain('Reintentar')
   })
 
+  it('requests an upload for a script without a browser mime type', async () => {
+    state.files = []
+    vi.mocked(articleApi.requestArticleFileUpload).mockReturnValue(
+      new Promise<never>(() => {}),
+    )
+    const view = await render(true)
+    roots.push(view.root)
+
+    await chooseFile(
+      view.container,
+      new File([new Uint8Array(10)], 'deploy.ps1', { type: '' }),
+    )
+
+    expect(articleApi.requestArticleFileUpload).toHaveBeenCalledWith(
+      'article',
+      {
+        inline_image: false,
+        mime_type: 'application/octet-stream',
+        original_name: 'deploy.ps1',
+        size_bytes: 10,
+      },
+    )
+  })
+
   it('shows a recoverable failure with enabled actions', async () => {
     state.files = []
     vi.mocked(articleApi.requestArticleFileUpload).mockRejectedValueOnce(

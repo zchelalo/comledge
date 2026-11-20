@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 	"uuid"
@@ -17,7 +18,7 @@ import (
 
 var (
 	ErrInvalidFileName = apperror.New(apperror.InvalidArgument, "invalid_file_name", "original_name is required")
-	ErrInvalidMimeType = apperror.New(apperror.InvalidArgument, "invalid_mime_type", "mime_type is not supported")
+	ErrInvalidMimeType = apperror.New(apperror.InvalidArgument, "invalid_mime_type", "mime_type must be a valid media type")
 	ErrInvalidFileSize = apperror.New(
 		apperror.InvalidArgument,
 		"invalid_file_size",
@@ -25,26 +26,34 @@ var (
 	)
 )
 
-// allowedAttachmentMimeTypes is an explicit allowlist of passive document and
-// image formats. Active content such as HTML, SVG, or executables is excluded.
-var allowedAttachmentMimeTypes = map[string]struct{}{
-	"application/pdf":    {},
-	"application/msword": {},
-	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": {},
-	"application/vnd.ms-excel": {},
-	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         {},
-	"application/vnd.ms-powerpoint":                                             {},
-	"application/vnd.openxmlformats-officedocument.presentationml.presentation": {},
-	"application/vnd.oasis.opendocument.text":                                   {},
-	"application/vnd.oasis.opendocument.spreadsheet":                            {},
-	"application/vnd.oasis.opendocument.presentation":                           {},
-	"text/plain":    {},
-	"text/csv":      {},
-	"text/markdown": {},
-	"image/png":     {},
-	"image/jpeg":    {},
-	"image/gif":     {},
-	"image/webp":    {},
+const (
+	// DefaultMimeType is stored when the client cannot report a media type.
+	DefaultMimeType = "application/octet-stream"
+
+	maxMimeTypeLength = 100
+)
+
+// mimeTypePattern accepts the plain media type grammar without parameters.
+var mimeTypePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$`)
+
+// NormalizeMimeType lowercases the client-provided media type, drops optional
+// parameters, and falls back to a generic binary type when it is absent.
+// Attachments accept any format, so only the shape of the metadata is checked.
+func NormalizeMimeType(value string) string {
+	normalized := strings.ToLower(strings.TrimSpace(value))
+	if index := strings.IndexByte(normalized, ';'); index >= 0 {
+		normalized = strings.TrimSpace(normalized[:index])
+	}
+	if normalized == "" {
+		return DefaultMimeType
+	}
+	return normalized
+}
+
+// IsValidMimeType reports whether the normalized media type fits the persisted
+// column and the storage upload signature.
+func IsValidMimeType(value string) bool {
+	return len(value) <= maxMimeTypeLength && mimeTypePattern.MatchString(value)
 }
 
 var inlineImageMimeTypes = map[string]struct{}{
@@ -178,9 +187,10 @@ func ParseIDs(
 	return actor, articleID, fileID, err
 }
 
-// ValidateUpload checks the fields common to every article file. Inline image
-// classification is validated by the caller, because a document is a valid
-// attachment but not a valid inline image.
+// ValidateUpload checks the fields common to every article file. Any media
+// type is allowed as long as it is well formed; inline image classification is
+// validated by the caller, because a document is a valid attachment but not a
+// valid inline image.
 func ValidateUpload(
 	originalName, mimeType string,
 	sizeBytes, maxBytes int64,
@@ -188,7 +198,7 @@ func ValidateUpload(
 	if strings.TrimSpace(originalName) == "" {
 		return ErrInvalidFileName
 	}
-	if _, ok := allowedAttachmentMimeTypes[strings.ToLower(strings.TrimSpace(mimeType))]; !ok {
+	if !IsValidMimeType(mimeType) {
 		return ErrInvalidMimeType
 	}
 	if sizeBytes <= 0 || sizeBytes > maxBytes {

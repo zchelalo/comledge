@@ -3,6 +3,7 @@ package filecommon
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -130,8 +131,34 @@ func TestValidateUploadRejectsOversizedAttachment(t *testing.T) {
 	}
 }
 
-func TestValidateUploadRejectsActiveContent(t *testing.T) {
-	for _, mimeType := range []string{"text/html", "image/svg+xml", "application/x-msdownload"} {
+func TestValidateUploadAcceptsAnyAttachmentType(t *testing.T) {
+	for _, mimeType := range []string{
+		"application/zip",
+		"text/plain",
+		"text/html",
+		"image/svg+xml",
+		"application/x-msdownload",
+		"application/octet-stream",
+	} {
+		if err := ValidateUpload(
+			"resource",
+			mimeType,
+			10,
+			25*1024*1024,
+		); err != nil {
+			t.Fatalf("mime %q error = %v, want nil", mimeType, err)
+		}
+	}
+}
+
+func TestValidateUploadRejectsMalformedMimeType(t *testing.T) {
+	for _, mimeType := range []string{
+		"",
+		"text",
+		"text/",
+		"/plain",
+		"text/plain; charset=utf-8",
+	} {
 		if err := ValidateUpload(
 			"resource",
 			mimeType,
@@ -139,6 +166,32 @@ func TestValidateUploadRejectsActiveContent(t *testing.T) {
 			25*1024*1024,
 		); !errors.Is(err, ErrInvalidMimeType) {
 			t.Fatalf("mime %q error = %v, want ErrInvalidMimeType", mimeType, err)
+		}
+	}
+}
+
+func TestValidateUploadRejectsLongMimeType(t *testing.T) {
+	longType := "application/" + strings.Repeat("x", maxMimeTypeLength)
+	if err := ValidateUpload(
+		"resource",
+		longType,
+		10,
+		25*1024*1024,
+	); !errors.Is(err, ErrInvalidMimeType) {
+		t.Fatalf("error = %v, want ErrInvalidMimeType", err)
+	}
+}
+
+func TestNormalizeMimeType(t *testing.T) {
+	cases := map[string]string{
+		"":                          DefaultMimeType,
+		"  ":                        DefaultMimeType,
+		"Application/ZIP":           "application/zip",
+		"text/plain; charset=utf-8": "text/plain",
+	}
+	for value, want := range cases {
+		if got := NormalizeMimeType(value); got != want {
+			t.Fatalf("NormalizeMimeType(%q) = %q, want %q", value, got, want)
 		}
 	}
 }

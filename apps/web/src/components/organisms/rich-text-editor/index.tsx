@@ -68,6 +68,7 @@ import {
   type ArticleImageInsert,
 } from '@/components/organisms/rich-text-editor/article-image'
 import { CodeBlockView } from '@/components/organisms/rich-text-editor/code-block-view'
+import { normalizeImportedDocument } from '@/components/organisms/rich-text-editor/markdown-normalize'
 import { getTableSelectionState } from '@/components/organisms/rich-text-editor/table-selection'
 import { Namespace } from '@/i18n/namespace'
 import styles from './rich-text-editor.module.css'
@@ -219,7 +220,10 @@ export const RichTextEditor = forwardRef<
           if (containsUnsupportedImage(lexer.lex(markdown))) {
             return { status: 'images' }
           }
-          return { status: 'ok', document: manager.parse(markdown) }
+          return {
+            status: 'ok',
+            document: normalizeImportedDocument(manager.parse(markdown)),
+          }
         } catch {
           return { status: 'failed' }
         }
