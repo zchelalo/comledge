@@ -236,6 +236,21 @@ describe('ArticleForm create action', () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
+  it('imports soft-wrapped text without extra line breaks', async () => {
+    await renderForm()
+    await importFile(
+      'wrapped.md',
+      '\n\n# Wrapped title\n\nline one\nline two\r\nline three\n\n\n',
+    )
+
+    expect(
+      (container.querySelector('#article-title') as HTMLInputElement).value,
+    ).toBe('Wrapped title')
+    const paragraphs = Array.from(container.querySelectorAll('.tiptap p'))
+    expect(paragraphs).toHaveLength(1)
+    expect(paragraphs[0]?.textContent).toBe('line one line two line three')
+  })
+
   it('appends content and keeps an existing title', async () => {
     await renderForm()
     const title = container.querySelector('#article-title') as HTMLInputElement
