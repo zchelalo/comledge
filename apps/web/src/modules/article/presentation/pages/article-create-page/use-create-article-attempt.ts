@@ -22,7 +22,7 @@ import {
   clearStoredAttempt,
   isUnresolvedRejection,
   persistAttempt,
-  readStoredAttempt,
+  restoreAttemptSession,
 } from '@/modules/article/presentation/pages/article-create-page/create-attempt-session'
 import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
 import { ApiError } from '@/shared/http/api-error'
@@ -73,21 +73,15 @@ export function useCreateArticleAttempt({
   useEffect(() => {
     if (restoredRef.current || !actorId) return
     restoredRef.current = true
-    const stored = readStoredAttempt({
-      actorId,
-      storage: window.sessionStorage,
-    })
-    if (!stored) return
-    const session = sessionRef.current
-    session.idempotencyKey = stored.idempotencyKey
-    session.input = stored.input
-    session.created = stored.created
-    session.uploaded = stored.uploaded
-    session.contentSaved = stored.contentSaved
-    // No local files survive a reload, so a recovered session replays the stored
-    // POST only and never tries to upload or patch the missing images.
-    session.snapshot = null
-    setRecovered(true)
+    if (
+      restoreAttemptSession({
+        actorId,
+        session: sessionRef.current,
+        storage: window.sessionStorage,
+      })
+    ) {
+      setRecovered(true)
+    }
   }, [actorId])
 
   const finish = (slug: string) => {

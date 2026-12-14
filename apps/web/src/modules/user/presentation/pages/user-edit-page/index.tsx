@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { Text } from '@/components/atoms/text'
@@ -10,23 +10,17 @@ import { Namespace } from '@/i18n/namespace'
 import { useCapabilitiesQuery } from '@/modules/user/application/capabilities'
 import { useCurrentUserQuery } from '@/modules/user/application/current-user'
 import {
-  useAssignedPermissionsQuery,
-  useAssignedRolesQuery,
   useDeactivateUserMutation,
-  usePermissionAssignmentMutation,
   useRestoreUserMutation,
-  useRoleAssignmentMutation,
   useRotatePasswordMutation,
   useUpdateUserMutation,
   useUserDetailQuery,
 } from '@/modules/user/application/users'
-import type {
-  PermissionEffect,
-  UserProfileInput,
-} from '@/modules/user/domain/types'
+import type { UserProfileInput } from '@/modules/user/domain/types'
 import { AccessEditor } from '@/modules/user/presentation/components/access-editor'
 import { GeneratedPasswordDialog } from '@/modules/user/presentation/components/generated-password-dialog'
 import { UserProfileForm } from '@/modules/user/presentation/components/user-profile-form'
+import { useUserAccess } from '@/modules/user/presentation/pages/user-edit-page/use-user-access'
 import styles from '@/modules/user/presentation/pages/user-edit-page/user-edit-page.module.css'
 import { UserSecuritySection } from '@/modules/user/presentation/pages/user-edit-page/user-security-section'
 import { userErrorMessageKey } from '@/modules/user/presentation/utils/user-errors'
@@ -42,44 +36,26 @@ export function UserEditPage() {
   const user = useUserDetailQuery(userId)
   const currentUser = useCurrentUserQuery()
   const capabilities = useCapabilitiesQuery()
-  const assignedRoles = useAssignedRolesQuery(userId)
-  const assignedPermissions = useAssignedPermissionsQuery(userId)
   const update = useUpdateUserMutation(userId)
-  const roleAssignment = useRoleAssignmentMutation(userId)
-  const permissionAssignment = usePermissionAssignmentMutation(userId)
   const deactivate = useDeactivateUserMutation()
   const restore = useRestoreUserMutation()
   const rotate = useRotatePasswordMutation(userId)
-  const [roleIds, setRoleIds] = useState<Set<string>>(new Set())
-  const [permissionEffects, setPermissionEffects] = useState<
-    Record<string, PermissionEffect | undefined>
-  >({})
+  const {
+    accessError,
+    accessLoading,
+    accessReady,
+    assignedPermissions,
+    assignedRoles,
+    changePermission,
+    changeRole,
+    permissionAssignment,
+    permissionEffects,
+    roleAssignment,
+    roleIds,
+  } = useUserAccess(userId)
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>()
   const [confirmationEmail, setConfirmationEmail] = useState('')
   const [generatedPassword, setGeneratedPassword] = useState<string>()
-
-  // Never hydrate from an undefined read: an empty selection would look like
-  // "no access" and the editor would write over the real assignment.
-  useEffect(() => {
-    if (!assignedRoles.data) return
-    setRoleIds(new Set(assignedRoles.data.map((role) => role.roleId)))
-  }, [assignedRoles.data])
-
-  useEffect(() => {
-    if (!assignedPermissions.data) return
-    setPermissionEffects(
-      Object.fromEntries(
-        assignedPermissions.data.map((permission) => [
-          permission.permissionId,
-          permission.effect,
-        ]),
-      ),
-    )
-  }, [assignedPermissions.data])
-
-  const accessLoading = assignedRoles.isLoading || assignedPermissions.isLoading
-  const accessError = assignedRoles.isError || assignedPermissions.isError
-  const accessReady = !accessLoading && !accessError
 
   const profile = useMemo<UserProfileInput | undefined>(() => {
     if (!user.data) return undefined
@@ -98,54 +74,6 @@ export function UserEditPage() {
       toast.success(t('feedback.updated'))
     } catch (error) {
       toast.error(t(userErrorMessageKey(error)))
-    }
-  }
-
-  const changeRole = async (roleId: string, assigned: boolean) => {
-    if (!accessReady) return
-    setRoleIds((current) => {
-      const next = new Set(current)
-      if (assigned) next.add(roleId)
-      else next.delete(roleId)
-      return next
-    })
-    try {
-      await roleAssignment.mutateAsync({ assigned, roleId })
-      toast.success(t('feedback.accessUpdated'))
-    } catch (error) {
-      // Restore the last confirmed selection; the refetch then reconciles
-      // with the server if the write actually reached it.
-      setRoleIds((current) => {
-        const next = new Set(current)
-        if (assigned) next.delete(roleId)
-        else next.add(roleId)
-        return next
-      })
-      toast.error(t(userErrorMessageKey(error)))
-      await assignedRoles.refetch()
-    }
-  }
-
-  const changePermission = async (
-    permissionId: string,
-    effect: PermissionEffect | 'unset',
-  ) => {
-    if (!accessReady) return
-    const previous = permissionEffects[permissionId]
-    setPermissionEffects((current) => ({
-      ...current,
-      [permissionId]: effect === 'unset' ? undefined : effect,
-    }))
-    try {
-      await permissionAssignment.mutateAsync({ effect, permissionId })
-      toast.success(t('feedback.accessUpdated'))
-    } catch (error) {
-      setPermissionEffects((current) => ({
-        ...current,
-        [permissionId]: previous,
-      }))
-      toast.error(t(userErrorMessageKey(error)))
-      await assignedPermissions.refetch()
     }
   }
 
