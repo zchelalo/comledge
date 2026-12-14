@@ -69,7 +69,13 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if err != nil {
 			return err
 		}
-		if err := uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticleReassignOwner); err != nil {
+		if err := uc.authorizer.CheckVisibleArticle(
+			ctx,
+			actor,
+			article,
+			articleType,
+			permissions.ArticleReassignOwner,
+		); err != nil {
 			return err
 		}
 		if err := uc.users.Lock(ctx, ownerID); err != nil {
@@ -106,11 +112,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to reassign article owner",
 			zap.String("stage", "reassign_owner"),
 			zap.String("article_id", articleID.String()),
-			zap.Error(err),
 		)
 		return err
 	}

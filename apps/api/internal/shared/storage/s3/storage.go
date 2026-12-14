@@ -52,9 +52,16 @@ func New(ctx context.Context, cfg Config) (*Storage, error) {
 
 	loadOptions := []func(*config.LoadOptions) error{config.WithRegion(cfg.Region)}
 	if cfg.AccessKeyID != "" || cfg.SecretAccessKey != "" {
-		loadOptions = append(loadOptions, config.WithCredentialsProvider(
-			credentials.NewStaticCredentialsProvider(cfg.AccessKeyID, cfg.SecretAccessKey, ""),
-		))
+		loadOptions = append(
+			loadOptions,
+			config.WithCredentialsProvider(
+				credentials.NewStaticCredentialsProvider(
+					cfg.AccessKeyID,
+					cfg.SecretAccessKey,
+					"",
+				),
+			),
+		)
 	}
 
 	awsCfg, err := config.LoadDefaultConfig(ctx, loadOptions...)
@@ -99,9 +106,17 @@ func (storage *Storage) PresignUpload(
 	if useInternalEndpoint {
 		presigner = storage.internalPresigner
 	}
-	result, err := presigner.PresignPutObject(ctx, &s3.PutObjectInput{
-		Bucket: aws.String(storage.bucket), Key: aws.String(key), ContentType: aws.String(contentType),
-	}, func(options *s3.PresignOptions) { options.Expires = expires })
+	result, err := presigner.PresignPutObject(
+		ctx,
+		&s3.PutObjectInput{
+			Bucket:      aws.String(storage.bucket),
+			Key:         aws.String(key),
+			ContentType: aws.String(contentType),
+		},
+		func(options *s3.PresignOptions) {
+			options.Expires = expires
+		},
+	)
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("%w: presign put object: %w", sharedstorage.ErrUnavailable, err)
 	}
@@ -119,10 +134,18 @@ func (storage *Storage) PresignDownload(
 	if useInternalEndpoint {
 		presigner = storage.internalPresigner
 	}
-	input := downloadInput(storage.bucket, key, downloadName)
-	result, err := presigner.PresignGetObject(ctx, input, func(options *s3.PresignOptions) {
-		options.Expires = expires
-	})
+	input := downloadInput(
+		storage.bucket,
+		key,
+		downloadName,
+	)
+	result, err := presigner.PresignGetObject(
+		ctx,
+		input,
+		func(options *s3.PresignOptions) {
+			options.Expires = expires
+		},
+	)
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("%w: presign get object: %w", sharedstorage.ErrUnavailable, err)
 	}

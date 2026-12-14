@@ -108,12 +108,13 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) error {
 		)
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to delete article external link",
 			zap.String("stage", "delete_link"),
 			zap.String("article_id", articleID.String()),
 			zap.String("link_id", linkID.String()),
-			zap.Error(err),
 		)
 		return err
 	}

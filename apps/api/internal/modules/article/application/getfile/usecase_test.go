@@ -3,6 +3,9 @@ package getfile
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -14,6 +17,7 @@ import (
 	sharedstorage "github.com/zchelalo/comledge/apps/api/internal/shared/storage"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
+	"github.com/zchelalo/comledge/apps/api/pkg/response"
 )
 
 type articleStore struct {
@@ -193,6 +197,19 @@ func TestExecuteMapsPresignFailureToStorageUnavailable(t *testing.T) {
 	}
 	if !errors.Is(err, cause) {
 		t.Fatal("the storage cause was not preserved")
+	}
+
+	recorder := httptest.NewRecorder()
+	response.WriteAppError(recorder, err, "request-id")
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503", recorder.Code)
+	}
+	body := recorder.Body.String()
+	if !strings.Contains(body, `"code":"storage_unavailable"`) {
+		t.Fatalf("body = %s", body)
+	}
+	if strings.Contains(body, "s3 down") || strings.Contains(body, "article.GetFile") {
+		t.Fatalf("storage details leaked: %s", body)
 	}
 }
 

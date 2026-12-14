@@ -74,7 +74,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		return err
 	}
 
-	if err := uc.authorizer.CheckGlobal(ctx, actor, permissions.ArticleTypeManage); err != nil {
+	if err := uc.authorizer.CheckGlobal(
+		ctx,
+		actor,
+		permissions.ArticleTypeManage,
+	); err != nil {
 		return err
 	}
 	key, err := domain.ValidateCatalogKey(cmd.Key)
@@ -143,11 +147,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to update article type",
 			zap.String("stage", "update_article_type"),
 			zap.String("article_type_id", typeID.String()),
-			zap.Error(err),
 		)
 		return err
 	}
@@ -163,7 +168,9 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 
 func snapshotType(value domain.ArticleType) typeSnapshot {
 	return typeSnapshot{
-		Key: value.Key(), Name: value.Name(), Description: value.Description(),
+		Key:                       value.Key(),
+		Name:                      value.Name(),
+		Description:               value.Description(),
 		OwnerCanEdit:              value.OwnerCanEdit(),
 		OwnerCanManagePermissions: value.OwnerCanManagePermissions(),
 		RequiresPublication:       value.RequiresPublication(),

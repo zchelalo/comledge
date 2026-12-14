@@ -53,7 +53,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	if err != nil {
 		return err
 	}
-	if err := uc.authorizer.CheckGlobal(ctx, actor, permissions.SectionManage); err != nil {
+	if err := uc.authorizer.CheckGlobal(
+		ctx,
+		actor,
+		permissions.SectionManage,
+	); err != nil {
 		return err
 	}
 
@@ -77,11 +81,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to delete section",
 			zap.String("stage", "delete_section"),
 			zap.String("section_id", sectionID.String()),
-			zap.Error(err),
 		)
 		return err
 	}

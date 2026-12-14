@@ -56,7 +56,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		return err
 	}
 
-	if err := uc.authorizer.CheckGlobal(ctx, actor, permissions.ArticleTypeManage); err != nil {
+	if err := uc.authorizer.CheckGlobal(
+		ctx,
+		actor,
+		permissions.ArticleTypeManage,
+	); err != nil {
 		return err
 	}
 
@@ -83,11 +87,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to delete article type",
 			zap.String("stage", "delete_article_type"),
 			zap.String("article_type_id", typeID.String()),
-			zap.Error(err),
 		)
 	}
 

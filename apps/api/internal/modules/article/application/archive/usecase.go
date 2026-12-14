@@ -66,7 +66,13 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if err != nil {
 			return err
 		}
-		if err := uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticleArchive); err != nil {
+		if err := uc.authorizer.CheckVisibleArticle(
+			ctx,
+			actor,
+			article,
+			articleType,
+			permissions.ArticleArchive,
+		); err != nil {
 			return err
 		}
 		if article.IsArchived() {
@@ -115,11 +121,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to archive article",
 			zap.String("stage", "archive_article"),
 			zap.String("article_id", articleID.String()),
-			zap.Error(err),
 		)
 		return err
 	}

@@ -101,13 +101,26 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if err != nil {
 			return err
 		}
-		if err := uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticleManagePermissions); err != nil {
+		if err := uc.authorizer.CheckVisibleArticle(
+			ctx,
+			actor,
+			article,
+			articleType,
+			permissions.ArticleManagePermissions,
+		); err != nil {
 			return err
 		}
 		if err := uc.userReferences.Lock(ctx, userID); err != nil {
 			return err
 		}
-		grant, err := domain.NewUserPermission(article.ID(), userID, permissionID, cmd.Effect, actor, now)
+		grant, err := domain.NewUserPermission(
+			article.ID(),
+			userID,
+			permissionID,
+			cmd.Effect,
+			actor,
+			now,
+		)
 		if err != nil {
 			return err
 		}
@@ -142,10 +155,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to set article permission",
 			zap.String("stage", "set_article_permission"),
-			zap.Error(err),
 		)
 		return err
 	}

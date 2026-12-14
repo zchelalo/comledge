@@ -62,7 +62,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.ArticleType
 		return domain.ArticleType{}, err
 	}
 
-	if err := uc.authorizer.CheckGlobal(ctx, actor, permissions.ArticleTypeManage); err != nil {
+	if err := uc.authorizer.CheckGlobal(
+		ctx,
+		actor,
+		permissions.ArticleTypeManage,
+	); err != nil {
 		return domain.ArticleType{}, err
 	}
 
@@ -118,10 +122,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.ArticleType
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to create article type",
 			zap.String("stage", "create_article_type"),
-			zap.Error(err),
 		)
 		return domain.ArticleType{}, err
 	}

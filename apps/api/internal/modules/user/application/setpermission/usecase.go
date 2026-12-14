@@ -71,7 +71,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	if err != nil {
 		return err
 	}
-	if err := uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
+	if err := uc.authorizer.Check(
+		ctx,
+		actor,
+		permissions.UserManage,
+	); err != nil {
 		return err
 	}
 	permission, err := uc.permissions.ByID(ctx, permissionID)
@@ -86,17 +90,31 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		return ports.ErrSystemAdminAllowOnly
 	}
 	if key == permissions.SystemAdmin {
-		if err := uc.authorizer.Check(ctx, actor, permissions.SystemAdmin); err != nil {
+		if err := uc.authorizer.Check(
+			ctx,
+			actor,
+			permissions.SystemAdmin,
+		); err != nil {
 			return ports.ErrSystemAdminRequiresSuperadmin
 		}
 	}
 	now := uc.clock.Now()
-	grant, err := domain.NewUserPermission(userID, permissionID, cmd.Effect, actor, now)
+	grant, err := domain.NewUserPermission(
+		userID,
+		permissionID,
+		cmd.Effect,
+		actor,
+		now,
+	)
 	if err != nil {
 		return err
 	}
 	metadata, err := json.Marshal(
-		auditMetadata{PermissionID: permissionID.UUID(), PermissionKey: key, Effect: cmd.Effect},
+		auditMetadata{
+			PermissionID:  permissionID.UUID(),
+			PermissionKey: key,
+			Effect:        cmd.Effect,
+		},
 	)
 	if err != nil {
 		return err
@@ -109,7 +127,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			if err := uc.superadmin.Lock(ctx); err != nil {
 				return err
 			}
-			if err := uc.authorizer.Check(ctx, actor, permissions.SystemAdmin); err != nil {
+			if err := uc.authorizer.Check(
+				ctx,
+				actor,
+				permissions.SystemAdmin,
+			); err != nil {
 				return ports.ErrSystemAdminRequiresSuperadmin
 			}
 		}
@@ -134,11 +156,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to set permission",
 			zap.String("stage", "set_permission"),
 			zap.String("user_id", userID.String()),
-			zap.Error(err),
 		)
 		return err
 	}

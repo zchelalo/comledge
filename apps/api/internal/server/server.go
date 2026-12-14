@@ -53,5 +53,6 @@ func New(address string, mdw *middleware.Middleware, routerRegistrations ...func
 	return &Server{httpServer: srv}, nil
 }
 
-func (s *Server) Start() error                       { return s.httpServer.ListenAndServe() }
+func (s *Server) Start() error { return s.httpServer.ListenAndServe() }
+
 func (s *Server) Shutdown(ctx context.Context) error { return s.httpServer.Shutdown(ctx) }
