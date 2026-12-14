@@ -180,6 +180,9 @@ func (repository *FileRepository) ListStaleForCleanup(
 	retryBefore time.Time,
 	limit int32,
 ) ([]domain.ArticleFile, error) {
+	if limit <= 0 {
+		return nil, apperror.ErrInvalidLimit
+	}
 	rows, err := repository.q.ListStaleArticleFilesForCleanup(
 		ctx,
 		articledb.ListStaleArticleFilesForCleanupParams{
@@ -196,6 +199,9 @@ func (repository *FileRepository) ListStaleInlineImagesForCleanup(
 	olderThan time.Time,
 	limit int32,
 ) ([]domain.ArticleFile, error) {
+	if limit <= 0 {
+		return nil, apperror.ErrInvalidLimit
+	}
 	rows, err := repository.q.ListStaleInlineImagesForCleanup(
 		ctx,
 		articledb.ListStaleInlineImagesForCleanupParams{UploadedAt: ts(olderThan), Limit: limit},

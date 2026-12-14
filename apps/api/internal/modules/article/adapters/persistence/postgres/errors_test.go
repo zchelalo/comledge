@@ -7,9 +7,11 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 )
 
@@ -225,5 +227,78 @@ func assertTypedError(t *testing.T, err error, op, code string) {
 	}
 	if appErr.Op != op || appErr.Code != code {
 		t.Fatalf("error = %#v, want op %q code %q", appErr, op, code)
+	}
+}
+
+func TestArticleWriteErrorMapsSlugConflict(t *testing.T) {
+	for _, constraint := range []string{"article_slug_routes_pkey", "articles_slug_active_idx"} {
+		cause := &pgconn.PgError{Code: "23505", ConstraintName: constraint}
+
+		err := mapArticleWriteError("article.ArticleRepository.Update", cause)
+
+		if !errors.Is(err, ports.ErrSlugTaken) {
+			t.Fatalf("constraint %q: error = %v, want slug conflict", constraint, err)
+		}
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.ConstraintName != constraint {
+			t.Fatalf("constraint %q: the driver cause was not preserved", constraint)
+		}
+		if appErr, ok := apperror.As(err); !ok || appErr.Op != "article.ArticleRepository.Update" {
+			t.Fatalf("constraint %q: error = %#v, want the operation", constraint, err)
+		}
+	}
+}
+
+func TestArticleWriteErrorKeepsOtherConflictsGeneric(t *testing.T) {
+	err := mapArticleWriteError(
+		"article.ArticleRepository.Create",
+		&pgconn.PgError{Code: "23505", ConstraintName: "article_versions_pkey"},
+	)
+
+	if errors.Is(err, ports.ErrSlugTaken) {
+		t.Fatalf("error = %v, an unrelated conflict must not look like a slug conflict", err)
+	}
+	assertTypedError(t, err, "article.ArticleRepository.Create", "persistence_conflict")
+}
+
+type cleanupLimitStub struct {
+	fileQueries
+	called bool
+}
+
+func (stub *cleanupLimitStub) ListStaleArticleFilesForCleanup(
+	context.Context,
+	articledb.ListStaleArticleFilesForCleanupParams,
+) ([]articledb.ArticleFile, error) {
+	stub.called = true
+	return nil, nil
+}
+
+func (stub *cleanupLimitStub) ListStaleInlineImagesForCleanup(
+	context.Context,
+	articledb.ListStaleInlineImagesForCleanupParams,
+) ([]articledb.ArticleFile, error) {
+	stub.called = true
+	return nil, nil
+}
+
+func TestCleanupListsRejectInvalidLimits(t *testing.T) {
+	for _, limit := range []int32{0, -1} {
+		stub := &cleanupLimitStub{}
+		repository := &FileRepository{q: stub}
+
+		_, err := repository.ListStaleForCleanup(context.Background(), time.Now(), time.Now(), limit)
+		if !errors.Is(err, apperror.ErrInvalidLimit) {
+			t.Fatalf("limit %d: list stale error = %v, want invalid limit", limit, err)
+		}
+
+		_, err = repository.ListStaleInlineImagesForCleanup(context.Background(), time.Now(), limit)
+		if !errors.Is(err, apperror.ErrInvalidLimit) {
+			t.Fatalf("limit %d: list inline error = %v, want invalid limit", limit, err)
+		}
+
+		if stub.called {
+			t.Fatalf("limit %d: an invalid limit reached the query", limit)
+		}
 	}
 }
