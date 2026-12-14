@@ -288,6 +288,9 @@ describe('Select', () => {
       'button[aria-label="Remote"]',
     ) as HTMLButtonElement
     await click(selectTrigger)
+    // Wait for the deferred initial focus before handing focus back to the
+    // dialog, so the assertion cannot be satisfied by that timer instead.
+    await nextFrame()
     const dialogButtons = Array.from(container.querySelectorAll('button'))
     const lastDialog = dialogButtons[dialogButtons.length - 1] as HTMLElement
     expect(lastDialog).toBe(selectTrigger)
@@ -432,6 +435,8 @@ describe('Select keyboard navigation', () => {
   it('keeps an open panel visible when ArrowUp is pressed on the trigger', async () => {
     await render(<Select aria-label='plain' options={options} />)
     await click(trigger())
+    // Let the deferred initial focus run before ArrowUp moves it.
+    await nextFrame()
     expect(panel()).not.toBeNull()
 
     trigger().focus()
