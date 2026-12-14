@@ -7,6 +7,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
+	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
 )
 
@@ -86,10 +87,10 @@ func (c *Checker) Capabilities(
 }
 
 func allows(grants Grants, key string) bool {
-	if key != "system.admin" && decision(grants.Direct, "system.admin") == enums.PermissionEffectAllow {
+	if key != permissions.SystemAdmin && decision(grants.Direct, permissions.SystemAdmin) == enums.PermissionEffectAllow {
 		return true
 	}
-	if key == "system.admin" {
+	if key == permissions.SystemAdmin {
 		return decision(grants.Direct, key) == enums.PermissionEffectAllow
 	}
 	if direct := decision(grants.Direct, key); direct != "" {

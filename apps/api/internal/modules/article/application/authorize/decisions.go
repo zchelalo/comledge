@@ -94,7 +94,7 @@ func checkArticle(
 }
 
 func isSystemAdmin(actor Actor, permission string) bool {
-	return permission != "system.admin" && decisionForRules(actor.Global, "system.admin") == enums.PermissionEffectAllow
+	return permission != permissions.SystemAdmin && decisionForRules(actor.Global, permissions.SystemAdmin) == enums.PermissionEffectAllow
 }
 
 func decideGlobal(actor Actor, permission string) enums.PermissionEffect {
@@ -189,9 +189,9 @@ func hasRoleAllow(rules map[domain.RoleID][]Rule, permission string) bool {
 
 func ownerAllows(articleType domain.ArticleType, permission string) bool {
 	switch permission {
-	case "article.edit":
+	case permissions.ArticleEdit:
 		return articleType.OwnerCanEdit()
-	case "article.manage_permissions":
+	case permissions.ArticleManagePermissions:
 		return articleType.OwnerCanManagePermissions()
 	default:
 		return false

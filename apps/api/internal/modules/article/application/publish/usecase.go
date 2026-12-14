@@ -82,11 +82,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		article, err := uc.articles.ByIDForUpdate(ctx, articleID)
 		if err != nil {
-			log.Error(
+			middleware.LogFailure(
+				log,
+				err,
 				"failed to load article for update",
 				zap.String("stage", "load_article"),
 				zap.String("article_id", articleID.String()),
-				zap.Error(err),
 			)
 			return err
 		}
@@ -186,20 +187,22 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 			err = uc.versions.Update(ctx, version)
 		}
 		if err != nil {
-			log.Error(
+			middleware.LogFailure(
+				log,
+				err,
 				"failed to update published version",
 				zap.String("stage", "update_version"),
 				zap.String("version_id", version.ID().String()),
-				zap.Error(err),
 			)
 			return err
 		}
 		if err = uc.articles.Update(ctx, article); err != nil {
-			log.Error(
+			middleware.LogFailure(
+				log,
+				err,
 				"failed to update published article",
 				zap.String("stage", "update_article"),
 				zap.String("article_id", article.ID().String()),
-				zap.Error(err),
 			)
 			return err
 		}
@@ -211,12 +214,13 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 			EntityID:   &id,
 			CreatedAt:  now,
 		}); err != nil {
-			log.Error(
+			middleware.LogFailure(
+				log,
+				err,
 				"failed to append publication audit",
 				zap.String("stage", "append_audit"),
 				zap.String("article_id", article.ID().String()),
 				zap.String("version_id", version.ID().String()),
-				zap.Error(err),
 			)
 			return err
 		}
