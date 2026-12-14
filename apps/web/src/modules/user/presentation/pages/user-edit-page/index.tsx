@@ -113,8 +113,16 @@ export function UserEditPage() {
       await roleAssignment.mutateAsync({ assigned, roleId })
       toast.success(t('feedback.accessUpdated'))
     } catch (error) {
-      await assignedRoles.refetch()
+      // Restore the last confirmed selection; the refetch then reconciles
+      // with the server if the write actually reached it.
+      setRoleIds((current) => {
+        const next = new Set(current)
+        if (assigned) next.delete(roleId)
+        else next.add(roleId)
+        return next
+      })
       toast.error(t(userErrorMessageKey(error)))
+      await assignedRoles.refetch()
     }
   }
 
@@ -123,6 +131,7 @@ export function UserEditPage() {
     effect: PermissionEffect | 'unset',
   ) => {
     if (!accessReady) return
+    const previous = permissionEffects[permissionId]
     setPermissionEffects((current) => ({
       ...current,
       [permissionId]: effect === 'unset' ? undefined : effect,
@@ -131,8 +140,12 @@ export function UserEditPage() {
       await permissionAssignment.mutateAsync({ effect, permissionId })
       toast.success(t('feedback.accessUpdated'))
     } catch (error) {
-      await assignedPermissions.refetch()
+      setPermissionEffects((current) => ({
+        ...current,
+        [permissionId]: previous,
+      }))
       toast.error(t(userErrorMessageKey(error)))
+      await assignedPermissions.refetch()
     }
   }
 

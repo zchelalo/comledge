@@ -22,6 +22,7 @@ type PrincipalQuery = {
   isError: boolean
   isFetching: boolean
   isLoading: boolean
+  isPlaceholderData: boolean
   refetch: () => unknown
 }
 
@@ -50,6 +51,10 @@ export function PrincipalSection({
   selected?: { id: string; kind: PrincipalKind }
   t: TFunction
 }) {
+  // While a new search or page is loading, the rows on screen belong to the
+  // previous query. Selecting or paging from them would act on stale data.
+  const loading = query.isLoading || query.isPlaceholderData
+  const unavailable = loading || query.isError
   return (
     <section className={styles.principalSection}>
       <div className={styles.heading}>
@@ -74,12 +79,12 @@ export function PrincipalSection({
         )}
         style={{ minHeight: layout.minHeight }}
       >
-        {query.isLoading ? (
+        {loading ? (
           <Text className={styles.empty} typographySize='small'>
             {t('catalogAcl.loading')}
           </Text>
         ) : null}
-        {!query.isLoading && query.isError ? (
+        {!loading && query.isError ? (
           <div className={styles.principal} role='alert'>
             <Text typographySize='small'>
               {t('articles.feedback.loadFailed')}
@@ -89,7 +94,7 @@ export function PrincipalSection({
             </Button>
           </div>
         ) : null}
-        {!query.isLoading && !query.isError && principals.length === 0 ? (
+        {!loading && !query.isError && principals.length === 0 ? (
           <Text className={styles.empty} typographySize='small'>
             {t(`catalogAcl.${principalKind}.empty`)}
           </Text>
@@ -99,7 +104,7 @@ export function PrincipalSection({
             key={principal.id}
             type='button'
             className={styles.principal}
-            disabled={disabled}
+            disabled={disabled || unavailable}
             aria-current={
               selected?.kind === principalKind && selected.id === principal.id
                 ? 'true'
@@ -126,7 +131,7 @@ export function PrincipalSection({
         <Button
           appearance='outlined'
           aria-label={t('catalogAcl.previous')}
-          disabled={!query.data?.meta.prevCursor}
+          disabled={unavailable || !query.data?.meta.prevCursor}
           onClick={() => onCursor(query.data?.meta.prevCursor)}
         >
           <ChevronLeft />
@@ -134,7 +139,7 @@ export function PrincipalSection({
         <Button
           appearance='outlined'
           aria-label={t('catalogAcl.next')}
-          disabled={!query.data?.meta.nextCursor}
+          disabled={unavailable || !query.data?.meta.nextCursor}
           onClick={() => onCursor(query.data?.meta.nextCursor)}
         >
           <ChevronRight />

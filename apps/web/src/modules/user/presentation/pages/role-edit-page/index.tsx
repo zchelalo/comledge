@@ -73,6 +73,7 @@ export function RoleEditPage() {
     effect: PermissionEffect | 'unset',
   ) => {
     if (!permissionsReady) return
+    const previous = effects[permissionId]
     setEffects((current) => ({
       ...current,
       [permissionId]: effect === 'unset' ? undefined : effect,
@@ -81,8 +82,14 @@ export function RoleEditPage() {
       await assign.mutateAsync({ effect, permissionId })
       toast.success(t('roles.feedback.accessUpdated'))
     } catch (error) {
-      await permissions.refetch()
+      // Restore the last confirmed effect; the refetch reconciles with the
+      // server if the write actually reached it.
+      setEffects((current) => ({
+        ...current,
+        [permissionId]: previous,
+      }))
       toast.error(t(roleErrorMessageKey(error)))
+      await permissions.refetch()
     }
   }
   const save = async (input: RoleInput) => {

@@ -28,6 +28,7 @@ const state = vi.hoisted(() => ({
     } as unknown,
     isError: false,
     isLoading: false,
+    isPlaceholderData: false,
     refetch: vi.fn(),
   },
   users: {
@@ -35,6 +36,7 @@ const state = vi.hoisted(() => ({
     isError: false,
     isFetching: false,
     isLoading: false,
+    isPlaceholderData: false,
     refetch: vi.fn(),
   },
   roles: {
@@ -42,6 +44,7 @@ const state = vi.hoisted(() => ({
     isError: false,
     isFetching: false,
     isLoading: false,
+    isPlaceholderData: false,
     refetch: vi.fn(),
   },
   mutateAsync: vi.fn(),
@@ -99,6 +102,7 @@ describe('CatalogACLEditor access state', () => {
       },
       isError: false,
       isLoading: false,
+      isPlaceholderData: false,
       refetch: vi.fn(),
     }
     state.users = {
@@ -106,6 +110,7 @@ describe('CatalogACLEditor access state', () => {
       isError: false,
       isFetching: false,
       isLoading: false,
+      isPlaceholderData: false,
       refetch: vi.fn(),
     }
     state.roles = {
@@ -113,6 +118,7 @@ describe('CatalogACLEditor access state', () => {
       isError: false,
       isFetching: false,
       isLoading: false,
+      isPlaceholderData: false,
       refetch: vi.fn(),
     }
     state.mutateAsync.mockClear()
@@ -142,7 +148,9 @@ describe('CatalogACLEditor access state', () => {
     const root = await renderEditor('type-1')
 
     expect(container.textContent).toContain('Cargando el acceso actual')
-    expect(container.querySelectorAll('[role="combobox"]').length).toBe(0)
+    expect(
+      container.querySelectorAll('button[aria-haspopup="listbox"]').length,
+    ).toBe(0)
     act(() => root.unmount())
   })
 
@@ -159,7 +167,9 @@ describe('CatalogACLEditor access state', () => {
       retry?.click()
     })
     expect(refetch).toHaveBeenCalled()
-    expect(container.querySelectorAll('[role="combobox"]').length).toBe(0)
+    expect(
+      container.querySelectorAll('button[aria-haspopup="listbox"]').length,
+    ).toBe(0)
     act(() => root.unmount())
   })
 
@@ -175,6 +185,7 @@ describe('CatalogACLEditor access state', () => {
       isError: false,
       isFetching: false,
       isLoading: false,
+      isPlaceholderData: false,
       refetch: vi.fn(),
     }
     const root = await render(
@@ -199,6 +210,89 @@ describe('CatalogACLEditor access state', () => {
       principal?.click()
     })
     expect(container.querySelectorAll('input[type="search"]').length).toBe(3)
+    act(() => root.unmount())
+  })
+
+  it('does not select a principal from a previous search while the next page loads', async () => {
+    state.users = {
+      data: {
+        meta: { nextCursor: 'next-page' },
+        users: [
+          { displayName: 'Ada', email: 'ada@example.test', id: 'user-1' },
+        ],
+      },
+      isError: false,
+      isFetching: true,
+      isLoading: false,
+      isPlaceholderData: true,
+      refetch: vi.fn(),
+    }
+    const root = await renderEditor()
+
+    const principal = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent?.includes('Ada'),
+    )
+    expect(principal?.disabled).toBe(true)
+    await act(async () => {
+      principal?.click()
+    })
+    // The permission section only appears after a real selection.
+    expect(container.querySelectorAll('input[type="search"]').length).toBe(2)
+
+    const next = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.getAttribute('aria-label') === 'Siguiente',
+    )
+    expect(next?.disabled).toBe(true)
+    act(() => root.unmount())
+  })
+
+  it('does not edit permissions while the list belongs to a previous query', async () => {
+    state.users = {
+      data: {
+        meta: {},
+        users: [
+          { displayName: 'Ada', email: 'ada@example.test', id: 'user-1' },
+        ],
+      },
+      isError: false,
+      isFetching: false,
+      isLoading: false,
+      isPlaceholderData: false,
+      refetch: vi.fn(),
+    }
+    const editor = () => (
+      <CatalogACLEditor
+        catalogId='type-1'
+        draft={emptyCatalogACLDraft()}
+        kind='article-types'
+        onDraftChange={() => {}}
+        scope='article_type'
+      />
+    )
+    const root = await render(container, editor())
+    const principal = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent?.includes('Ada'),
+    )
+    await act(async () => {
+      principal?.click()
+    })
+    expect(
+      container.querySelectorAll('button[aria-haspopup="listbox"]').length,
+    ).toBe(1)
+
+    state.permissions = {
+      ...state.permissions,
+      isPlaceholderData: true,
+    }
+    await act(async () => {
+      root.render(editor())
+    })
+
+    expect(container.textContent).toContain('Cargando el acceso actual')
+    expect(
+      container.querySelectorAll('button[aria-haspopup="listbox"]').length,
+    ).toBe(0)
+    expect(state.mutateAsync).not.toHaveBeenCalled()
     act(() => root.unmount())
   })
 })

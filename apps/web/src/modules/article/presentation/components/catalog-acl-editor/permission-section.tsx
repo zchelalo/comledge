@@ -16,6 +16,7 @@ type PermissionQuery = {
   data?: { meta: { nextCursor?: string; prevCursor?: string } }
   isError: boolean
   isLoading: boolean
+  isPlaceholderData: boolean
   refetch: () => unknown
 }
 
@@ -48,6 +49,7 @@ export function PermissionSection({
   tCommon: TFunction
   visiblePermissions: PermissionItem[]
 }) {
+  const loading = permissions.isLoading || permissions.isPlaceholderData
   return (
     <section className={styles.permissions}>
       <div className={styles.heading}>
@@ -70,7 +72,7 @@ export function PermissionSection({
             placeholder={t('catalogAcl.permissions.search')}
             aria-label={t('catalogAcl.permissions.search')}
           />
-          {permissions.isLoading ? (
+          {loading ? (
             <Text className={styles.empty}>{t('catalogAcl.loading')}</Text>
           ) : permissions.isError ? (
             <div className={styles.empty} role='alert'>
@@ -131,7 +133,11 @@ export function PermissionSection({
             <Button
               appearance='outlined'
               aria-label={t('catalogAcl.previous')}
-              disabled={!permissions.data?.meta.prevCursor}
+              disabled={
+                pending ||
+                permissions.isPlaceholderData ||
+                !permissions.data?.meta.prevCursor
+              }
               onClick={() => onCursor(permissions.data?.meta.prevCursor)}
             >
               <ChevronLeft />
@@ -139,7 +145,11 @@ export function PermissionSection({
             <Button
               appearance='outlined'
               aria-label={t('catalogAcl.next')}
-              disabled={!permissions.data?.meta.nextCursor}
+              disabled={
+                pending ||
+                permissions.isPlaceholderData ||
+                !permissions.data?.meta.nextCursor
+              }
               onClick={() => onCursor(permissions.data?.meta.nextCursor)}
             >
               <ChevronRight />

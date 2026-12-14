@@ -192,7 +192,9 @@ export function CatalogACLEditor({
     permissionId: string,
     effect: PermissionEffect | 'unset',
   ) => {
-    if (!selected || !aclReady || disabled) return
+    if (!selected || !aclReady || disabled || permissions.isPlaceholderData) {
+      return
+    }
     if (!catalogId) {
       const next = structuredClone(draft)
       next[selected.kind][selected.id] ??= {}
@@ -212,6 +214,12 @@ export function CatalogACLEditor({
     } catch {
       toast.error(t('catalogAcl.updateFailed'))
     }
+  }
+
+  const selectPrincipal = (selection: { id: string; kind: PrincipalKind }) => {
+    const source = selection.kind === 'users' ? users : roles
+    if (source.isPlaceholderData) return
+    setSelected(selection)
   }
 
   const visiblePermissions =
@@ -235,7 +243,7 @@ export function CatalogACLEditor({
           onCursor={setUserCursor}
           onInput={setUserInput}
           disabled={disabled}
-          onSelect={setSelected}
+          onSelect={selectPrincipal}
           principalKind='users'
           principals={userPrincipals}
           query={users}
@@ -248,7 +256,7 @@ export function CatalogACLEditor({
           onCursor={setRoleCursor}
           onInput={setRoleInput}
           disabled={disabled}
-          onSelect={setSelected}
+          onSelect={selectPrincipal}
           principalKind='roles'
           principals={rolePrincipals}
           query={roles}
