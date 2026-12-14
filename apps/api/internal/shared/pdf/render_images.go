@@ -16,9 +16,21 @@ func (state *renderState) image(block Block) {
 	}
 	name := "article-file-" + block.FileID
 	options := fpdf.ImageOptions{ImageType: block.ImageType, ReadDpi: true}
-	info := state.pdf.RegisterImageOptionsReader(name, options, bytes.NewReader(block.ImageData))
-	if info == nil || state.pdf.Error() != nil {
-		return
+	if state.pdf.GetImageInfo(name) == nil {
+		// fpdf registers an image only after parsing it, so a repeated reference
+		// reuses the stored entry instead of parsing the same bytes again.
+		previous := state.pdf.Error()
+		info := state.pdf.RegisterImageOptionsReader(name, options, bytes.NewReader(block.ImageData))
+		if info == nil || state.pdf.Error() != nil {
+			// An image Go decodes but fpdf rejects must leave a placeholder, not
+			// abort the whole document. Only a failure raised by this attempt is
+			// cleared; an earlier error still fails the render.
+			if previous == nil {
+				state.pdf.ClearError()
+			}
+			state.imagePlaceholder(block.Alt, block.ImageType)
+			return
+		}
 	}
 	width, height := fitImage(
 		pixelsWidth,

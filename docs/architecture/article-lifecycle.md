@@ -66,7 +66,10 @@ attempt. A recovered attempt restores its saved text into the form so the person
 can correct the rejected field, but never the local files. A rejection that
 could follow a committed creation — a lost permission, an article that is no
 longer visible, a missing article type, or an unexpected conflict — keeps the
-key and offers a manual check instead. Because local files do not survive a
+key and offers a manual check instead. A taken slug is the exception even though
+it is a conflict: creating an article under an existing slug rolls back the
+reservation, so the attempt is cleared and the person can pick another slug with
+a new key. Because local files do not survive a
 reload, a recovered attempt replays the stored request and does not apply old
 inline content over a draft that another editor may have advanced; missing
 images must be re-inserted.

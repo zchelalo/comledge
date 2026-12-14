@@ -28,9 +28,9 @@ type fileQueries interface {
 		context.Context,
 		articledb.ListArticleFilesByIDsParams,
 	) ([]articledb.ArticleFile, error)
-	ListArticleFilesByIDsForArticle(
+	ListAvailableArticleFilesByIDsForArticle(
 		context.Context,
-		articledb.ListArticleFilesByIDsForArticleParams,
+		articledb.ListAvailableArticleFilesByIDsForArticleParams,
 	) ([]articledb.ArticleFile, error)
 	ListStaleArticleFilesForCleanup(
 		context.Context,
@@ -96,7 +96,7 @@ func (repository *FileRepository) ByIDForUpdate(
 	return mapFileResult("article.FileRepository.ByIDForUpdate", row, err)
 }
 
-func (repository *FileRepository) ByIDsForArticle(
+func (repository *FileRepository) AvailableByIDsForArticle(
 	ctx context.Context,
 	articleID domain.ArticleID,
 	ids []domain.ArticleFileID,
@@ -108,11 +108,11 @@ func (repository *FileRepository) ByIDsForArticle(
 	for _, id := range ids {
 		rawIDs = append(rawIDs, id.UUID())
 	}
-	rows, err := repository.q.ListArticleFilesByIDsForArticle(
+	rows, err := repository.q.ListAvailableArticleFilesByIDsForArticle(
 		ctx,
-		articledb.ListArticleFilesByIDsForArticleParams{ArticleID: articleID.UUID(), FileIds: rawIDs},
+		articledb.ListAvailableArticleFilesByIDsForArticleParams{ArticleID: articleID.UUID(), FileIds: rawIDs},
 	)
-	return mapFiles("article.FileRepository.ByIDsForArticle", rows, err)
+	return mapFiles("article.FileRepository.AvailableByIDsForArticle", rows, err)
 }
 
 func (repository *FileRepository) ListByArticle(
@@ -180,6 +180,9 @@ func (repository *FileRepository) ListStaleForCleanup(
 	retryBefore time.Time,
 	limit int32,
 ) ([]domain.ArticleFile, error) {
+	if limit <= 0 {
+		return nil, apperror.ErrInvalidLimit
+	}
 	rows, err := repository.q.ListStaleArticleFilesForCleanup(
 		ctx,
 		articledb.ListStaleArticleFilesForCleanupParams{
@@ -196,6 +199,9 @@ func (repository *FileRepository) ListStaleInlineImagesForCleanup(
 	olderThan time.Time,
 	limit int32,
 ) ([]domain.ArticleFile, error) {
+	if limit <= 0 {
+		return nil, apperror.ErrInvalidLimit
+	}
 	rows, err := repository.q.ListStaleInlineImagesForCleanup(
 		ctx,
 		articledb.ListStaleInlineImagesForCleanupParams{UploadedAt: ts(olderThan), Limit: limit},

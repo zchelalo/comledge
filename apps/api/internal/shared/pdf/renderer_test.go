@@ -3,6 +3,7 @@ package pdf
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"image"
 	"image/color"
 	"image/png"
@@ -11,6 +12,10 @@ import (
 	"sync"
 	"testing"
 )
+
+// A 1x1 grayscale, 8-bit, interlaced PNG: Go decodes it, but fpdf rejects
+// interlace, which used to abort the whole document.
+const interlacedPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAFNeavDAAAADklEQVR4nGJgAAQAAP//AAIAAUu7KZ8AAAAASUVORK5CYII="
 
 func TestRenderMarkdownSupportsRichBlocks(t *testing.T) {
 	checked := true
@@ -181,6 +186,75 @@ func TestNativeRendererDrawsSmallImageAtNaturalSize(t *testing.T) {
 	// printable width, so the draw matrix must not stretch it to the page.
 	if !strings.Contains(content, "30.00000 0 0 15.00000") {
 		t.Fatalf("small image was not drawn at its natural size:\n%s", content)
+	}
+}
+
+func TestNativeRendererUsesPlaceholderForInterlacedPNG(t *testing.T) {
+	interlaced, err := base64.StdEncoding.DecodeString(interlacedPNG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var supported bytes.Buffer
+	value := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	if err := png.Encode(&supported, value); err != nil {
+		t.Fatal(err)
+	}
+	// The unsupported image comes first: only clearing the error raised by that
+	// registration lets the supported image and the remaining blocks render.
+	document := Document{
+		Title: "Unsupported image",
+		Blocks: []Block{
+			{
+				Kind:      BlockImage,
+				FileID:    "interlaced",
+				Alt:       "Interlaced",
+				ImageData: interlaced,
+				ImageType: "png",
+			},
+			{
+				Kind:      BlockImage,
+				FileID:    "supported",
+				Alt:       "Supported",
+				ImageData: supported.Bytes(),
+				ImageType: "png",
+			},
+			{Kind: BlockParagraph, Spans: []Span{{Text: "After the images"}}},
+		},
+	}
+
+	result, err := NewNativeRenderer(DefaultStyles()).Render(context.Background(), document)
+	if err != nil {
+		t.Fatalf("an unsupported image must not abort the document: %v", err)
+	}
+	if !bytes.HasPrefix(result, []byte("%PDF")) || !bytes.Contains(result, []byte("/Subtype /Image")) {
+		t.Fatal("expected the supported image to still be embedded")
+	}
+}
+
+func TestNativeRendererReusesRepeatedFileReference(t *testing.T) {
+	var imageBytes bytes.Buffer
+	value := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	if err := png.Encode(&imageBytes, value); err != nil {
+		t.Fatal(err)
+	}
+	block := Block{
+		Kind:      BlockImage,
+		FileID:    "same-file",
+		Alt:       "Twice",
+		ImageData: imageBytes.Bytes(),
+		ImageType: "png",
+	}
+	document := Document{
+		Title:  "Repeated image",
+		Blocks: []Block{block, block},
+	}
+
+	result, err := NewNativeRenderer(DefaultStyles()).Render(context.Background(), document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(result, []byte("%PDF")) || !bytes.Contains(result, []byte("/Subtype /Image")) {
+		t.Fatal("expected the repeated image to be drawn twice")
 	}
 }
 

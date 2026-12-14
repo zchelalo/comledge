@@ -65,9 +65,23 @@ func (r *ArticleRepository) Create(c context.Context, a domain.Article) error {
 		},
 	)
 	if e != nil {
-		return pgerrors.Map("article.ArticleRepository.Create", e)
+		return mapArticleWriteError("article.ArticleRepository.Create", e)
 	}
 	return nil
+}
+
+// The slug namespace is shared by current and historical slugs, so both tables
+// report a taken slug the same way. Keeping the cause preserves the driver
+// detail for logs while the port exposes the typed conflict.
+func mapArticleWriteError(operation string, err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) &&
+		pgErr.Code == "23505" &&
+		(pgErr.ConstraintName == "article_slug_routes_pkey" ||
+			pgErr.ConstraintName == "articles_slug_active_idx") {
+		return ports.ErrSlugTaken.At(operation).Because(err)
+	}
+	return pgerrors.Map(operation, err)
 }
 
 func sectionUUID(v *domain.SectionID) *uuid.UUID {
@@ -191,14 +205,7 @@ func (r *ArticleRepository) Update(c context.Context, a domain.Article) error {
 		},
 	)
 	if e != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(e, &pgErr) &&
-			pgErr.Code == "23505" &&
-			(pgErr.ConstraintName == "article_slug_routes_pkey" ||
-				pgErr.ConstraintName == "articles_slug_active_idx") {
-			return ports.ErrSlugTaken
-		}
-		return pgerrors.Map("article.ArticleRepository.Update", e)
+		return mapArticleWriteError("article.ArticleRepository.Update", e)
 	}
 	if affected == 0 {
 		return ports.ErrArticleNotFound

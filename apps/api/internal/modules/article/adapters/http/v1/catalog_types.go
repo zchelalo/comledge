@@ -1,19 +1,14 @@
 package v1
 
 import (
-	"errors"
 	"net/http"
-	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createtype"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletetype"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/gettype"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/gettypebykey"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listtypes"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/updatetype"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/meta"
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
 )
@@ -59,21 +54,10 @@ func (handler *Handler) GetTypeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	raw := r.PathValue("id")
-	var result domain.ArticleType
-	var err error
-	if id, parseErr := uuid.Parse(raw); parseErr == nil {
-		result, err = handler.GetType.Execute(r.Context(), gettype.Command{ActorID: actorID, TypeID: id})
-		if err != nil && !errors.Is(err, ports.ErrArticleTypeNotFound) {
-			response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
-			return
-		}
-	}
-	if err != nil || result.ID().UUID() == uuid.Nil() {
-		result, err = handler.GetTypeByKey.Execute(
-			r.Context(),
-			gettypebykey.Command{ActorID: actorID, Key: raw},
-		)
-	}
+	result, err := handler.GetType.Execute(
+		r.Context(),
+		gettype.Command{ActorID: actorID, Identifier: raw},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return

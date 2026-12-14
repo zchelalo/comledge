@@ -299,6 +299,26 @@ describe('ArticleCreatePage draft retention', () => {
     ).toBeNull()
   })
 
+  it('clears the stored attempt when the slug belongs to another article', async () => {
+    seedStoredAttempt()
+    createState.mutateAsync.mockRejectedValue(
+      new ApiError({ code: 'slug_conflict', message: 'taken', status: 409 }),
+    )
+    await act(async () => {
+      root.render(<ArticleCreatePage />)
+    })
+    await flush()
+
+    await click(retryButton(container) as Element)
+    await flush()
+
+    // The write rolled back its reservation, so keeping the key would only
+    // repeat the same rejection.
+    expect(
+      window.sessionStorage.getItem('article.create.attempt.user-1'),
+    ).toBeNull()
+  })
+
   it('restores the draft text when a corrected rejection unlocks a recovered attempt', async () => {
     seedStoredAttempt()
     createState.mutateAsync.mockRejectedValue(

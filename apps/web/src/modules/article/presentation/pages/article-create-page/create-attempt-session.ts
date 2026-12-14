@@ -29,6 +29,10 @@ const resettableCreateErrors = new Set([
   'invalid_idempotency_key',
   'section_not_found',
   'article_level_not_found',
+  // A taken slug — current or historical — is a definite write rejection: the
+  // create transaction rolls back its reservation, so the person can correct the
+  // slug and start a new attempt instead of retrying the same key.
+  'slug_conflict',
 ])
 
 export function canStartNewAttempt(error: unknown) {

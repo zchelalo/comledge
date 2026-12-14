@@ -2,8 +2,10 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
 	userauthorize "github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
@@ -73,6 +75,11 @@ var _ ports.SuperadminStore = (*GrantRepository)(nil)
 func (r *GrantRepository) LockPermission(c context.Context, id domain.PermissionID) error {
 	_, err := r.q.LockPermission(c, id.UUID())
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ports.ErrPermissionNotFound.
+				At("user.GrantRepository.LockPermission").
+				Because(err)
+		}
 		return pgerrors.Map("user.GrantRepository.LockPermission", err)
 	}
 	return nil

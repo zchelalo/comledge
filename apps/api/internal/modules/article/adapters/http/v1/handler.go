@@ -19,11 +19,8 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/get"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getfile"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getlevel"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getlevelbykey"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsection"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsectionbyslug"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/gettype"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/gettypebykey"
 	articlelist "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/list"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listallsections"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticleacl"
@@ -84,19 +81,16 @@ type UseCases struct {
 	ReassignOwner             *reassignowner.UseCase
 	CreateType                *createtype.UseCase
 	GetType                   *gettype.UseCase
-	GetTypeByKey              *gettypebykey.UseCase
 	ListTypes                 *listtypes.UseCase
 	UpdateType                *updatetype.UseCase
 	DeleteType                *deletetype.UseCase
 	CreateLevel               *createlevel.UseCase
 	GetLevel                  *getlevel.UseCase
-	GetLevelByKey             *getlevelbykey.UseCase
 	ListLevels                *listlevels.UseCase
 	UpdateLevel               *updatelevel.UseCase
 	DeleteLevel               *deletelevel.UseCase
 	CreateSection             *createsection.UseCase
 	GetSection                *getsection.UseCase
-	GetSectionBySlug          *getsectionbyslug.UseCase
 	ListAllSections           *listallsections.UseCase
 	ListSections              *listsections.UseCase
 	UpdateSection             *updatesection.UseCase

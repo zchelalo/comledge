@@ -292,6 +292,77 @@ func TestInlineImageReferenceNormalizationIntegration(t *testing.T) {
 			next,
 		)
 	}
+
+	// Export only embeds files that may be read: a soft-deleted row and a row
+	// still waiting for confirmation must not appear, and the lookup is scoped
+	// to the requested article.
+	deletedFileID := inlineTestID(base, 20)
+	uploadingFileID := inlineTestID(base, 21)
+	if _, err := pool.Exec(
+		ctx,
+		`INSERT INTO article_files (id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, inline_image, deleted_at)
+		 VALUES ($1, $2, 'deleted.png', $3, 'image/png', 10, 'available', 's3', $4, $5, true, now())`,
+		deletedFileID,
+		articleID,
+		fmt.Sprintf("articles/it-deleted-%s.png", unique),
+		userID,
+		uploadedAt,
+	); err != nil {
+		t.Fatalf("seed deleted file: %v", err)
+	}
+	if _, err := pool.Exec(
+		ctx,
+		`INSERT INTO article_files (id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, inline_image)
+		 VALUES ($1, $2, 'uploading.png', $3, 'image/png', 10, 'uploading'::article_file_status, 's3', $4, true)`,
+		uploadingFileID,
+		articleID,
+		fmt.Sprintf("articles/it-uploading-%s.png", unique),
+		userID,
+	); err != nil {
+		t.Fatalf("seed uploading file: %v", err)
+	}
+
+	deleted, err := domain.NewArticleFileID(deletedFileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uploading, err := domain.NewArticleFileID(uploadingFileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	embeddable, err := fileRepository.AvailableByIDsForArticle(
+		ctx,
+		article,
+		[]domain.ArticleFileID{canonical, deleted, uploading},
+	)
+	if err != nil {
+		t.Fatalf("list embeddable files: %v", err)
+	}
+	if !containsIntegrationFileID(embeddable, referencedFileID) {
+		t.Fatal("an available file was not returned for export")
+	}
+	if containsIntegrationFileID(embeddable, deletedFileID) {
+		t.Fatal("a soft-deleted file was returned for export")
+	}
+	if containsIntegrationFileID(embeddable, uploadingFileID) {
+		t.Fatal("an uploading file was returned for export")
+	}
+
+	otherArticleID, err := domain.NewArticleID(uuid.NewV7())
+	if err != nil {
+		t.Fatal(err)
+	}
+	none, err := fileRepository.AvailableByIDsForArticle(
+		ctx,
+		otherArticleID,
+		[]domain.ArticleFileID{canonical},
+	)
+	if err != nil {
+		t.Fatalf("list embeddable files for another article: %v", err)
+	}
+	if len(none) != 0 {
+		t.Fatal("the export lookup leaked a file from another article")
+	}
 }
 
 func inlineTestID(base uuid.UUID, suffix byte) uuid.UUID {

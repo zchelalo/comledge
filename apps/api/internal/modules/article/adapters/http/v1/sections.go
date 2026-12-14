@@ -1,20 +1,16 @@
 package v1
 
 import (
-	"errors"
 	"net/http"
-	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createsection"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletesection"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsection"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsectionbyslug"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listallsections"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listsections"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/updatesection"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/meta"
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
 )
@@ -167,30 +163,13 @@ func (handler *Handler) GetSectionHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 	raw := r.PathValue("id")
-	var result domain.Section
-	var err error
-	if id, parseErr := uuid.Parse(raw); parseErr == nil {
-		result, err = handler.GetSection.Execute(
-			r.Context(),
-			getsection.Command{
-				ActorID:   actorID,
-				SectionID: id,
-			},
-		)
-		if err != nil && !errors.Is(err, ports.ErrSectionNotFound) {
-			response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
-			return
-		}
-	}
-	if err != nil || result.ID().UUID() == uuid.Nil() {
-		result, err = handler.GetSectionBySlug.Execute(
-			r.Context(),
-			getsectionbyslug.Command{
-				ActorID: actorID,
-				Slug:    raw,
-			},
-		)
-	}
+	result, err := handler.GetSection.Execute(
+		r.Context(),
+		getsection.Command{
+			ActorID:    actorID,
+			Identifier: raw,
+		},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return
