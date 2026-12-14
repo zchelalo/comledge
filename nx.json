@@ -8,10 +8,14 @@
     "production": [
       "default",
       "!{projectRoot}/**/*.spec.*",
-      "!{projectRoot}/**/*.test.*"
+      "!{projectRoot}/**/*.test.*",
+      "!{projectRoot}/**/*_test.go"
     ],
     "sharedGlobals": [
       "{workspaceRoot}/pnpm-lock.yaml",
+      "{workspaceRoot}/biome.json",
+      "{workspaceRoot}/tsconfig.base.json",
+      "{workspaceRoot}/.nvmrc",
       "{workspaceRoot}/.env.example"
     ]
   },
@@ -59,6 +63,9 @@
     },
     {
       "plugin": "@nx/vite/plugin",
+      "include": [
+        "apps/web/**/*"
+      ],
       "options": {
         "buildTargetName": "build",
         "testTargetName": "test",
@@ -68,6 +75,9 @@
     },
     {
       "plugin": "@nx/playwright/plugin",
+      "include": [
+        "apps/web-e2e/**/*"
+      ],
       "options": {
         "targetName": "e2e"
       }

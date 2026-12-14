@@ -34,8 +34,15 @@ jobs:
           else
             base="${{ github.event.before }}"
           fi
-          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
-            base="$(git rev-parse HEAD~1 2>/dev/null || git rev-parse HEAD)"
+          head="${{ github.sha }}"
+          # Only compare against a commit that exists locally and differs from the
+          # revision being validated. Anything else would make `nx affected`
+          # compare HEAD with itself and silently skip every check.
+          if [ -z "$base" ] ||
+             [ "$base" = "0000000000000000000000000000000000000000" ] ||
+             [ "$base" = "$head" ] ||
+             ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base=""
           fi
           echo "sha=$base" >> "$GITHUB_OUTPUT"
       - run: pnpm install --frozen-lockfile
@@ -50,4 +57,42 @@ jobs:
           bash -n infra/lightsail/scripts/bootstrap-instance.sh
           bash -n infra/lightsail/runtime/scripts/deploy-release.sh
           bash -n infra/lightsail/runtime/scripts/restore-postgres.sh
-      - run: pnpm nx affected -t lint,typecheck,build,test --base=${{ steps.base.outputs.sha }} --head=${{ github.sha }}
+      - name: Validate affected projects
+        if: steps.base.outputs.sha != ''
+        run: pnpm nx affected -t lint,typecheck,build,test --base=${{ steps.base.outputs.sha }} --head=${{ github.sha }}
+      - name: Validate all projects
+        if: steps.base.outputs.sha == ''
+        run: pnpm nx run-many -t lint,typecheck,build,test
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: comledge_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      COMLEDGE_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/comledge_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.27.1
+      - name: Apply migrations
+        run: |
+          go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3
+          "$(go env GOPATH)/bin/migrate" \
+            -path apps/api/internal/db/migrations \
+            -database "$COMLEDGE_TEST_DATABASE_URL" \
+            up
+      - name: Run API integration tests
+        working-directory: apps/api
+        run: CGO_ENABLED=1 go test -race -count=1 -tags integration ./...
