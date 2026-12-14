@@ -55,12 +55,12 @@ func (store *userStore) Update(_ context.Context, user domain.User) error {
 
 type authorizationReader struct{ manage bool }
 
-func (reader authorizationReader) GlobalRules(context.Context, domain.UserID) (authorize.Grants, error) {
-	rules := []authorize.Rule{}
+func (reader authorizationReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationGrants, error) {
+	rules := []ports.AuthorizationRule{}
 	if reader.manage {
-		rules = append(rules, authorize.Rule{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow})
+		rules = append(rules, ports.AuthorizationRule{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow})
 	}
-	return authorize.Grants{Direct: rules, Roles: map[domain.RoleID][]authorize.Rule{}}, nil
+	return ports.AuthorizationGrants{Direct: rules, Roles: map[domain.RoleID][]ports.AuthorizationRule{}}, nil
 }
 
 type auditAppender struct{ events []ports.AuditEvent }

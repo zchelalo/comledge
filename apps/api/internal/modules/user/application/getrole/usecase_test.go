@@ -36,11 +36,11 @@ func (store *roleStore) ByKey(_ context.Context, key domain.Key) (domain.Role, e
 	return store.byKey, store.byKeyErr
 }
 
-type allowedRules struct{ authorize.Reader }
+type allowedRules struct{ ports.AuthorizationReader }
 
-func (allowedRules) GlobalRules(context.Context, domain.UserID) (authorize.Grants, error) {
-	return authorize.Grants{
-		Direct: []authorize.Rule{{
+func (allowedRules) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationGrants, error) {
+	return ports.AuthorizationGrants{
+		Direct: []ports.AuthorizationRule{{
 			Key:    permissions.RoleManage,
 			Effect: enums.PermissionEffectAllow,
 		}},

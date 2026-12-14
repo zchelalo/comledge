@@ -5,13 +5,14 @@ import (
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
 )
 
 func articleAllowed(
-	actor Actor,
+	actor ports.AuthorizationActor,
 	actorID domain.UserID,
 	article domain.Article,
 	articleType domain.ArticleType,
@@ -45,7 +46,7 @@ func articleAllowed(
 
 func checkArticle(
 	ctx context.Context,
-	actor Actor,
+	actor ports.AuthorizationActor,
 	actorID domain.UserID,
 	article domain.Article,
 	articleType domain.ArticleType,
@@ -93,11 +94,11 @@ func checkArticle(
 	return ErrForbidden
 }
 
-func isSystemAdmin(actor Actor, permission string) bool {
+func isSystemAdmin(actor ports.AuthorizationActor, permission string) bool {
 	return permission != permissions.SystemAdmin && decisionForRules(actor.Global, permissions.SystemAdmin) == enums.PermissionEffectAllow
 }
 
-func decideGlobal(actor Actor, permission string) enums.PermissionEffect {
+func decideGlobal(actor ports.AuthorizationActor, permission string) enums.PermissionEffect {
 	if decision := decisionForRules(actor.Global, permission); decision != "" {
 		return decision
 	}
@@ -105,7 +106,7 @@ func decideGlobal(actor Actor, permission string) enums.PermissionEffect {
 }
 
 func decideTypeAndLevel(
-	actor Actor,
+	actor ports.AuthorizationActor,
 	typeID domain.ArticleTypeID,
 	levelID domain.ArticleLevelID,
 	permission string,
@@ -129,8 +130,8 @@ func decideTypeAndLevel(
 	return ""
 }
 
-func decideArticleRoles(actor Actor, articleID domain.ArticleID, permission string) enums.PermissionEffect {
-	roleRules := make(map[domain.RoleID][]Rule)
+func decideArticleRoles(actor ports.AuthorizationActor, articleID domain.ArticleID, permission string) enums.PermissionEffect {
+	roleRules := make(map[domain.RoleID][]ports.AuthorizationRule)
 	for _, roleID := range actor.RoleIDs {
 		roleRules[roleID] = actor.ArticleRole[articleID][roleID]
 	}
@@ -139,7 +140,7 @@ func decideArticleRoles(actor Actor, articleID domain.ArticleID, permission stri
 
 func decideRoleRules(
 	roleIDs []domain.RoleID,
-	rules map[domain.RoleID][]Rule,
+	rules map[domain.RoleID][]ports.AuthorizationRule,
 	permission string,
 ) enums.PermissionEffect {
 	for _, roleID := range roleIDs {
@@ -155,7 +156,7 @@ func decideRoleRules(
 	return ""
 }
 
-func decisionForRules(rules []Rule, permission string) enums.PermissionEffect {
+func decisionForRules(rules []ports.AuthorizationRule, permission string) enums.PermissionEffect {
 	for _, rule := range rules {
 		if rule.Permission == permission && rule.Effect == enums.PermissionEffectDeny {
 			return enums.PermissionEffectDeny
@@ -169,7 +170,7 @@ func decisionForRules(rules []Rule, permission string) enums.PermissionEffect {
 	return ""
 }
 
-func hasAllow(rules []Rule, permission string) bool {
+func hasAllow(rules []ports.AuthorizationRule, permission string) bool {
 	for _, rule := range rules {
 		if rule.Permission == permission && rule.Effect == enums.PermissionEffectAllow {
 			return true
@@ -178,7 +179,7 @@ func hasAllow(rules []Rule, permission string) bool {
 	return false
 }
 
-func hasRoleAllow(rules map[domain.RoleID][]Rule, permission string) bool {
+func hasRoleAllow(rules map[domain.RoleID][]ports.AuthorizationRule, permission string) bool {
 	for _, roleRules := range rules {
 		if hasAllow(roleRules, permission) {
 			return true
@@ -211,7 +212,7 @@ var ownerOwnPermissions = map[string]string{
 // actor holds the matching global capability. It is evaluated after article,
 // type and level rules, so an explicit deny at those scopes still wins.
 func ownerOwnAllowed(
-	actor Actor,
+	actor ports.AuthorizationActor,
 	actorID domain.UserID,
 	article domain.Article,
 	permission string,

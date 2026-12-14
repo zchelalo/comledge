@@ -27,9 +27,9 @@ func (recorder *recorder) assert(t *testing.T, want ...string) {
 
 type authReader struct{ recorder *recorder }
 
-func (reader authReader) GlobalRules(context.Context, domain.UserID) (authorize.Grants, error) {
+func (reader authReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationGrants, error) {
 	reader.recorder.add("authorize.global")
-	return authorize.Grants{Direct: []authorize.Rule{
+	return ports.AuthorizationGrants{Direct: []ports.AuthorizationRule{
 		{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow},
 		{Key: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow},
 	}}, nil

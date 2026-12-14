@@ -129,8 +129,8 @@ func (store createCatalogStore) ArticleLevelByID(context.Context, domain.Article
 
 type createReader struct{ recorder *createRecorder }
 
-func (createReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+func (createReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (reader createReader) TypeLevelRules(
@@ -138,10 +138,10 @@ func (reader createReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	reader.recorder.add("authorize.type_level")
-	return authorize.Actor{
-		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	return ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
 	}, nil
 }
 
@@ -151,10 +151,10 @@ func (reader createReader) ArticleRules(
 	domain.ArticleID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	reader.recorder.add("authorize.article")
-	return authorize.Actor{
-		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	return ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
 	}, nil
 }
 
@@ -162,8 +162,8 @@ func (reader createReader) ArticleRules(
 // be distinguished from a fresh creation.
 type replayReader struct{ recorder *createRecorder }
 
-func (replayReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+func (replayReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (reader replayReader) TypeLevelRules(
@@ -171,9 +171,9 @@ func (reader replayReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	reader.recorder.add("authorize.type_level")
-	return authorize.Actor{}, nil
+	return ports.AuthorizationActor{}, nil
 }
 
 func (reader replayReader) ArticleRules(
@@ -182,10 +182,10 @@ func (reader replayReader) ArticleRules(
 	domain.ArticleID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	reader.recorder.add("authorize.article")
-	return authorize.Actor{
-		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	return ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
 	}, nil
 }
 

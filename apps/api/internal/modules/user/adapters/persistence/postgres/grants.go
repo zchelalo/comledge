@@ -8,7 +8,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
-	userauthorize "github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
@@ -38,26 +37,26 @@ func NewGrantRepository(db userdb.DBTX) *GrantRepository {
 	return &GrantRepository{q: userdb.New(tx.NewContextDBTX(db))}
 }
 
-func (r *GrantRepository) GlobalRules(ctx context.Context, userID domain.UserID) (userauthorize.Grants, error) {
+func (r *GrantRepository) GlobalRules(ctx context.Context, userID domain.UserID) (ports.AuthorizationGrants, error) {
 	rows, err := r.q.LoadGlobalAuthorization(ctx, userID.UUID())
 	if err != nil {
-		return userauthorize.Grants{}, pgerrors.Map("user.GrantRepository.GlobalRules", err)
+		return ports.AuthorizationGrants{}, pgerrors.Map("user.GrantRepository.GlobalRules", err)
 	}
-	grants := userauthorize.Grants{
-		Direct:  make([]userauthorize.Rule, 0),
+	grants := ports.AuthorizationGrants{
+		Direct:  make([]ports.AuthorizationRule, 0),
 		RoleIDs: make([]domain.RoleID, 0),
-		Roles:   make(map[domain.RoleID][]userauthorize.Rule),
+		Roles:   make(map[domain.RoleID][]ports.AuthorizationRule),
 	}
 	seenRoles := make(map[domain.RoleID]struct{})
 	for _, row := range rows {
-		rule := userauthorize.Rule{Key: row.PermissionKey, Effect: row.Effect}
+		rule := ports.AuthorizationRule{Key: row.PermissionKey, Effect: row.Effect}
 		if row.RoleID == nil {
 			grants.Direct = append(grants.Direct, rule)
 			continue
 		}
 		roleID, err := domain.NewRoleID(*row.RoleID)
 		if err != nil {
-			return userauthorize.Grants{}, apperror.ErrMapping.At("user.GrantRepository.GlobalRules").Because(err)
+			return ports.AuthorizationGrants{}, apperror.ErrMapping.At("user.GrantRepository.GlobalRules").Because(err)
 		}
 		if _, ok := seenRoles[roleID]; !ok {
 			seenRoles[roleID] = struct{}{}

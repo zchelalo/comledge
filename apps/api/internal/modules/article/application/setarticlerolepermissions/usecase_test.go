@@ -22,7 +22,7 @@ func (references permissionReferences) KeyByID(context.Context, domain.Permissio
 
 type allowReader struct{}
 
-func (allowReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
+func (allowReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
 	return adminActor(), nil
 }
 
@@ -31,7 +31,7 @@ func (allowReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	return adminActor(), nil
 }
 
@@ -41,12 +41,12 @@ func (allowReader) ArticleRules(
 	domain.ArticleID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	return adminActor(), nil
 }
 
-func adminActor() authorize.Actor {
-	return authorize.Actor{Global: []authorize.Rule{{
+func adminActor() ports.AuthorizationActor {
+	return ports.AuthorizationActor{Global: []ports.AuthorizationRule{{
 		Permission: permissions.SystemAdmin,
 		Effect:     enums.PermissionEffectAllow,
 	}}}

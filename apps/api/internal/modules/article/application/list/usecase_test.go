@@ -35,8 +35,8 @@ type authorizationReader struct {
 	batchLoads   *int
 }
 
-func (reader authorizationReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+func (reader authorizationReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (reader authorizationReader) TypeLevelRules(
@@ -44,8 +44,8 @@ func (reader authorizationReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (reader authorizationReader) ArticleRules(
@@ -54,13 +54,13 @@ func (reader authorizationReader) ArticleRules(
 	articleID domain.ArticleID,
 	_ domain.ArticleTypeID,
 	_ domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	if reader.articleLoads != nil {
 		(*reader.articleLoads)++
 	}
 	actor := reader.actor(userID)
 	if articleID == reader.denied {
-		actor.ArticleUser[articleID] = []authorize.Rule{
+		actor.ArticleUser[articleID] = []ports.AuthorizationRule{
 			{Permission: permissions.ArticleView, Effect: enums.PermissionEffectDeny},
 		}
 	}
@@ -70,7 +70,7 @@ func (reader authorizationReader) ArticleRules(
 func (reader authorizationReader) ScopeRules(
 	_ context.Context,
 	userID domain.UserID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	if reader.scopeLoads != nil {
 		(*reader.scopeLoads)++
 	}
@@ -81,14 +81,14 @@ func (reader authorizationReader) ArticleRulesForArticles(
 	_ context.Context,
 	_ domain.UserID,
 	articleIDs []domain.ArticleID,
-	actor authorize.Actor,
-) (authorize.Actor, error) {
+	actor ports.AuthorizationActor,
+) (ports.AuthorizationActor, error) {
 	if reader.batchLoads != nil {
 		(*reader.batchLoads)++
 	}
 	for _, articleID := range articleIDs {
 		if articleID == reader.denied {
-			actor.ArticleUser[articleID] = []authorize.Rule{
+			actor.ArticleUser[articleID] = []ports.AuthorizationRule{
 				{Permission: permissions.ArticleView, Effect: enums.PermissionEffectDeny},
 			}
 		}
@@ -96,18 +96,18 @@ func (reader authorizationReader) ArticleRulesForArticles(
 	return actor, nil
 }
 
-func (reader authorizationReader) actor(userID domain.UserID) authorize.Actor {
-	actor := authorize.Actor{
+func (reader authorizationReader) actor(userID domain.UserID) ports.AuthorizationActor {
+	actor := ports.AuthorizationActor{
 		UserID:      userID,
-		Global:      []authorize.Rule{{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow}},
-		ArticleUser: map[domain.ArticleID][]authorize.Rule{},
-		ArticleRole: map[domain.ArticleID]map[domain.RoleID][]authorize.Rule{},
-		TypeUser:    map[domain.ArticleTypeID][]authorize.Rule{}, TypeRole: map[domain.ArticleTypeID]map[domain.RoleID][]authorize.Rule{},
-		LevelUser: map[domain.ArticleLevelID][]authorize.Rule{}, LevelRole: map[domain.ArticleLevelID]map[domain.RoleID][]authorize.Rule{},
-		RoleGlobal: map[domain.RoleID][]authorize.Rule{},
+		Global:      []ports.AuthorizationRule{{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow}},
+		ArticleUser: map[domain.ArticleID][]ports.AuthorizationRule{},
+		ArticleRole: map[domain.ArticleID]map[domain.RoleID][]ports.AuthorizationRule{},
+		TypeUser:    map[domain.ArticleTypeID][]ports.AuthorizationRule{}, TypeRole: map[domain.ArticleTypeID]map[domain.RoleID][]ports.AuthorizationRule{},
+		LevelUser: map[domain.ArticleLevelID][]ports.AuthorizationRule{}, LevelRole: map[domain.ArticleLevelID]map[domain.RoleID][]ports.AuthorizationRule{},
+		RoleGlobal: map[domain.RoleID][]ports.AuthorizationRule{},
 	}
 	if reader.editable {
-		actor.Global = append(actor.Global, authorize.Rule{
+		actor.Global = append(actor.Global, ports.AuthorizationRule{
 			Permission: permissions.ArticleEdit,
 			Effect:     enums.PermissionEffectAllow,
 		})

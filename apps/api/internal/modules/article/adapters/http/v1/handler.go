@@ -26,13 +26,18 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticleacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticlelevelacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticletypeacl"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreateoptions"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectory"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreateleveloptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreatetypeoptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectorypermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectoryroles"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectoryusers"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listexternallinks"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listfiles"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listleveloptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listlevels"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listoptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listsectionoptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listsections"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listtypeoptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listtypes"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/publish"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/reassignowner"
@@ -99,9 +104,14 @@ type UseCases struct {
 	ListArticleTypeACL        *listarticletypeacl.UseCase
 	ListArticleLevelACL       *listarticlelevelacl.UseCase
 	List                      *articlelist.UseCase
-	ListOptions               *listoptions.UseCase
-	ListCreateOptions         *listcreateoptions.UseCase
-	ListDirectory             *listdirectory.UseCase
+	ListTypeOptions           *listtypeoptions.UseCase
+	ListLevelOptions          *listleveloptions.UseCase
+	ListSectionOptions        *listsectionoptions.UseCase
+	ListCreateTypeOptions     *listcreatetypeoptions.UseCase
+	ListCreateLevelOptions    *listcreateleveloptions.UseCase
+	ListDirectoryUsers        *listdirectoryusers.UseCase
+	ListDirectoryRoles        *listdirectoryroles.UseCase
+	ListDirectoryPermissions  *listdirectorypermissions.UseCase
 	SetUserPermission         *setuserpermission.UseCase
 	RemoveUserPermission      *removeuserpermission.UseCase
 	SetRolePermission         *setrolepermission.UseCase

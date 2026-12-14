@@ -15,9 +15,9 @@ import (
 
 type allowReader struct{}
 
-func (allowReader) GlobalRules(context.Context, domain.UserID) (authorize.Grants, error) {
-	return authorize.Grants{
-		Direct: []authorize.Rule{{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow}},
+func (allowReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationGrants, error) {
+	return ports.AuthorizationGrants{
+		Direct: []ports.AuthorizationRule{{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow}},
 	}, nil
 }
 

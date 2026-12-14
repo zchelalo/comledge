@@ -19,12 +19,12 @@ type rotateAuthorizationReader struct{}
 func (rotateAuthorizationReader) GlobalRules(
 	context.Context,
 	domain.UserID,
-) (authorize.Grants, error) {
-	return authorize.Grants{
-		Direct: []authorize.Rule{
+) (ports.AuthorizationGrants, error) {
+	return ports.AuthorizationGrants{
+		Direct: []ports.AuthorizationRule{
 			{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow},
 		},
-		Roles: map[domain.RoleID][]authorize.Rule{},
+		Roles: map[domain.RoleID][]ports.AuthorizationRule{},
 	}, nil
 }
 

@@ -39,11 +39,11 @@ func (stub *catalogStub) ArticleTypeByKey(_ context.Context, key string) (domain
 	return stub.typeByKey, stub.typeByKeyErr
 }
 
-type allowedRules struct{ authorize.Reader }
+type allowedRules struct{ ports.AuthorizationReader }
 
-func (allowedRules) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
-	return authorize.Actor{
-		Global: []authorize.Rule{{
+func (allowedRules) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{{
 			Permission: permissions.ArticleTypeManage,
 			Effect:     enums.PermissionEffectAllow,
 		}},
