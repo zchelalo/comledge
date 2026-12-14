@@ -76,7 +76,8 @@ jobs:
           (cd /tmp && sha256sum "comledge-${release_id}.tar.gz" \
             > "comledge-${release_id}.tar.gz.sha256")
           test -f "$staging/web/index.html"
-          test -f "$staging/migrations/000016_article_identity.up.sql"
+          latest_migration="$(basename "$(ls apps/api/internal/db/migrations/*.up.sql | sort | tail -1)")"
+          test -f "$staging/migrations/${latest_migration}"
           if tar -tzf "/tmp/comledge-${release_id}.tar.gz" |
             grep -Eq '(^|/)\.env$|\.pem$|\.tfvars$|\.tar\.gz$'; then
             echo "release archive contains a forbidden file" >&2
@@ -163,6 +164,8 @@ jobs:
         run: |
           curl -fsS https://comledge.coen.mx/api/health >/dev/null
           curl -fsS -o /dev/null https://comledge.coen.mx/
+          latest_migration="$(basename "$(ls apps/api/internal/db/migrations/*.up.sql | sort | tail -1)")"
+          expected_version="${latest_migration%%_*}"
           ssh -i ~/.ssh/comledge-deploy.pem \
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
@@ -171,7 +174,7 @@ jobs:
              test \"\$(readlink -f /opt/comledge/current)\" = \"/opt/comledge/releases/${RELEASE_ID}\"
              systemctl is-active comledge-api caddy comledge-pg-backup.timer
              test \"\$(systemctl show comledge-pg-backup.service -p Result --value)\" = success
-             sudo -u postgres psql -d comledge -Atc \"select version || '|' || dirty from schema_migrations\" | grep -qx '16|false'"
+             sudo -u postgres psql -d comledge -Atc \"select version || '|' || dirty from schema_migrations\" | grep -qx '${expected_version}|false'"
 
       - name: Close temporary SSH
         if: always()
