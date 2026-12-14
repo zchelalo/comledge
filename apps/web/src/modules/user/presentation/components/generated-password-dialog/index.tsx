@@ -17,16 +17,23 @@ export function GeneratedPasswordDialog({
 }) {
   const { t } = useTranslation(Namespace.User)
   const [copied, setCopied] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
 
-  // A new password must not keep the "copied" confirmation of the previous one.
-  useEffect(() => setCopied(false), [])
+  // A new password must not keep any status from the previous one.
+  useEffect(() => {
+    setCopied(false)
+    setCopyFailed(false)
+  }, [])
 
   const copy = async () => {
+    if (!password) return
     try {
-      await navigator.clipboard.writeText(password ?? '')
+      await navigator.clipboard.writeText(password)
       setCopied(true)
+      setCopyFailed(false)
     } catch {
       setCopied(false)
+      setCopyFailed(true)
     }
   }
 
@@ -50,6 +57,11 @@ export function GeneratedPasswordDialog({
             {t(copied ? 'password.copied' : 'password.copy')}
           </Button>
         </div>
+        {copyFailed ? (
+          <Text className={styles.error} role='alert' typographySize='small'>
+            {t('password.copyFailed')}
+          </Text>
+        ) : null}
         <Text className={styles.warning}>{t('password.warning')}</Text>
         <Button variant='default' fullWidth onClick={onClose}>
           {t('password.done')}

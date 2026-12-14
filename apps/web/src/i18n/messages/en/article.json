@@ -315,7 +315,11 @@
       "section": "Section",
       "select": "Select an option",
       "noSection": "No section",
-      "content": "Article content"
+      "content": "Article content",
+      "titleInvalid": "Title is required and must be 200 characters or fewer.",
+      "slugInvalid": "Slug is required, cannot be \"new\", and cannot contain /, ?, or #.",
+      "typeRequired": "Select an article type.",
+      "levelRequired": "Select an article level."
     },
     "select": {
       "searchType": "Search type",

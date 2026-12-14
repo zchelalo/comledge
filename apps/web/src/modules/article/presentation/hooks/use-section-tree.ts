@@ -1,6 +1,5 @@
-import { useQueries } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
-import { sectionListQueryOptions } from '@/modules/article/application/sections'
+import { useSectionChildrenQueries } from '@/modules/article/application/sections'
 import type { Section } from '@/modules/article/domain/types'
 
 export type SectionTreeRow =
@@ -38,16 +37,13 @@ export function useSectionTree({
       ),
     [childPages],
   )
-  const childQueries = useQueries({
-    queries: childRequests.map(({ cursor, parentId }) => ({
-      ...sectionListQueryOptions({
-        cursor: cursor || undefined,
-        limit: 100,
-        parentId,
-      }),
+  const childQueries = useSectionChildrenQueries(
+    childRequests.map(({ cursor, parentId }) => ({
+      cursor: cursor || undefined,
       enabled: !searching && expanded.has(parentId),
+      parentId,
     })),
-  })
+  )
   const childrenByParent = useMemo(() => {
     const result = new Map<string, SectionChildState>()
     childRequests.forEach((request, index) => {

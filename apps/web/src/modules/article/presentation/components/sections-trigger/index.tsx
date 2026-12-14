@@ -1,4 +1,3 @@
-import { useRouterState } from '@tanstack/react-router'
 import { PanelRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useShellOverlay } from '@/components/templates/dashboard-layout/overlay-context'
@@ -10,10 +9,6 @@ import styles from './sections-trigger.module.css'
 export function SectionsTrigger() {
   const { t } = useTranslation(Namespace.Article)
   const { active, open } = useShellOverlay()
-  const pathname = useRouterState({
-    select: (state) => state.location.pathname,
-  })
-  if (!pathname.startsWith('/articles')) return null
   return (
     <button
       type='button'

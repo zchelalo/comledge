@@ -5,7 +5,6 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { articleApi } from '@/modules/article/adapters/http'
-import type { CatalogListOptions } from '@/modules/article/adapters/http/types'
 import {
   articleOptionsQueryKey,
   articlesQueryKey,
@@ -13,6 +12,7 @@ import {
 import type {
   ArticleLevelInput,
   ArticleTypeInput,
+  CatalogListOptions,
   CatalogUser,
   PermissionEffect,
 } from '@/modules/article/domain/types'

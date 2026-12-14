@@ -22,6 +22,7 @@ import {
   downloadArticle,
   downloadMarkdownArticle,
 } from '@/modules/article/presentation/utils/download'
+import { PermissionKey } from '@/shared/permissions'
 import { toast } from '@/shared/utils/toast'
 import styles from './article-actions.module.css'
 
@@ -30,11 +31,11 @@ export function articleActionVisibility(
   hasDraft: boolean,
 ) {
   return {
-    archive: capabilities.includes('article.archive'),
-    delete: capabilities.includes('article.delete'),
-    export: capabilities.includes('article.export'),
-    publish: capabilities.includes('article.publish') && hasDraft,
-    reassign: capabilities.includes('article.reassign_owner'),
+    archive: capabilities.includes(PermissionKey.ArticleArchive),
+    delete: capabilities.includes(PermissionKey.ArticleDelete),
+    export: capabilities.includes(PermissionKey.ArticleExport),
+    publish: capabilities.includes(PermissionKey.ArticlePublish) && hasDraft,
+    reassign: capabilities.includes(PermissionKey.ArticleReassignOwner),
   }
 }
 
@@ -102,10 +103,11 @@ export function ArticleActions({
   }
   const can = articleActionVisibility(capabilities, hasDraft)
   const canAttachFile =
-    capabilities.includes('article.edit') && Boolean(onAttachFile)
+    capabilities.includes(PermissionKey.ArticleEdit) && Boolean(onAttachFile)
   const canAttachLink =
-    capabilities.includes('article.edit') && Boolean(onAttachLink)
-  const canRename = capabilities.includes('article.edit') && Boolean(onRename)
+    capabilities.includes(PermissionKey.ArticleEdit) && Boolean(onAttachLink)
+  const canRename =
+    capabilities.includes(PermissionKey.ArticleEdit) && Boolean(onRename)
   const hasAnyAction =
     Object.values(can).some(Boolean) ||
     Boolean(onImport) ||

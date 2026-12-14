@@ -20,12 +20,17 @@ import { useDrawerFocusRestore } from '@/components/templates/dashboard-layout/u
 import { useEdgeSwipe } from '@/components/templates/dashboard-layout/use-edge-swipe'
 import { useNavigationFocus } from '@/components/templates/dashboard-layout/use-navigation-focus'
 
-export function ShellOverlayProvider({ children }: { children: ReactNode }) {
+export function ShellOverlayProvider({
+  children,
+  sectionsEnabled = false,
+}: {
+  children: ReactNode
+  sectionsEnabled?: boolean
+}) {
   const [active, setActive] = useState<ShellDrawer | null>(null)
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
-  const sectionsEnabled = pathname.startsWith('/articles')
   const openerRef = useRef<HTMLElement | null>(null)
   const lastDrawerRef = useRef<ShellDrawer | null>(null)
   const router = useRouter()

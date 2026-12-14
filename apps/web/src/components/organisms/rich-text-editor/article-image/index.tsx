@@ -7,6 +7,7 @@ import {
 import { ImageOff, ImagePlus } from 'lucide-react'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CheckboxField } from '@/components/molecules/checkbox-field'
 import styles from '@/components/organisms/rich-text-editor/article-image/article-image.module.css'
 import { Namespace } from '@/i18n/namespace'
 
@@ -122,19 +123,17 @@ function ArticleImageView({
             aria-label={t('editorImageAlt')}
             onChange={(event) => updateAttributes({ alt: event.target.value })}
           />
-          <label className={styles.decorative}>
-            <input
-              type='checkbox'
-              checked={decorative}
-              onChange={(event) =>
-                updateAttributes({
-                  alt: event.target.checked ? '' : alt,
-                  decorative: event.target.checked,
-                })
-              }
-            />
-            {t('editorImageDecorative')}
-          </label>
+          <CheckboxField
+            className={styles.decorative}
+            checked={decorative}
+            label={t('editorImageDecorative')}
+            onChange={(event) =>
+              updateAttributes({
+                alt: event.target.checked ? '' : alt,
+                decorative: event.target.checked,
+              })
+            }
+          />
         </div>
       ) : !decorative && alt ? (
         <span className={styles.caption}>{alt}</span>

@@ -1,14 +1,15 @@
 import { catalogSearch } from '@/modules/article/adapters/http/query'
-import type {
-  CatalogListOptions,
-  SectionListOptions,
-} from '@/modules/article/adapters/http/types'
 import {
   sectionWireSchema,
   toSection,
   toSectionWire,
 } from '@/modules/article/adapters/http/wire-catalog'
-import type { Section, SectionInput } from '@/modules/article/domain/types'
+import type {
+  CatalogListOptions,
+  Section,
+  SectionInput,
+  SectionListOptions,
+} from '@/modules/article/domain/types'
 import { apiRequest } from '@/shared/http/client'
 import { type CursorMetaWire, toCursorMeta } from '@/shared/http/types'
 

@@ -106,9 +106,18 @@ export function RolePermissionEditor({
                     aria-label={label}
                     disabled={disabled}
                     options={[
-                      { label: t('roles.permissions.unset'), value: 'unset' },
-                      { label: t('roles.permissions.allow'), value: 'allow' },
-                      { label: t('roles.permissions.deny'), value: 'deny' },
+                      {
+                        label: tCommon('permissionEffect.unset'),
+                        value: 'unset',
+                      },
+                      {
+                        label: tCommon('permissionEffect.allow'),
+                        value: 'allow',
+                      },
+                      {
+                        label: tCommon('permissionEffect.deny'),
+                        value: 'deny',
+                      },
                     ]}
                     value={effects[permission.id] ?? 'unset'}
                     onChange={(value) =>

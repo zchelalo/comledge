@@ -5,6 +5,7 @@ import { Namespace } from '@/i18n/namespace'
 import type { SelectOptionsController } from '@/shared/ui/use-select-options'
 
 export function ArticleOptionSelect({
+  describedBy,
   disabled = false,
   id,
   label,
@@ -15,6 +16,7 @@ export function ArticleOptionSelect({
   state,
   value,
 }: {
+  describedBy?: string
   disabled?: boolean
   id: string
   label: string
@@ -29,6 +31,7 @@ export function ArticleOptionSelect({
   return (
     <Select
       id={id}
+      aria-describedby={describedBy}
       disabled={disabled}
       aria-label={label}
       placeholder={placeholder}

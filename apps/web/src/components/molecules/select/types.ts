@@ -12,6 +12,7 @@ export type SelectOption = {
 }
 
 export type SelectProps = {
+  'aria-describedby'?: string
   'aria-label'?: string
   className?: string
   disabled?: boolean

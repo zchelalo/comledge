@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { articleApi } from '@/modules/article/adapters/http'
-import type { CatalogListOptions } from '@/modules/article/adapters/http/types'
 import { articleOptionsQueryKey } from '@/modules/article/application/articles'
 import type {
   ArticleLevel,
   ArticleType,
+  CatalogListOptions,
   Section,
 } from '@/modules/article/domain/types'
 import { useSelectOptions } from '@/shared/ui/use-select-options'

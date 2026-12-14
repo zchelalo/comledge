@@ -83,8 +83,11 @@
 }
 .imageDecorative {
   align-items: center;
+  border-bottom: 0;
   display: flex;
   gap: var(--spacing-2);
+  min-height: 0;
+  padding: 0;
 }
 .imageDialogActions {
   display: flex;

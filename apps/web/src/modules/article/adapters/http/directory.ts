@@ -1,5 +1,4 @@
 import { catalogSearch } from '@/modules/article/adapters/http/query'
-import type { CatalogListOptions } from '@/modules/article/adapters/http/types'
 import {
   catalogACLWireSchema,
   catalogPermissionWireSchema,
@@ -10,7 +9,10 @@ import {
   toCatalogRole,
   toCatalogUser,
 } from '@/modules/article/adapters/http/wire-catalog'
-import type { PermissionEffect } from '@/modules/article/domain/types'
+import type {
+  CatalogListOptions,
+  PermissionEffect,
+} from '@/modules/article/domain/types'
 import { apiRequest } from '@/shared/http/client'
 import { type CursorMetaWire, toCursorMeta } from '@/shared/http/types'
 

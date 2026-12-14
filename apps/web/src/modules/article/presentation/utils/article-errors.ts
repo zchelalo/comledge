@@ -1,6 +1,16 @@
+import { ArticleLocalError } from '@/modules/article/domain/errors'
 import { ApiError } from '@/shared/http/api-error'
 
 export function articleErrorMessageKey(error: unknown) {
+  if (error instanceof ArticleLocalError) {
+    switch (error.code) {
+      case 'draft_not_confirmed':
+      case 'publish_not_confirmed':
+        return 'articles.feedback.notConfirmed'
+      case 'unresolved_images':
+        return 'articles.feedback.unresolvedImages'
+    }
+  }
   if (!(error instanceof ApiError)) return 'articles.feedback.requestFailed'
   switch (error.code) {
     case 'persistence_conflict':
@@ -18,11 +28,6 @@ export function articleErrorMessageKey(error: unknown) {
       return 'articles.rename.conflict'
     case 'slug_conflict':
       return 'articles.rename.slugConflict'
-    case 'draft_not_confirmed':
-    case 'publish_not_confirmed':
-      return 'articles.feedback.notConfirmed'
-    case 'unresolved_images':
-      return 'articles.feedback.unresolvedImages'
     case 'upload_failed':
       return 'articles.resources.files.storageUploadFailed'
     case 'article_not_found':

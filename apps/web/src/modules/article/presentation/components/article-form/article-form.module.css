@@ -18,6 +18,9 @@
   gap: var(--spacing-2);
   min-width: 0;
 }
+.error {
+  color: var(--color-danger);
+}
 .actions {
   display: flex;
   justify-content: flex-end;

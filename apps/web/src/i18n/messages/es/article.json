@@ -300,7 +300,7 @@
     "collections": {
       "owned": "Mis artículos",
       "continue": "Continuar",
-      "contributed": "Contribuciones"
+      "contributed": "En los que participé"
     },
     "status": {
       "draft": "Borrador",
@@ -315,7 +315,11 @@
       "section": "Sección",
       "select": "Selecciona una opción",
       "noSection": "Sin sección",
-      "content": "Contenido del artículo"
+      "content": "Contenido del artículo",
+      "titleInvalid": "El título es obligatorio y no puede superar los 200 caracteres.",
+      "slugInvalid": "El slug es obligatorio, no puede ser «new» ni contener /, ? o #.",
+      "typeRequired": "Selecciona un tipo de artículo.",
+      "levelRequired": "Selecciona un nivel de artículo."
     },
     "select": {
       "searchType": "Buscar tipo",

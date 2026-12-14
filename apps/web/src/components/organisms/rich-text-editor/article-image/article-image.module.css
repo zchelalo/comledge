@@ -53,8 +53,11 @@
 }
 .decorative {
   align-items: center;
+  border-bottom: 0;
   color: var(--color-muted);
   display: flex;
   font-size: var(--font-size-sm);
   gap: var(--spacing-2);
+  min-height: 0;
+  padding: 0;
 }
