@@ -5,6 +5,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
+
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
@@ -12,14 +14,14 @@ import (
 )
 
 type capabilityRules struct {
-	grants authorize.Grants
+	grants ports.AuthorizationGrants
 	loads  *int
 }
 
 func (reader capabilityRules) GlobalRules(
 	context.Context,
 	domain.UserID,
-) (authorize.Grants, error) {
+) (ports.AuthorizationGrants, error) {
 	(*reader.loads)++
 	return reader.grants, nil
 }
@@ -27,8 +29,8 @@ func (reader capabilityRules) GlobalRules(
 func TestExecuteReturnsAllGlobalCapabilitiesForSystemAdmin(t *testing.T) {
 	loads := 0
 	useCase := New(authorize.NewChecker(capabilityRules{
-		grants: authorize.Grants{
-			Direct: []authorize.Rule{
+		grants: ports.AuthorizationGrants{
+			Direct: []ports.AuthorizationRule{
 				{
 					Key:    permissions.SystemAdmin,
 					Effect: enums.PermissionEffectAllow,
@@ -57,15 +59,15 @@ func TestExecuteAppliesDirectDenyBeforeRoleAllow(t *testing.T) {
 	loads := 0
 	roleID, _ := domain.NewRoleID(uuid.NewV7())
 	useCase := New(authorize.NewChecker(capabilityRules{
-		grants: authorize.Grants{
-			Direct: []authorize.Rule{
+		grants: ports.AuthorizationGrants{
+			Direct: []ports.AuthorizationRule{
 				{
 					Key:    permissions.UserManage,
 					Effect: enums.PermissionEffectDeny,
 				},
 			},
 			RoleIDs: []domain.RoleID{roleID},
-			Roles: map[domain.RoleID][]authorize.Rule{
+			Roles: map[domain.RoleID][]ports.AuthorizationRule{
 				roleID: {
 					{
 						Key:    permissions.UserManage,

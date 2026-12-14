@@ -37,10 +37,10 @@ func (recorder *callRecorder) assert(t *testing.T, want ...string) {
 
 type assignReader struct{ recorder *callRecorder }
 
-func (reader assignReader) GlobalRules(context.Context, domain.UserID) (authorize.Grants, error) {
+func (reader assignReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationGrants, error) {
 	reader.recorder.add("authorize")
-	return authorize.Grants{
-		Direct: []authorize.Rule{{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow}},
+	return ports.AuthorizationGrants{
+		Direct: []ports.AuthorizationRule{{Key: permissions.UserManage, Effect: enums.PermissionEffectAllow}},
 	}, nil
 }
 

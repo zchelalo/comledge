@@ -15,7 +15,9 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticleacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticlelevelacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticletypeacl"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectory"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectorypermissions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectoryroles"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listdirectoryusers"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listlevels"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listsections"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listtypes"
@@ -104,7 +106,19 @@ func wireArticleCatalogUseCases(useCases *articlehttp.UseCases, w articleWiring)
 		w.deps.transactions,
 		w.deps.clock,
 	)
-	useCases.ListDirectory = listdirectory.New(
+	useCases.ListDirectoryUsers = listdirectoryusers.New(
+		w.articles,
+		w.catalog,
+		w.directory,
+		w.authorizer,
+	)
+	useCases.ListDirectoryRoles = listdirectoryroles.New(
+		w.articles,
+		w.catalog,
+		w.directory,
+		w.authorizer,
+	)
+	useCases.ListDirectoryPermissions = listdirectorypermissions.New(
 		w.articles,
 		w.catalog,
 		w.directory,

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 )
@@ -16,57 +17,9 @@ var errListRulesUnavailable = apperror.New(
 	"list article authorization is not configured",
 )
 
-type Rule struct {
-	Permission string
-	Effect     enums.PermissionEffect
-}
-
-type Actor struct {
-	UserID      domain.UserID
-	RoleIDs     []domain.RoleID
-	Global      []Rule
-	RoleGlobal  map[domain.RoleID][]Rule
-	ArticleUser map[domain.ArticleID][]Rule
-	ArticleRole map[domain.ArticleID]map[domain.RoleID][]Rule
-	TypeUser    map[domain.ArticleTypeID][]Rule
-	TypeRole    map[domain.ArticleTypeID]map[domain.RoleID][]Rule
-	LevelUser   map[domain.ArticleLevelID][]Rule
-	LevelRole   map[domain.ArticleLevelID]map[domain.RoleID][]Rule
-}
-
-type Reader interface {
-	GlobalRules(ctx context.Context, userID domain.UserID) (Actor, error)
-	TypeLevelRules(
-		ctx context.Context,
-		userID domain.UserID,
-		typeID domain.ArticleTypeID,
-		levelID domain.ArticleLevelID,
-	) (Actor, error)
-	ArticleRules(
-		ctx context.Context,
-		userID domain.UserID,
-		articleID domain.ArticleID,
-		typeID domain.ArticleTypeID,
-		levelID domain.ArticleLevelID,
-	) (Actor, error)
-}
-
-type BatchReader interface {
-	ScopeRules(
-		ctx context.Context,
-		userID domain.UserID,
-	) (Actor, error)
-	ArticleRulesForArticles(
-		ctx context.Context,
-		userID domain.UserID,
-		articleIDs []domain.ArticleID,
-		base Actor,
-	) (Actor, error)
-}
-
 type Checker struct {
-	reader      Reader
-	batchReader BatchReader
+	reader      ports.AuthorizationReader
+	batchReader ports.AuthorizationBatchReader
 }
 
 func (c *Checker) CheckGlobal(ctx context.Context, userID domain.UserID, permission string) error {
@@ -82,9 +35,9 @@ func (c *Checker) CheckGlobal(ctx context.Context, userID domain.UserID, permiss
 }
 
 func NewChecker(
-	reader Reader,
+	reader ports.AuthorizationReader,
 ) *Checker {
-	batchReader, _ := reader.(BatchReader)
+	batchReader, _ := reader.(ports.AuthorizationBatchReader)
 	return &Checker{
 		reader:      reader,
 		batchReader: batchReader,
@@ -94,9 +47,9 @@ func NewChecker(
 func (c *Checker) ScopeRules(
 	ctx context.Context,
 	userID domain.UserID,
-) (Actor, error) {
+) (ports.AuthorizationActor, error) {
 	if c.batchReader == nil {
-		return Actor{}, errListRulesUnavailable
+		return ports.AuthorizationActor{}, errListRulesUnavailable
 	}
 	return c.batchReader.ScopeRules(ctx, userID)
 }
@@ -105,16 +58,16 @@ func (c *Checker) ArticleRulesForArticles(
 	ctx context.Context,
 	userID domain.UserID,
 	articleIDs []domain.ArticleID,
-	base Actor,
-) (Actor, error) {
+	base ports.AuthorizationActor,
+) (ports.AuthorizationActor, error) {
 	if c.batchReader == nil {
-		return Actor{}, errListRulesUnavailable
+		return ports.AuthorizationActor{}, errListRulesUnavailable
 	}
 	return c.batchReader.ArticleRulesForArticles(ctx, userID, articleIDs, base)
 }
 
 func (c *Checker) CandidateScopes(
-	actor Actor,
+	actor ports.AuthorizationActor,
 	permission string,
 ) (bool, []domain.ArticleTypeID, []domain.ArticleLevelID) {
 	if isSystemAdmin(actor, permission) || decideGlobal(actor, permission) == enums.PermissionEffectAllow {
@@ -177,7 +130,7 @@ func (c *Checker) CheckTypeLevel(
 // as CheckTypeLevel without querying the database again, so callers can filter
 // catalog options without a per-option round trip.
 func (c *Checker) AllowsTypeLevel(
-	actor Actor,
+	actor ports.AuthorizationActor,
 	typeID domain.ArticleTypeID,
 	levelID domain.ArticleLevelID,
 	permission string,

@@ -48,8 +48,8 @@ type orderedReader struct {
 	recorder *orderRecorder
 }
 
-func (orderedReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+func (orderedReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (orderedReader) TypeLevelRules(
@@ -57,8 +57,8 @@ func (orderedReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (reader orderedReader) ArticleRules(
@@ -67,10 +67,10 @@ func (reader orderedReader) ArticleRules(
 	domain.ArticleID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	reader.recorder.add("authorize.article")
-	return authorize.Actor{
-		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	return ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
 	}, nil
 }
 

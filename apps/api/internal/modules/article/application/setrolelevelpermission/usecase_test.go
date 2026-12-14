@@ -33,10 +33,10 @@ func (refs permissionRefs) KeyByID(context.Context, domain.PermissionID) (string
 
 type authReader struct{ recorder *recorder }
 
-func (reader authReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
+func (reader authReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
 	reader.recorder.add("authorize.global")
-	return authorize.Actor{
-		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	return ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
 	}, nil
 }
 
@@ -45,8 +45,8 @@ func (authReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (authReader) ArticleRules(
@@ -55,8 +55,8 @@ func (authReader) ArticleRules(
 	domain.ArticleID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 type catalogStore struct {

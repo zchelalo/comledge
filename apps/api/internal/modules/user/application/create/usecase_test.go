@@ -41,12 +41,12 @@ type createAuthorizationReader struct{}
 func (createAuthorizationReader) GlobalRules(
 	context.Context,
 	domain.UserID,
-) (authorize.Grants, error) {
-	return authorize.Grants{
-		Direct: []authorize.Rule{
+) (ports.AuthorizationGrants, error) {
+	return ports.AuthorizationGrants{
+		Direct: []ports.AuthorizationRule{
 			{Key: "user.manage", Effect: enums.PermissionEffectAllow},
 		},
-		Roles: map[domain.RoleID][]authorize.Rule{},
+		Roles: map[domain.RoleID][]ports.AuthorizationRule{},
 	}, nil
 }
 

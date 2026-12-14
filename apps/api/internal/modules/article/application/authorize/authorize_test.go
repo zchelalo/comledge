@@ -19,11 +19,11 @@ import (
 )
 
 type staticReader struct {
-	actor Actor
+	actor ports.AuthorizationActor
 	loads int
 }
 
-func (reader *staticReader) GlobalRules(context.Context, domain.UserID) (Actor, error) {
+func (reader *staticReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
 	reader.loads++
 	return reader.actor, nil
 }
@@ -33,7 +33,7 @@ func (reader *staticReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (Actor, error) {
+) (ports.AuthorizationActor, error) {
 	reader.loads++
 	return reader.actor, nil
 }
@@ -44,7 +44,7 @@ func (reader *staticReader) ArticleRules(
 	domain.ArticleID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (Actor, error) {
+) (ports.AuthorizationActor, error) {
 	reader.loads++
 	return reader.actor, nil
 }
@@ -58,7 +58,7 @@ func TestCheckVisibleArticleHidesArticleWithoutView(t *testing.T) {
 	article := domain.NewArticle(articleID, slug, typeID, levelID, nil, actorID, actorID, now())
 	articleType := domain.NewArticleType(typeID, "guide", "Guide", "", false, false, false, now())
 	reader := &staticReader{
-		actor: Actor{Global: []Rule{{Permission: permissions.ArticlePublish, Effect: enums.PermissionEffectAllow}}},
+		actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{{Permission: permissions.ArticlePublish, Effect: enums.PermissionEffectAllow}}},
 	}
 	checker := NewChecker(reader)
 
@@ -80,7 +80,7 @@ func TestCheckVisibleArticleRequiresOperationPermission(t *testing.T) {
 	article := domain.NewArticle(articleID, slug, typeID, levelID, nil, actorID, actorID, now())
 	articleType := domain.NewArticleType(typeID, "guide", "Guide", "", false, false, false, now())
 	reader := &staticReader{
-		actor: Actor{Global: []Rule{{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow}}},
+		actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow}}},
 	}
 	checker := NewChecker(reader)
 
@@ -108,7 +108,7 @@ func TestCheckVisibleArticleAllowsOwnerOwnLifecycleActions(t *testing.T) {
 
 			ctx, _ := contextWithLogger(t)
 			article, articleType, ownerID := checkPermissionFixture(t)
-			reader := &staticReader{actor: Actor{Global: []Rule{
+			reader := &staticReader{actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{
 				{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 				{Permission: test.own, Effect: enums.PermissionEffectAllow},
 			}}}
@@ -140,7 +140,7 @@ func TestCheckVisibleArticleDeniesNonOwnerOwnLifecycleActions(t *testing.T) {
 			ctx, observed := contextWithLogger(t)
 			article, articleType, _ := checkPermissionFixture(t)
 			otherID, _ := domain.NewUserID(uuid.NewV7())
-			reader := &staticReader{actor: Actor{Global: []Rule{
+			reader := &staticReader{actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{
 				{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 				{Permission: test.own, Effect: enums.PermissionEffectAllow},
 			}}}
@@ -160,12 +160,12 @@ func TestCheckVisibleArticleSpecificDenyBeatsOwnArchive(t *testing.T) {
 
 	ctx, observed := contextWithLogger(t)
 	article, articleType, ownerID := checkPermissionFixture(t)
-	reader := &staticReader{actor: Actor{
-		Global: []Rule{
+	reader := &staticReader{actor: ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{
 			{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 			{Permission: permissions.ArticleArchiveOwn, Effect: enums.PermissionEffectAllow},
 		},
-		ArticleUser: map[domain.ArticleID][]Rule{
+		ArticleUser: map[domain.ArticleID][]ports.AuthorizationRule{
 			article.ID(): {
 				{Permission: permissions.ArticleArchive, Effect: enums.PermissionEffectDeny},
 			},
@@ -184,7 +184,7 @@ func TestEffectiveArticleCapabilitiesIncludesOwnerArchiveOwn(t *testing.T) {
 	t.Parallel()
 
 	article, articleType, ownerID := checkPermissionFixture(t)
-	reader := &staticReader{actor: Actor{Global: []Rule{
+	reader := &staticReader{actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{
 		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 		{Permission: permissions.ArticleArchiveOwn, Effect: enums.PermissionEffectAllow},
 	}}}
@@ -213,7 +213,7 @@ func TestEffectiveArticleCapabilitiesLoadsRulesOnceAndPreservesViewGate(t *testi
 	slug, _ := domain.NewSlug("article")
 	article := domain.NewArticle(articleID, slug, typeID, levelID, nil, actorID, actorID, now())
 	articleType := domain.NewArticleType(typeID, "guide", "Guide", "", true, false, false, now())
-	reader := &staticReader{actor: Actor{Global: []Rule{
+	reader := &staticReader{actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{
 		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 		{Permission: permissions.ArticlePublish, Effect: enums.PermissionEffectAllow},
 	}}}
@@ -239,8 +239,8 @@ func TestEffectiveArticleCapabilitiesLoadsRulesOnceAndPreservesViewGate(t *testi
 
 func TestCandidateScopesUseGlobalBypassWhenEffectiveGlobalRuleAllows(t *testing.T) {
 	checker := NewChecker(&staticReader{})
-	actor := Actor{
-		Global: []Rule{
+	actor := ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{
 			{
 				Permission: permissions.ArticleView,
 				Effect:     enums.PermissionEffectAllow,
@@ -262,8 +262,8 @@ func TestCandidateScopesRemainConservativeWhenSpecificRulesDisagree(t *testing.T
 	typeID, _ := domain.NewArticleTypeID(uuid.NewV7())
 	levelID, _ := domain.NewArticleLevelID(uuid.NewV7())
 	roleID, _ := domain.NewRoleID(uuid.NewV7())
-	actor := Actor{
-		TypeUser: map[domain.ArticleTypeID][]Rule{
+	actor := ports.AuthorizationActor{
+		TypeUser: map[domain.ArticleTypeID][]ports.AuthorizationRule{
 			typeID: {
 				{
 					Permission: permissions.ArticleView,
@@ -271,7 +271,7 @@ func TestCandidateScopesRemainConservativeWhenSpecificRulesDisagree(t *testing.T
 				},
 			},
 		},
-		TypeRole: map[domain.ArticleTypeID]map[domain.RoleID][]Rule{
+		TypeRole: map[domain.ArticleTypeID]map[domain.RoleID][]ports.AuthorizationRule{
 			typeID: {
 				roleID: {
 					{
@@ -281,7 +281,7 @@ func TestCandidateScopesRemainConservativeWhenSpecificRulesDisagree(t *testing.T
 				},
 			},
 		},
-		LevelUser: map[domain.ArticleLevelID][]Rule{
+		LevelUser: map[domain.ArticleLevelID][]ports.AuthorizationRule{
 			levelID: {
 				{
 					Permission: permissions.ArticleView,
@@ -308,17 +308,17 @@ func TestAllowsTypeLevelReusesCanonicalPrecedence(t *testing.T) {
 
 	cases := []struct {
 		name  string
-		actor Actor
+		actor ports.AuthorizationActor
 		want  bool
 	}{
 		{
 			name:  "no rules deny",
-			actor: Actor{},
+			actor: ports.AuthorizationActor{},
 			want:  false,
 		},
 		{
 			name: "global allow",
-			actor: Actor{Global: []Rule{{
+			actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{{
 				Permission: permissions.ArticleCreate,
 				Effect:     enums.PermissionEffectAllow,
 			}}},
@@ -326,12 +326,12 @@ func TestAllowsTypeLevelReusesCanonicalPrecedence(t *testing.T) {
 		},
 		{
 			name: "type deny overrides global allow",
-			actor: Actor{
-				Global: []Rule{{
+			actor: ports.AuthorizationActor{
+				Global: []ports.AuthorizationRule{{
 					Permission: permissions.ArticleCreate,
 					Effect:     enums.PermissionEffectAllow,
 				}},
-				TypeUser: map[domain.ArticleTypeID][]Rule{
+				TypeUser: map[domain.ArticleTypeID][]ports.AuthorizationRule{
 					typeID: {{
 						Permission: permissions.ArticleCreate,
 						Effect:     enums.PermissionEffectDeny,
@@ -342,8 +342,8 @@ func TestAllowsTypeLevelReusesCanonicalPrecedence(t *testing.T) {
 		},
 		{
 			name: "level allow without global",
-			actor: Actor{
-				LevelUser: map[domain.ArticleLevelID][]Rule{
+			actor: ports.AuthorizationActor{
+				LevelUser: map[domain.ArticleLevelID][]ports.AuthorizationRule{
 					levelID: {{
 						Permission: permissions.ArticleCreate,
 						Effect:     enums.PermissionEffectAllow,
@@ -354,7 +354,7 @@ func TestAllowsTypeLevelReusesCanonicalPrecedence(t *testing.T) {
 		},
 		{
 			name: "system admin bypasses pair rules",
-			actor: Actor{Global: []Rule{{
+			actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{{
 				Permission: permissions.SystemAdmin,
 				Effect:     enums.PermissionEffectAllow,
 			}}},
@@ -375,7 +375,7 @@ func TestAllowsTypeLevelReusesCanonicalPrecedence(t *testing.T) {
 		})
 	}
 
-	levelOnly := Actor{LevelUser: map[domain.ArticleLevelID][]Rule{
+	levelOnly := ports.AuthorizationActor{LevelUser: map[domain.ArticleLevelID][]ports.AuthorizationRule{
 		levelID: {{
 			Permission: permissions.ArticleCreate,
 			Effect:     enums.PermissionEffectAllow,
@@ -390,7 +390,7 @@ func TestCheckArticlePermissionLoadsRulesOnceAndHidesWithoutView(t *testing.T) {
 	ctx, observed := contextWithLogger(t)
 	article, articleType, actorID := checkPermissionFixture(t)
 	reader := &staticReader{
-		actor: Actor{Global: []Rule{{Permission: permissions.ArticleExport, Effect: enums.PermissionEffectAllow}}},
+		actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{{Permission: permissions.ArticleExport, Effect: enums.PermissionEffectAllow}}},
 	}
 	checker := NewChecker(reader)
 
@@ -414,7 +414,7 @@ func TestCheckArticlePermissionLoadsRulesOnceAndHidesWithoutView(t *testing.T) {
 func TestCheckArticlePermissionLogsRequiredDenialButNotOptional(t *testing.T) {
 	ctx, observed := contextWithLogger(t)
 	article, articleType, actorID := checkPermissionFixture(t)
-	reader := &staticReader{actor: Actor{Global: []Rule{
+	reader := &staticReader{actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{
 		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 	}}}
 	checker := NewChecker(reader)
@@ -436,7 +436,7 @@ func TestCheckArticlePermissionLogsRequiredDenialButNotOptional(t *testing.T) {
 func TestCheckArticlePermissionReportsOptionalWithoutDenial(t *testing.T) {
 	ctx, observed := contextWithLogger(t)
 	article, articleType, actorID := checkPermissionFixture(t)
-	reader := &staticReader{actor: Actor{Global: []Rule{
+	reader := &staticReader{actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{
 		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 		{Permission: permissions.ArticleExport, Effect: enums.PermissionEffectAllow},
 	}}}
@@ -532,7 +532,7 @@ func TestCheckVisibleArticleAllowsOwnerEditWhenTypeAllows(t *testing.T) {
 
 	ctx, _ := contextWithLogger(t)
 	article, articleType, ownerID := checkPermissionFixture(t)
-	reader := &staticReader{actor: Actor{Global: []Rule{
+	reader := &staticReader{actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{
 		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 	}}}
 	checker := NewChecker(reader)
@@ -555,7 +555,7 @@ func TestCheckVisibleArticleDeniesNonOwnerEdit(t *testing.T) {
 	ctx, observed := contextWithLogger(t)
 	article, articleType, _ := checkPermissionFixture(t)
 	otherID, _ := domain.NewUserID(uuid.NewV7())
-	reader := &staticReader{actor: Actor{Global: []Rule{
+	reader := &staticReader{actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{
 		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 	}}}
 	checker := NewChecker(reader)
@@ -578,7 +578,7 @@ func TestCheckVisibleArticleAllowsOwnerPublishWithPublishOwn(t *testing.T) {
 
 	ctx, _ := contextWithLogger(t)
 	article, articleType, ownerID := checkPermissionFixture(t)
-	reader := &staticReader{actor: Actor{Global: []Rule{
+	reader := &staticReader{actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{
 		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 		{Permission: permissions.ArticlePublishOwn, Effect: enums.PermissionEffectAllow},
 	}}}
@@ -596,7 +596,7 @@ func TestCheckVisibleArticleDeniesNonOwnerPublishWithPublishOwn(t *testing.T) {
 	ctx, observed := contextWithLogger(t)
 	article, articleType, _ := checkPermissionFixture(t)
 	otherID, _ := domain.NewUserID(uuid.NewV7())
-	reader := &staticReader{actor: Actor{Global: []Rule{
+	reader := &staticReader{actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{
 		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 		{Permission: permissions.ArticlePublishOwn, Effect: enums.PermissionEffectAllow},
 	}}}
@@ -614,12 +614,12 @@ func TestCheckVisibleArticleSpecificDenyBeatsPublishOwn(t *testing.T) {
 
 	ctx, observed := contextWithLogger(t)
 	article, articleType, ownerID := checkPermissionFixture(t)
-	reader := &staticReader{actor: Actor{
-		Global: []Rule{
+	reader := &staticReader{actor: ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{
 			{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 			{Permission: permissions.ArticlePublishOwn, Effect: enums.PermissionEffectAllow},
 		},
-		ArticleUser: map[domain.ArticleID][]Rule{
+		ArticleUser: map[domain.ArticleID][]ports.AuthorizationRule{
 			article.ID(): {
 				{Permission: permissions.ArticlePublish, Effect: enums.PermissionEffectDeny},
 			},
@@ -640,7 +640,7 @@ func TestCheckVisibleArticleAllowsEditorialPublishForNonOwner(t *testing.T) {
 	ctx, _ := contextWithLogger(t)
 	article, articleType, _ := checkPermissionFixture(t)
 	otherID, _ := domain.NewUserID(uuid.NewV7())
-	reader := &staticReader{actor: Actor{Global: []Rule{
+	reader := &staticReader{actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{
 		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 		{Permission: permissions.ArticlePublish, Effect: enums.PermissionEffectAllow},
 	}}}
@@ -656,7 +656,7 @@ func TestEffectiveArticleCapabilitiesIncludesOwnerPublishOwn(t *testing.T) {
 	t.Parallel()
 
 	article, articleType, ownerID := checkPermissionFixture(t)
-	reader := &staticReader{actor: Actor{Global: []Rule{
+	reader := &staticReader{actor: ports.AuthorizationActor{Global: []ports.AuthorizationRule{
 		{Permission: permissions.ArticleView, Effect: enums.PermissionEffectAllow},
 		{Permission: permissions.ArticlePublishOwn, Effect: enums.PermissionEffectAllow},
 	}}}

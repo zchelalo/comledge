@@ -39,7 +39,7 @@ func (c *Checker) CheckVisibleArticle(
 
 func (c *Checker) CheckVisibleArticleWithActor(
 	ctx context.Context,
-	actor Actor,
+	actor ports.AuthorizationActor,
 	actorID domain.UserID,
 	article domain.Article,
 	articleType domain.ArticleType,

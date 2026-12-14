@@ -92,8 +92,8 @@ func (store removePermissionStore) RemoveRolePermission(
 
 type removeReader struct{}
 
-func (removeReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
-	return authorize.Actor{Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: "allow"}}}, nil
+func (removeReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{Global: []ports.AuthorizationRule{{Permission: permissions.SystemAdmin, Effect: "allow"}}}, nil
 }
 
 func (removeReader) TypeLevelRules(
@@ -101,8 +101,8 @@ func (removeReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (removeReader) ArticleRules(
@@ -111,8 +111,8 @@ func (removeReader) ArticleRules(
 	domain.ArticleID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	return authorize.Actor{Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: "allow"}}}, nil
+) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{Global: []ports.AuthorizationRule{{Permission: permissions.SystemAdmin, Effect: "allow"}}}, nil
 }
 
 type removePermissionRefs struct{}

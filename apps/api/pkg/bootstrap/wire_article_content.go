@@ -9,16 +9,28 @@ import (
 	exportarticle "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/export"
 	articleget "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/get"
 	articlelist "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/list"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreateoptions"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listoptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreateleveloptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreatetypeoptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listleveloptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listsectionoptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listtypeoptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/publish"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/reassignowner"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/rename"
 )
 
 func wireArticleContentUseCases(useCases *articlehttp.UseCases, w articleWiring) {
-	useCases.ListOptions = listoptions.New(w.catalog, w.sections)
-	useCases.ListCreateOptions = listcreateoptions.New(w.catalog, w.authorizer)
+	useCases.ListTypeOptions = listtypeoptions.New(w.catalog)
+	useCases.ListLevelOptions = listleveloptions.New(w.catalog)
+	useCases.ListSectionOptions = listsectionoptions.New(w.sections)
+	useCases.ListCreateTypeOptions = listcreatetypeoptions.New(
+		w.catalog,
+		w.authorizer,
+	)
+	useCases.ListCreateLevelOptions = listcreateleveloptions.New(
+		w.catalog,
+		w.authorizer,
+	)
 	useCases.Create = create.New(
 		w.articles,
 		w.versions,

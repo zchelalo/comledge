@@ -161,9 +161,9 @@ func (mutationClock) Now() time.Time { return time.Unix(1_700_000_000, 0).UTC() 
 
 type manageReader struct{}
 
-func (manageReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
-	return authorize.Actor{
-		Global: []authorize.Rule{{
+func (manageReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{{
 			Permission: permissions.SectionManage,
 			Effect:     enums.PermissionEffectAllow,
 		}},
@@ -175,8 +175,8 @@ func (manageReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (manageReader) ArticleRules(
@@ -185,8 +185,8 @@ func (manageReader) ArticleRules(
 	domain.ArticleID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func newMutationFixture(

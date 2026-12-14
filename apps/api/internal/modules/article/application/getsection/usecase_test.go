@@ -36,11 +36,11 @@ func (stub *sectionStub) BySlug(_ context.Context, slug domain.Slug) (domain.Sec
 	return stub.bySlug, stub.bySlugErr
 }
 
-type allowedRules struct{ authorize.Reader }
+type allowedRules struct{ ports.AuthorizationReader }
 
-func (allowedRules) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
-	return authorize.Actor{
-		Global: []authorize.Rule{{
+func (allowedRules) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{{
 			Permission: permissions.SectionManage,
 			Effect:     enums.PermissionEffectAllow,
 		}},

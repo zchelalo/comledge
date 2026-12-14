@@ -21,8 +21,11 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/adapters/persistence/postgres"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	articlecreate "github.com/zchelalo/comledge/apps/api/internal/modules/article/application/create"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreateoptions"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listoptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreateleveloptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreatetypeoptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listleveloptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listsectionoptions"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listtypeoptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
@@ -315,8 +318,11 @@ func createOptionsRouter(pool *pgxpool.Pool) *Router {
 	sections := postgres.NewSectionRepository(pool)
 	authorizer := authorize.NewChecker(postgres.NewAuthorizationReader(pool))
 	useCases := UseCases{
-		ListOptions:       listoptions.New(catalog, sections),
-		ListCreateOptions: listcreateoptions.New(catalog, authorizer),
+		ListTypeOptions:        listtypeoptions.New(catalog),
+		ListLevelOptions:       listleveloptions.New(catalog),
+		ListSectionOptions:     listsectionoptions.New(sections),
+		ListCreateTypeOptions:  listcreatetypeoptions.New(catalog, authorizer),
+		ListCreateLevelOptions: listcreateleveloptions.New(catalog, authorizer),
 		Create: articlecreate.New(
 			articles,
 			versions,

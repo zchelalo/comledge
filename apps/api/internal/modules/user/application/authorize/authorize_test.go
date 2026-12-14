@@ -6,14 +6,15 @@ import (
 	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 )
 
 type staticReader struct {
-	grants Grants
+	grants ports.AuthorizationGrants
 }
 
-func (reader staticReader) GlobalRules(context.Context, domain.UserID) (Grants, error) {
+func (reader staticReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationGrants, error) {
 	return reader.grants, nil
 }
 
@@ -22,9 +23,9 @@ func TestCheckAnyAllowsOneMatchingCapability(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checker := NewChecker(staticReader{grants: Grants{
-		Direct: []Rule{{Key: "user.manage", Effect: enums.PermissionEffectAllow}},
-		Roles:  map[domain.RoleID][]Rule{},
+	checker := NewChecker(staticReader{grants: ports.AuthorizationGrants{
+		Direct: []ports.AuthorizationRule{{Key: "user.manage", Effect: enums.PermissionEffectAllow}},
+		Roles:  map[domain.RoleID][]ports.AuthorizationRule{},
 	}})
 
 	if err = checker.CheckAny(context.Background(), id, "role.manage", "user.manage"); err != nil {
@@ -37,7 +38,7 @@ func TestCheckAnyDeniesWhenNoCapabilityMatches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checker := NewChecker(staticReader{grants: Grants{Roles: map[domain.RoleID][]Rule{}}})
+	checker := NewChecker(staticReader{grants: ports.AuthorizationGrants{Roles: map[domain.RoleID][]ports.AuthorizationRule{}}})
 
 	if err = checker.CheckAny(context.Background(), id, "role.manage", "user.manage"); err != ErrForbidden {
 		t.Fatalf("CheckAny() error = %v, want ErrForbidden", err)

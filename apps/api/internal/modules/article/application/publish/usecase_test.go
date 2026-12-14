@@ -79,8 +79,8 @@ func (store publishCatalogStore) ArticleTypeByID(context.Context, domain.Article
 
 type publishReader struct{ recorder *publishRecorder }
 
-func (publishReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+func (publishReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (publishReader) TypeLevelRules(
@@ -88,8 +88,8 @@ func (publishReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (reader publishReader) ArticleRules(
@@ -98,10 +98,10 @@ func (reader publishReader) ArticleRules(
 	domain.ArticleID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	reader.recorder.add("authorize.article")
-	return authorize.Actor{
-		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	return ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
 	}, nil
 }
 
@@ -110,8 +110,8 @@ type publishScopedReader struct {
 	allowed  []string
 }
 
-func (publishScopedReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+func (publishScopedReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (publishScopedReader) TypeLevelRules(
@@ -119,8 +119,8 @@ func (publishScopedReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (reader publishScopedReader) ArticleRules(
@@ -129,13 +129,13 @@ func (reader publishScopedReader) ArticleRules(
 	domain.ArticleID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	reader.recorder.add("authorize.article")
-	rules := make([]authorize.Rule, 0, len(reader.allowed))
+	rules := make([]ports.AuthorizationRule, 0, len(reader.allowed))
 	for _, permission := range reader.allowed {
-		rules = append(rules, authorize.Rule{Permission: permission, Effect: enums.PermissionEffectAllow})
+		rules = append(rules, ports.AuthorizationRule{Permission: permission, Effect: enums.PermissionEffectAllow})
 	}
-	return authorize.Actor{Global: rules}, nil
+	return ports.AuthorizationActor{Global: rules}, nil
 }
 
 type publishAudit struct {

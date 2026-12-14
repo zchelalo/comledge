@@ -5,6 +5,7 @@ import (
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
+	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
@@ -13,27 +14,12 @@ import (
 
 var ErrForbidden = apperror.New(apperror.Forbidden, "forbidden", "the requested operation is not allowed")
 
-type Rule struct {
-	Key    string
-	Effect enums.PermissionEffect
-}
-
-type Reader interface {
-	GlobalRules(ctx context.Context, userID domain.UserID) (Grants, error)
-}
-
-type Grants struct {
-	Direct  []Rule
-	RoleIDs []domain.RoleID
-	Roles   map[domain.RoleID][]Rule
-}
-
 type Checker struct {
-	reader Reader
+	reader ports.AuthorizationReader
 }
 
 func NewChecker(
-	reader Reader,
+	reader ports.AuthorizationReader,
 ) *Checker {
 	return &Checker{
 		reader: reader,
@@ -86,7 +72,7 @@ func (c *Checker) Capabilities(
 	return result, nil
 }
 
-func allows(grants Grants, key string) bool {
+func allows(grants ports.AuthorizationGrants, key string) bool {
 	if key != permissions.SystemAdmin && decision(grants.Direct, permissions.SystemAdmin) == enums.PermissionEffectAllow {
 		return true
 	}
@@ -108,7 +94,7 @@ func logDenied(ctx context.Context, userID domain.UserID, key string) {
 	)
 }
 
-func roleDecision(grants Grants, key string) enums.PermissionEffect {
+func roleDecision(grants ports.AuthorizationGrants, key string) enums.PermissionEffect {
 	for _, roleID := range grants.RoleIDs {
 		if decision(grants.Roles[roleID], key) == enums.PermissionEffectDeny {
 			return enums.PermissionEffectDeny
@@ -122,7 +108,7 @@ func roleDecision(grants Grants, key string) enums.PermissionEffect {
 	return ""
 }
 
-func decision(rules []Rule, key string) enums.PermissionEffect {
+func decision(rules []ports.AuthorizationRule, key string) enums.PermissionEffect {
 	for _, rule := range rules {
 		if rule.Key == key && rule.Effect == enums.PermissionEffectDeny {
 			return rule.Effect

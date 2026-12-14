@@ -64,8 +64,8 @@ func (store editCatalogStore) ArticleTypeByID(context.Context, domain.ArticleTyp
 
 type editReader struct{ recorder *editRecorder }
 
-func (editReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+func (editReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (editReader) TypeLevelRules(
@@ -73,8 +73,8 @@ func (editReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (reader editReader) ArticleRules(
@@ -83,10 +83,10 @@ func (reader editReader) ArticleRules(
 	domain.ArticleID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	reader.recorder.add("authorize.article")
-	return authorize.Actor{
-		Global: []authorize.Rule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
+	return ports.AuthorizationActor{
+		Global: []ports.AuthorizationRule{{Permission: permissions.SystemAdmin, Effect: enums.PermissionEffectAllow}},
 	}, nil
 }
 

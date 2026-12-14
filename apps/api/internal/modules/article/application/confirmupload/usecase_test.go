@@ -60,8 +60,8 @@ func (store *fileStore) Update(_ context.Context, file domain.ArticleFile) error
 
 type permissionReader struct{ allowed map[string]bool }
 
-func (reader permissionReader) GlobalRules(context.Context, domain.UserID) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+func (reader permissionReader) GlobalRules(context.Context, domain.UserID) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (reader permissionReader) TypeLevelRules(
@@ -69,8 +69,8 @@ func (reader permissionReader) TypeLevelRules(
 	domain.UserID,
 	domain.ArticleTypeID,
 	domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	return authorize.Actor{}, nil
+) (ports.AuthorizationActor, error) {
+	return ports.AuthorizationActor{}, nil
 }
 
 func (reader permissionReader) ArticleRules(
@@ -79,22 +79,22 @@ func (reader permissionReader) ArticleRules(
 	articleID domain.ArticleID,
 	_ domain.ArticleTypeID,
 	_ domain.ArticleLevelID,
-) (authorize.Actor, error) {
-	rules := []authorize.Rule{}
+) (ports.AuthorizationActor, error) {
+	rules := []ports.AuthorizationRule{}
 	for permission, allowed := range reader.allowed {
 		if allowed {
-			rules = append(rules, authorize.Rule{Permission: permission, Effect: enums.PermissionEffectAllow})
+			rules = append(rules, ports.AuthorizationRule{Permission: permission, Effect: enums.PermissionEffectAllow})
 		}
 	}
-	return authorize.Actor{
+	return ports.AuthorizationActor{
 		UserID:      userID,
-		ArticleUser: map[domain.ArticleID][]authorize.Rule{articleID: rules},
-		RoleGlobal:  map[domain.RoleID][]authorize.Rule{},
-		ArticleRole: map[domain.ArticleID]map[domain.RoleID][]authorize.Rule{},
-		TypeUser:    map[domain.ArticleTypeID][]authorize.Rule{},
-		TypeRole:    map[domain.ArticleTypeID]map[domain.RoleID][]authorize.Rule{},
-		LevelUser:   map[domain.ArticleLevelID][]authorize.Rule{},
-		LevelRole:   map[domain.ArticleLevelID]map[domain.RoleID][]authorize.Rule{},
+		ArticleUser: map[domain.ArticleID][]ports.AuthorizationRule{articleID: rules},
+		RoleGlobal:  map[domain.RoleID][]ports.AuthorizationRule{},
+		ArticleRole: map[domain.ArticleID]map[domain.RoleID][]ports.AuthorizationRule{},
+		TypeUser:    map[domain.ArticleTypeID][]ports.AuthorizationRule{},
+		TypeRole:    map[domain.ArticleTypeID]map[domain.RoleID][]ports.AuthorizationRule{},
+		LevelUser:   map[domain.ArticleLevelID][]ports.AuthorizationRule{},
+		LevelRole:   map[domain.ArticleLevelID]map[domain.RoleID][]ports.AuthorizationRule{},
 	}, nil
 }
 

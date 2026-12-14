@@ -4,9 +4,10 @@ import (
 	"context"
 	"uuid"
 
+	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
@@ -28,26 +29,26 @@ func NewAuthorizationReader(db articledb.DBTX) *AuthorizationReader {
 	return &AuthorizationReader{q: articledb.New(tx.NewContextDBTX(db))}
 }
 
-var _ authorize.Reader = (*AuthorizationReader)(nil)
-var _ authorize.BatchReader = (*AuthorizationReader)(nil)
+var _ ports.AuthorizationReader = (*AuthorizationReader)(nil)
+var _ ports.AuthorizationBatchReader = (*AuthorizationReader)(nil)
 
 type actorRules struct {
-	actor authorize.Actor
+	actor ports.AuthorizationActor
 }
 
 func newActor(userID domain.UserID) *actorRules {
 	return &actorRules{
-		actor: authorize.Actor{
+		actor: ports.AuthorizationActor{
 			UserID:      userID,
 			RoleIDs:     make([]domain.RoleID, 0),
-			Global:      make([]authorize.Rule, 0),
-			RoleGlobal:  make(map[domain.RoleID][]authorize.Rule),
-			ArticleUser: make(map[domain.ArticleID][]authorize.Rule),
-			ArticleRole: make(map[domain.ArticleID]map[domain.RoleID][]authorize.Rule),
-			TypeUser:    make(map[domain.ArticleTypeID][]authorize.Rule),
-			TypeRole:    make(map[domain.ArticleTypeID]map[domain.RoleID][]authorize.Rule),
-			LevelUser:   make(map[domain.ArticleLevelID][]authorize.Rule),
-			LevelRole:   make(map[domain.ArticleLevelID]map[domain.RoleID][]authorize.Rule),
+			Global:      make([]ports.AuthorizationRule, 0),
+			RoleGlobal:  make(map[domain.RoleID][]ports.AuthorizationRule),
+			ArticleUser: make(map[domain.ArticleID][]ports.AuthorizationRule),
+			ArticleRole: make(map[domain.ArticleID]map[domain.RoleID][]ports.AuthorizationRule),
+			TypeUser:    make(map[domain.ArticleTypeID][]ports.AuthorizationRule),
+			TypeRole:    make(map[domain.ArticleTypeID]map[domain.RoleID][]ports.AuthorizationRule),
+			LevelUser:   make(map[domain.ArticleLevelID][]ports.AuthorizationRule),
+			LevelRole:   make(map[domain.ArticleLevelID]map[domain.RoleID][]ports.AuthorizationRule),
 		},
 	}
 }
@@ -70,7 +71,7 @@ func (rules *actorRules) add(
 	typeID domain.ArticleTypeID,
 	levelID domain.ArticleLevelID,
 ) error {
-	rule := authorize.Rule{Permission: permission, Effect: effect}
+	rule := ports.AuthorizationRule{Permission: permission, Effect: effect}
 	if roleID == nil {
 		switch scope {
 		case "global":
@@ -94,28 +95,28 @@ func (rules *actorRules) add(
 		rules.actor.RoleGlobal[id] = append(rules.actor.RoleGlobal[id], rule)
 	case "article":
 		if rules.actor.ArticleRole[articleID] == nil {
-			rules.actor.ArticleRole[articleID] = make(map[domain.RoleID][]authorize.Rule)
+			rules.actor.ArticleRole[articleID] = make(map[domain.RoleID][]ports.AuthorizationRule)
 		}
 		rules.actor.ArticleRole[articleID][id] = append(rules.actor.ArticleRole[articleID][id], rule)
 	case "type":
 		if rules.actor.TypeRole[typeID] == nil {
-			rules.actor.TypeRole[typeID] = make(map[domain.RoleID][]authorize.Rule)
+			rules.actor.TypeRole[typeID] = make(map[domain.RoleID][]ports.AuthorizationRule)
 		}
 		rules.actor.TypeRole[typeID][id] = append(rules.actor.TypeRole[typeID][id], rule)
 	case "level":
 		if rules.actor.LevelRole[levelID] == nil {
-			rules.actor.LevelRole[levelID] = make(map[domain.RoleID][]authorize.Rule)
+			rules.actor.LevelRole[levelID] = make(map[domain.RoleID][]ports.AuthorizationRule)
 		}
 		rules.actor.LevelRole[levelID][id] = append(rules.actor.LevelRole[levelID][id], rule)
 	}
 	return nil
 }
 
-func (reader *AuthorizationReader) GlobalRules(ctx context.Context, userID domain.UserID) (authorize.Actor, error) {
+func (reader *AuthorizationReader) GlobalRules(ctx context.Context, userID domain.UserID) (ports.AuthorizationActor, error) {
 	rules := newActor(userID)
 	rows, err := reader.q.LoadArticleGlobalRules(ctx, userID.UUID())
 	if err != nil {
-		return authorize.Actor{}, pgerrors.Map("article.AuthorizationReader.GlobalRules", err)
+		return ports.AuthorizationActor{}, pgerrors.Map("article.AuthorizationReader.GlobalRules", err)
 	}
 	for _, row := range rows {
 		err := rules.add(
@@ -128,7 +129,7 @@ func (reader *AuthorizationReader) GlobalRules(ctx context.Context, userID domai
 			domain.ArticleLevelID{},
 		)
 		if err != nil {
-			return authorize.Actor{}, err
+			return ports.AuthorizationActor{}, err
 		}
 	}
 	return rules.actor, nil
@@ -139,10 +140,10 @@ func (reader *AuthorizationReader) TypeLevelRules(
 	userID domain.UserID,
 	typeID domain.ArticleTypeID,
 	levelID domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	rules, err := reader.GlobalRules(ctx, userID)
 	if err != nil {
-		return authorize.Actor{}, err
+		return ports.AuthorizationActor{}, err
 	}
 	acc := &actorRules{actor: rules}
 	typeRows, err := reader.q.LoadArticleTypeRules(
@@ -150,11 +151,11 @@ func (reader *AuthorizationReader) TypeLevelRules(
 		articledb.LoadArticleTypeRulesParams{ID: userID.UUID(), ArticleTypeID: typeID.UUID()},
 	)
 	if err != nil {
-		return authorize.Actor{}, pgerrors.Map("article.AuthorizationReader.TypeRules", err)
+		return ports.AuthorizationActor{}, pgerrors.Map("article.AuthorizationReader.TypeRules", err)
 	}
 	for _, row := range typeRows {
 		if err := acc.add("type", row.PermissionKey, row.Effect, row.RoleID, domain.ArticleID{}, typeID, levelID); err != nil {
-			return authorize.Actor{}, err
+			return ports.AuthorizationActor{}, err
 		}
 	}
 	levelRows, err := reader.q.LoadArticleLevelRules(
@@ -162,11 +163,11 @@ func (reader *AuthorizationReader) TypeLevelRules(
 		articledb.LoadArticleLevelRulesParams{ID: userID.UUID(), ArticleLevelID: levelID.UUID()},
 	)
 	if err != nil {
-		return authorize.Actor{}, pgerrors.Map("article.AuthorizationReader.LevelRules", err)
+		return ports.AuthorizationActor{}, pgerrors.Map("article.AuthorizationReader.LevelRules", err)
 	}
 	for _, row := range levelRows {
 		if err := acc.add("level", row.PermissionKey, row.Effect, row.RoleID, domain.ArticleID{}, typeID, levelID); err != nil {
-			return authorize.Actor{}, err
+			return ports.AuthorizationActor{}, err
 		}
 	}
 	return acc.actor, nil
@@ -178,10 +179,10 @@ func (reader *AuthorizationReader) ArticleRules(
 	articleID domain.ArticleID,
 	typeID domain.ArticleTypeID,
 	levelID domain.ArticleLevelID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	rules, err := reader.TypeLevelRules(ctx, userID, typeID, levelID)
 	if err != nil {
-		return authorize.Actor{}, err
+		return ports.AuthorizationActor{}, err
 	}
 	acc := &actorRules{actor: rules}
 	rows, err := reader.q.LoadArticleRules(
@@ -189,11 +190,11 @@ func (reader *AuthorizationReader) ArticleRules(
 		articledb.LoadArticleRulesParams{ID: userID.UUID(), ArticleID: articleID.UUID()},
 	)
 	if err != nil {
-		return authorize.Actor{}, pgerrors.Map("article.AuthorizationReader.ArticleRules", err)
+		return ports.AuthorizationActor{}, pgerrors.Map("article.AuthorizationReader.ArticleRules", err)
 	}
 	for _, row := range rows {
 		if err := acc.add("article", row.PermissionKey, row.Effect, row.RoleID, articleID, typeID, levelID); err != nil {
-			return authorize.Actor{}, err
+			return ports.AuthorizationActor{}, err
 		}
 	}
 	return acc.actor, nil
@@ -202,10 +203,10 @@ func (reader *AuthorizationReader) ArticleRules(
 func (reader *AuthorizationReader) ScopeRules(
 	ctx context.Context,
 	userID domain.UserID,
-) (authorize.Actor, error) {
+) (ports.AuthorizationActor, error) {
 	rows, err := reader.q.LoadArticleScopeRules(ctx, userID.UUID())
 	if err != nil {
-		return authorize.Actor{}, pgerrors.Map("article.AuthorizationReader.ScopeRules", err)
+		return ports.AuthorizationActor{}, pgerrors.Map("article.AuthorizationReader.ScopeRules", err)
 	}
 	acc := newActor(userID)
 	for _, row := range rows {
@@ -215,19 +216,19 @@ func (reader *AuthorizationReader) ScopeRules(
 		case "global":
 		case "type":
 			if row.ScopeID == nil {
-				return authorize.Actor{}, apperror.ErrMapping.At("article.AuthorizationReader.ScopeRules.scope_id")
+				return ports.AuthorizationActor{}, apperror.ErrMapping.At("article.AuthorizationReader.ScopeRules.scope_id")
 			}
 			articleTypeID, err = domain.NewArticleTypeID(*row.ScopeID)
 		case "level":
 			if row.ScopeID == nil {
-				return authorize.Actor{}, apperror.ErrMapping.At("article.AuthorizationReader.ScopeRules.scope_id")
+				return ports.AuthorizationActor{}, apperror.ErrMapping.At("article.AuthorizationReader.ScopeRules.scope_id")
 			}
 			articleLevelID, err = domain.NewArticleLevelID(*row.ScopeID)
 		default:
-			return authorize.Actor{}, apperror.ErrMapping.At("article.AuthorizationReader.ScopeRules.scope")
+			return ports.AuthorizationActor{}, apperror.ErrMapping.At("article.AuthorizationReader.ScopeRules.scope")
 		}
 		if err != nil {
-			return authorize.Actor{}, apperror.ErrMapping.At("article.AuthorizationReader.ScopeRules.scope_id").Because(err)
+			return ports.AuthorizationActor{}, apperror.ErrMapping.At("article.AuthorizationReader.ScopeRules.scope_id").Because(err)
 		}
 		if err = acc.add(
 			row.Scope,
@@ -238,7 +239,7 @@ func (reader *AuthorizationReader) ScopeRules(
 			articleTypeID,
 			articleLevelID,
 		); err != nil {
-			return authorize.Actor{}, err
+			return ports.AuthorizationActor{}, err
 		}
 	}
 
@@ -249,8 +250,8 @@ func (reader *AuthorizationReader) ArticleRulesForArticles(
 	ctx context.Context,
 	userID domain.UserID,
 	articleIDs []domain.ArticleID,
-	base authorize.Actor,
-) (authorize.Actor, error) {
+	base ports.AuthorizationActor,
+) (ports.AuthorizationActor, error) {
 	if len(articleIDs) == 0 {
 		return base, nil
 	}
@@ -259,8 +260,8 @@ func (reader *AuthorizationReader) ArticleRulesForArticles(
 		ids = append(ids, articleID.UUID())
 	}
 	base.RoleIDs = append([]domain.RoleID(nil), base.RoleIDs...)
-	base.ArticleUser = make(map[domain.ArticleID][]authorize.Rule)
-	base.ArticleRole = make(map[domain.ArticleID]map[domain.RoleID][]authorize.Rule)
+	base.ArticleUser = make(map[domain.ArticleID][]ports.AuthorizationRule)
+	base.ArticleRole = make(map[domain.ArticleID]map[domain.RoleID][]ports.AuthorizationRule)
 	acc := &actorRules{actor: base}
 	articleRows, err := reader.q.LoadArticleRulesBatch(
 		ctx,
@@ -270,12 +271,12 @@ func (reader *AuthorizationReader) ArticleRulesForArticles(
 		},
 	)
 	if err != nil {
-		return authorize.Actor{}, pgerrors.Map("article.AuthorizationReader.ArticleRulesBatch", err)
+		return ports.AuthorizationActor{}, pgerrors.Map("article.AuthorizationReader.ArticleRulesBatch", err)
 	}
 	for _, row := range articleRows {
 		articleID, mappingErr := domain.NewArticleID(row.ArticleID)
 		if mappingErr != nil {
-			return authorize.Actor{}, apperror.ErrMapping.At("article.AuthorizationReader.ArticleRulesBatch.article_id").Because(mappingErr)
+			return ports.AuthorizationActor{}, apperror.ErrMapping.At("article.AuthorizationReader.ArticleRulesBatch.article_id").Because(mappingErr)
 		}
 		if err = acc.add(
 			"article",
@@ -286,7 +287,7 @@ func (reader *AuthorizationReader) ArticleRulesForArticles(
 			domain.ArticleTypeID{},
 			domain.ArticleLevelID{},
 		); err != nil {
-			return authorize.Actor{}, err
+			return ports.AuthorizationActor{}, err
 		}
 	}
 	return acc.actor, nil
