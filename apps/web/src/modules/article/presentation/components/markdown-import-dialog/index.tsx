@@ -40,11 +40,13 @@ export function MarkdownImportDialog({
   const resetKeyRef = useRef(resetKey)
   resetKeyRef.current = resetKey
   const [failure, setFailure] = useState<MarkdownImportFailure | null>(null)
+  const [importing, setImporting] = useState(false)
 
   useEffect(() => {
     if (!open) return
     attempt.current += 1
     setFailure(null)
+    setImporting(false)
     // resetKey identifies the target article; a change invalidates the attempt.
     void resetKey
   }, [open, resetKey])
@@ -61,6 +63,7 @@ export function MarkdownImportDialog({
   const close = () => {
     attempt.current += 1
     setFailure(null)
+    setImporting(false)
     onClose()
   }
 
@@ -68,6 +71,7 @@ export function MarkdownImportDialog({
     const current = ++attempt.current
     const startedFor = resetKeyRef.current
     setFailure(null)
+    setImporting(true)
     try {
       const prepared = await prepareMarkdownImport(file, parseMarkdown)
       if (attempt.current !== current) return
@@ -87,6 +91,8 @@ export function MarkdownImportDialog({
           ? error.failure
           : { key: 'articles.import.unreadable' },
       )
+    } finally {
+      setImporting(false)
     }
   }
 
@@ -99,6 +105,7 @@ export function MarkdownImportDialog({
   return (
     <Dialog
       open={open}
+      dismissible={!importing}
       onClose={close}
       title={t('articles.import.title')}
       description={t('articles.import.scope')}
@@ -112,7 +119,11 @@ export function MarkdownImportDialog({
         <Button appearance='outlined' type='button' onClick={close}>
           {t('articles.actions.cancel')}
         </Button>
-        <Button type='button' onClick={() => fileRef.current?.click()}>
+        <Button
+          type='button'
+          disabled={importing}
+          onClick={() => fileRef.current?.click()}
+        >
           <FileUp size={16} aria-hidden='true' />
           {t('articles.import.selectFile')}
         </Button>

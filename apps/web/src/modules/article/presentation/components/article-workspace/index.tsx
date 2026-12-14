@@ -79,6 +79,9 @@ export function ArticleWorkspace() {
       pathname={pathname}
       roots={roots}
       sectionsByParent={children}
+      sectionsError={sectionsQuery.isError}
+      sectionsLoading={sectionsQuery.isLoading}
+      onRetrySections={() => void sectionsQuery.refetch()}
     />
   )
 

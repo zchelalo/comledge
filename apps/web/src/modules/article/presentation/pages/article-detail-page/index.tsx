@@ -68,7 +68,8 @@ export function ArticleDetailPage() {
   const busyRef = useRef(false)
   const editableRef = useRef(false)
   const importKeyRef = useRef('')
-  busyRef.current = busy
+  const operationBusy = busy || archive.isPending || remove.isPending
+  busyRef.current = operationBusy
   const currentArticleId = query.data?.article.id ?? ''
   useEffect(() => {
     // Leaving or switching articles must not keep an import targeting the old one.
@@ -107,7 +108,7 @@ export function ArticleDetailPage() {
   })
   const { handleIdentitySaved, mutate, submit } = useArticleDetailActions({
     articleSlug,
-    busy,
+    busy: operationBusy,
     draft,
     query,
     setBusy,
@@ -168,7 +169,7 @@ export function ArticleDetailPage() {
   ]
   const saveButton = editable ? (
     <Button
-      disabled={busy}
+      disabled={operationBusy}
       onClick={() => void submit(saveCurrent, t('articles.feedback.updated'))}
     >
       <Save />
@@ -205,13 +206,15 @@ export function ArticleDetailPage() {
             true,
           )
         }
-        onImport={editable && !busy ? () => setImportOpen(true) : undefined}
+        onImport={
+          editable && !operationBusy ? () => setImportOpen(true) : undefined
+        }
         onOwnerUpdated={() => query.refetch()}
         onPublish={() =>
           submit(publishCurrent, t('articles.feedback.published'))
         }
         onRename={editable ? () => setRenameOpen(true) : undefined}
-        pending={busy}
+        pending={operationBusy}
         title={draft.title}
       />
       <article ref={articleRef} className={styles.article}>
@@ -219,7 +222,7 @@ export function ArticleDetailPage() {
           <InputText
             className={styles.titleInput}
             value={draft.title}
-            disabled={busy}
+            disabled={operationBusy}
             onChange={(event) => draft.applyTitle(event.target.value)}
             aria-label={t('articles.form.title')}
           />
@@ -227,10 +230,10 @@ export function ArticleDetailPage() {
         <RichTextEditor
           ref={editorRef}
           label={t('articles.form.content')}
-          editable={editable && !busy}
+          editable={editable && !operationBusy}
           imageAdapter={images.imageAdapter}
           onImageFile={
-            busy
+            operationBusy
               ? undefined
               : async (file, meta) => {
                   draft.markDirty()

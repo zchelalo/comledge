@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { FileText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
@@ -152,21 +152,16 @@ export function ArticleTreeLink({
   active: boolean
   onNavigate: () => void
 }) {
-  const navigate = useNavigate()
   return (
-    <button
+    <Link
       className={`${styles.articleLink} ${active ? styles.articleActive : ''}`}
-      type='button'
-      onClick={() => {
-        onNavigate()
-        void navigate({
-          to: '/articles/$articleSlug',
-          params: { articleSlug: slug },
-        })
-      }}
+      to='/articles/$articleSlug'
+      params={{ articleSlug: slug }}
+      aria-current={active ? 'page' : undefined}
+      onClick={onNavigate}
     >
       <FileText />
       <span>{title}</span>
-    </button>
+    </Link>
   )
 }

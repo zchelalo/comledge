@@ -36,6 +36,9 @@ const queryState = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children }: { children?: never }) => (
+    <a href='/articles'>{children}</a>
+  ),
   Outlet: () => null,
   useNavigate: () => queryState.navigate,
   useParams: () => ({}),

@@ -258,7 +258,9 @@
       "description": "Find, organize, and maintain your team's knowledge.",
       "search": "Search by title",
       "empty": "No matching articles",
-      "pageSize": "{{count}} per page"
+      "pageSize": "{{count}} per page",
+      "meta": "{{type}} · {{level}} · {{date}}",
+      "noLevel": "—"
     },
     "create": {
       "title": "Create article",

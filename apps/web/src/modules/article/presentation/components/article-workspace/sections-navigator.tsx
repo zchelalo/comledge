@@ -24,10 +24,13 @@ export function SectionsNavigator({
   closeForNavigation,
   filters,
   isDrawer,
+  onRetrySections,
   open,
   pathname,
   roots,
   sectionsByParent,
+  sectionsError,
+  sectionsLoading,
 }: {
   activeArticle?: ArticleDetail
   activeIsUnsectioned: boolean
@@ -38,10 +41,13 @@ export function SectionsNavigator({
   closeForNavigation: () => void
   filters: WorkspaceFiltersController
   isDrawer: boolean
+  onRetrySections: () => void
   open: boolean
   pathname: string
   roots: Section[]
   sectionsByParent: Map<string, Section[]>
+  sectionsError: boolean
+  sectionsLoading: boolean
 }) {
   const { t } = useTranslation(Namespace.Article)
   const navigate = useNavigate()
@@ -107,6 +113,19 @@ export function SectionsNavigator({
               activeSlug={articleSlug}
               onNavigate={closeForNavigation}
             />
+          ) : sectionsLoading ? (
+            <Text className={styles.muted} typographySize='small'>
+              {t('articles.feedback.loading')}
+            </Text>
+          ) : sectionsError ? (
+            <div className={styles.status} role='alert'>
+              <Text className={styles.muted} typographySize='small'>
+                {t('articles.feedback.loadFailed')}
+              </Text>
+              <Button appearance='outlined' onClick={onRetrySections}>
+                {t('articles.actions.retry')}
+              </Button>
+            </div>
           ) : (
             <>
               {roots.map((section) => (
@@ -128,6 +147,7 @@ export function SectionsNavigator({
               <ArticleBranch
                 label={t('articles.form.noSection')}
                 sectionId='none'
+                active={activeIsUnsectioned}
                 initiallyExpanded={activeIsUnsectioned}
                 activeSlug={activeIsUnsectioned ? articleSlug : undefined}
                 activeTitle={

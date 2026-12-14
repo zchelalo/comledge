@@ -63,5 +63,9 @@ describe('GeneratedPasswordDialog clipboard safety', () => {
     })
     expect(writeText).toHaveBeenLastCalledWith('new-secret-password')
     expect(copyButton()?.textContent).toContain('Copiada')
+
+    await render('third-secret-password')
+    expect(copyButton()?.textContent).toContain('Copiar')
+    expect(document.body.querySelector('[role="alert"]')).toBeNull()
   })
 })

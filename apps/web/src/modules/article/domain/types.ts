@@ -231,8 +231,6 @@ export type ArticleIdentityInput = {
   title: string
 }
 
-export type { CatalogListOptions, SectionListOptions } from './list-options'
-
 export type ArticleListOptions = {
   articleLevelId?: string
   articleTypeId?: string

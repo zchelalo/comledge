@@ -107,6 +107,7 @@ export function ArticleLinkForm({
           </Label>
           <InputText
             id={`${headingId}-link-label`}
+            disabled={pending}
             error={Boolean(form.formState.errors.label)}
             maxLength={200}
             placeholder={t('articles.resources.links.labelPlaceholder')}
@@ -119,6 +120,7 @@ export function ArticleLinkForm({
           </Label>
           <InputText
             id={`${headingId}-link-url`}
+            disabled={pending}
             error={Boolean(form.formState.errors.url)}
             maxLength={2048}
             placeholder={t('articles.resources.links.urlPlaceholder')}

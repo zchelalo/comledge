@@ -1,10 +1,15 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Namespace } from '@/i18n/namespace'
 import type { Section } from '@/modules/article/domain/types'
 import { ArticlePages } from '@/modules/article/presentation/components/article-workspace/article-tree-results'
 import styles from '@/modules/article/presentation/components/article-workspace/article-workspace.module.css'
-import { emptyArticleSearch } from '@/modules/article/presentation/utils/article-search'
+import {
+  type ArticleSearch,
+  emptyArticleSearch,
+} from '@/modules/article/presentation/utils/article-search'
 
 export function SectionNode({
   section,
@@ -27,7 +32,6 @@ export function SectionNode({
   articleLevelId?: string
   onNavigate: () => void
 }) {
-  const navigate = useNavigate()
   const [expanded, setExpanded] = useState(false)
   const [loadArticles, setLoadArticles] = useState(false)
   useEffect(() => {
@@ -37,25 +41,19 @@ export function SectionNode({
   return (
     <div className={styles.node}>
       <TreeSectionRow
+        active={section.id === activeSectionId}
         expanded={expanded}
         label={section.name}
+        search={{
+          ...emptyArticleSearch(),
+          sectionId: section.id,
+          articleTypeId,
+          articleLevelId,
+        }}
+        onNavigate={onNavigate}
         onToggle={() => {
           if (!expanded) setLoadArticles(true)
           setExpanded((value) => !value)
-        }}
-        onSelect={() => {
-          setExpanded(true)
-          setLoadArticles(true)
-          onNavigate()
-          void navigate({
-            to: '/articles',
-            search: {
-              ...emptyArticleSearch(),
-              sectionId: section.id,
-              articleTypeId,
-              articleLevelId,
-            },
-          })
         }}
       />
       {expanded ? (
@@ -96,6 +94,7 @@ export function ArticleBranch({
   label,
   sectionId,
   initiallyExpanded = false,
+  active = false,
   activeSlug,
   activeTitle,
   articleTypeId,
@@ -105,6 +104,7 @@ export function ArticleBranch({
   label: string
   sectionId: string
   initiallyExpanded?: boolean
+  active?: boolean
   activeSlug?: string
   activeTitle?: string
   articleTypeId?: string
@@ -112,29 +112,26 @@ export function ArticleBranch({
   onNavigate: () => void
 }) {
   const [expanded, setExpanded] = useState(initiallyExpanded)
-  const navigate = useNavigate()
   useEffect(() => {
     if (initiallyExpanded) setExpanded(true)
   }, [initiallyExpanded])
   return (
     <div className={styles.node}>
       <TreeSectionRow
+        active={active}
         expanded={expanded}
         label={label}
-        onToggle={() => setExpanded((value) => !value)}
-        onSelect={() => {
+        search={{
+          ...emptyArticleSearch(),
+          sectionId,
+          articleTypeId,
+          articleLevelId,
+        }}
+        onNavigate={() => {
           setExpanded(true)
           onNavigate()
-          void navigate({
-            to: '/articles',
-            search: {
-              ...emptyArticleSearch(),
-              sectionId,
-              articleTypeId,
-              articleLevelId,
-            },
-          })
         }}
+        onToggle={() => setExpanded((value) => !value)}
       />
       {expanded ? (
         <div className={styles.children}>
@@ -153,30 +150,46 @@ export function ArticleBranch({
 }
 
 function TreeSectionRow({
+  active,
   expanded,
   label,
-  onSelect,
+  onNavigate,
   onToggle,
+  search,
 }: {
+  active: boolean
   expanded: boolean
   label: string
-  onSelect: () => void
+  onNavigate: () => void
   onToggle: () => void
+  search: ArticleSearch
 }) {
+  const { t } = useTranslation(Namespace.Article)
   return (
     <div className={styles.sectionRow}>
       <button
         className={styles.expandButton}
         type='button'
         aria-expanded={expanded}
-        aria-label={label}
+        aria-label={t(
+          expanded
+            ? 'articles.workspace.collapse'
+            : 'articles.workspace.expand',
+          { name: label },
+        )}
         onClick={onToggle}
       >
         {expanded ? <ChevronDown /> : <ChevronRight />}
       </button>
-      <button className={styles.sectionLink} type='button' onClick={onSelect}>
+      <Link
+        className={styles.sectionLink}
+        to='/articles'
+        search={search}
+        aria-current={active ? 'page' : undefined}
+        onClick={onNavigate}
+      >
         {label}
-      </button>
+      </Link>
     </div>
   )
 }

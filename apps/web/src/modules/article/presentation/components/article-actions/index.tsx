@@ -252,6 +252,7 @@ export function ArticleActions({
         {confirm === 'delete' ? (
           <InputText
             value={name}
+            disabled={busy}
             onChange={(event) => setName(event.target.value)}
             placeholder={title}
             aria-label={t('articles.confirm.delete.label')}

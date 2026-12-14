@@ -20,10 +20,11 @@ export function GeneratedPasswordDialog({
   const [copyFailed, setCopyFailed] = useState(false)
 
   // A new password must not keep any status from the previous one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the password prop changes.
   useEffect(() => {
     setCopied(false)
     setCopyFailed(false)
-  }, [])
+  }, [password])
 
   const copy = async () => {
     if (!password) return
