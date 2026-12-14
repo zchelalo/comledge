@@ -165,7 +165,10 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 			zap.String("article_id", articleID.String()),
 			zap.String("file_id", file.ID().String()),
 		)
-		return Result{}, err
+		return Result{}, filecommon.TranslateStorageFailure(
+			"article.RequestUpload.PresignUpload",
+			err,
+		)
 	}
 	log.Info(
 		"article file upload requested",

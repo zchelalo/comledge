@@ -42,7 +42,10 @@ func (useCase *UseCase) inspectAvailableObject(
 	}
 	info, exists, err := useCase.storage.Stat(ctx, file.StoragePath())
 	if err != nil {
-		return sharedstorage.ObjectInfo{}, err
+		return sharedstorage.ObjectInfo{}, filecommon.TranslateStorageFailure(
+			"article.ConfirmUpload.Stat",
+			err,
+		)
 	}
 	if !exists {
 		return sharedstorage.ObjectInfo{}, ports.ErrArticleFileNotReady
@@ -71,7 +74,10 @@ func (useCase *UseCase) rejectInvalidObject(
 		return ports.ErrArticleFileNotFound
 	}
 	if err = useCase.storage.Delete(ctx, file.StoragePath()); err != nil {
-		return err
+		return filecommon.TranslateStorageFailure(
+			"article.ConfirmUpload.DeleteObject",
+			err,
+		)
 	}
 	now := useCase.clock.Now().UTC()
 	return useCase.transactions.Within(ctx, func(ctx context.Context) error {

@@ -191,6 +191,10 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 		)
 	}
 	if err != nil {
+		err = filecommon.TranslateStorageFailure(
+			"article.ConfirmUpload.PresignDownload",
+			err,
+		)
 		middleware.LogFailure(
 			log,
 			err,
