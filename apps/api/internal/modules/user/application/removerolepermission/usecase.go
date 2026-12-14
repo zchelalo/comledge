@@ -96,7 +96,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error("failed to remove role permission", zap.Error(err))
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to remove role permission",
+			zap.String("stage", "remove_role_permission"),
+		)
 		return err
 	}
 	if !mutated {

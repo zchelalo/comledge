@@ -8,7 +8,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
 )
@@ -21,7 +20,6 @@ type UseCase struct {
 	sections           ports.SectionPathStore
 	authorizer         *authorize.Checker
 	attachmentMaxBytes int64
-	clock              clock.Clock
 }
 
 func New(
@@ -32,7 +30,6 @@ func New(
 	sections ports.SectionPathStore,
 	authorizer *authorize.Checker,
 	attachmentMaxBytes int64,
-	clock clock.Clock,
 ) *UseCase {
 	return &UseCase{
 		articles:           articles,
@@ -42,7 +39,6 @@ func New(
 		sections:           sections,
 		authorizer:         authorizer,
 		attachmentMaxBytes: attachmentMaxBytes,
-		clock:              clock,
 	}
 }
 

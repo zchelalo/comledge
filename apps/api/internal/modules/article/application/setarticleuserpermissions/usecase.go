@@ -94,6 +94,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		return err
 	}
 	entityID := cmd.ArticleID
+	mutated := false
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		article, err := uc.articles.ByIDForUpdate(ctx, articleID)
 		if err != nil {
@@ -115,6 +116,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 				return err
 			}
 			if changed {
+				mutated = true
 				metadata, marshalErr := json.Marshal(
 					map[string]any{
 						"target_type":    "user",
@@ -156,6 +158,16 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			zap.String("user_id", userID.String()),
 		)
 		return err
+	}
+	if !mutated {
+		log.Debug(
+			"article user permissions were unchanged",
+			zap.String("stage", "set_article_user_permissions_noop"),
+			zap.String("actor_id", actor.String()),
+			zap.String("article_id", articleID.String()),
+			zap.String("user_id", userID.String()),
+		)
+		return nil
 	}
 	log.Info(
 		"article user permissions set",

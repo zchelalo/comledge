@@ -117,7 +117,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error("failed to set role permission", zap.Error(err))
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to set role permission",
+			zap.String("stage", "set_role_permission"),
+		)
 		return err
 	}
 	if !mutated {

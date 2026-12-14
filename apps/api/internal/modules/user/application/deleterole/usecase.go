@@ -58,6 +58,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		return err
 	}
 	now := uc.clock.Now()
+	mutated := false
 
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		role, err := uc.roles.ByIDForUpdate(ctx, roleID)
@@ -67,6 +68,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if role.DeletedAt() != nil {
 			return nil
 		}
+		mutated = true
 		role.SoftDelete(now)
 		if err := uc.roles.Update(ctx, role); err != nil {
 			return err
@@ -81,13 +83,23 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to delete role",
 			zap.String("stage", "delete_role"),
 			zap.String("role_id", roleID.String()),
-			zap.Error(err),
 		)
 		return err
+	}
+	if !mutated {
+		log.Debug(
+			"role deletion was a no-op",
+			zap.String("stage", "delete_role_noop"),
+			zap.String("actor_id", actor.String()),
+			zap.String("role_id", roleID.String()),
+		)
+		return nil
 	}
 	log.Info(
 		"role deleted",

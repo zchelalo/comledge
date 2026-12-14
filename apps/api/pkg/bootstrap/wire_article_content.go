@@ -51,7 +51,6 @@ func wireArticleContentUseCases(useCases *articlehttp.UseCases, w articleWiring)
 		w.sections,
 		w.authorizer,
 		w.cfg.AttachmentMaxBytes,
-		w.deps.clock,
 	)
 	useCases.Edit = edit.New(
 		w.articles,

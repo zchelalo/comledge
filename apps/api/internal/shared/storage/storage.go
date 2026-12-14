@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+var ErrUnavailable = errors.New("storage operation unavailable")
+
 var ErrObjectTooLarge = errors.New("storage object exceeds maximum size")
 
 // ErrObjectNotFound lets a caller tell a missing object, which may degrade to a
