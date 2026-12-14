@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/zchelalo/comledge/apps/api/internal/db/connection"
+	"github.com/zchelalo/comledge/apps/api/internal/firstadmin"
 	"github.com/zchelalo/comledge/apps/api/pkg/bootstrap"
-	"github.com/zchelalo/comledge/apps/api/pkg/firstadmin"
 )
 
 const defaultEnvFile = "/etc/comledge/first-admin.env"

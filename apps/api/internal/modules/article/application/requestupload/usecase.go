@@ -172,6 +172,7 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 	}
 	log.Info(
 		"article file upload requested",
+		zap.String("stage", "request_upload_complete"),
 		zap.String("article_id", articleID.String()),
 		zap.String("file_id", file.ID().String()),
 	)

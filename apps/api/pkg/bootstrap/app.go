@@ -45,7 +45,8 @@ func InitApp(log *zap.Logger, cfg Config) (*App, error) {
 	}
 
 	keys, err := jwt.LoadKeys(jwt.KeyPaths{
-		AccessPrivatePath: cfg.JWTAccessPrivateKeyPath, AccessPublicPath: cfg.JWTAccessPublicKeyPath,
+		AccessPrivatePath:  cfg.JWTAccessPrivateKeyPath,
+		AccessPublicPath:   cfg.JWTAccessPublicKeyPath,
 		RefreshPrivatePath: cfg.JWTRefreshPrivateKeyPath,
 	})
 	if err != nil {

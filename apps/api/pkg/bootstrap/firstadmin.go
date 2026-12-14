@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/zchelalo/comledge/apps/api/internal/firstadmin"
 	auditpg "github.com/zchelalo/comledge/apps/api/internal/modules/audit/adapters/persistence/postgres"
 	auditdomain "github.com/zchelalo/comledge/apps/api/internal/modules/audit/domain"
 	auditports "github.com/zchelalo/comledge/apps/api/internal/modules/audit/ports"
@@ -12,7 +13,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/crypto/password"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
-	"github.com/zchelalo/comledge/apps/api/pkg/firstadmin"
 )
 
 // NewFirstAdminProvisioner composes the initial-superadmin use case from the

@@ -4,9 +4,11 @@ import (
 	"context"
 	"uuid"
 
+	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/directoryauth"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"go.uber.org/zap"
 )
 
 type Command struct {
@@ -53,6 +55,27 @@ func New(
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
+	log := middleware.LoggerFrom(ctx)
+	result, err := uc.execute(ctx, cmd)
+	if err != nil {
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to list article ACL roles",
+			zap.String("stage", "list_directory_roles"),
+			zap.String("actor_id", cmd.ActorID.String()),
+		)
+		return Result{}, err
+	}
+	log.Debug(
+		"article ACL roles listed",
+		zap.String("stage", "list_directory_roles_complete"),
+		zap.String("actor_id", cmd.ActorID.String()),
+	)
+	return result, nil
+}
+
+func (uc *UseCase) execute(ctx context.Context, cmd Command) (Result, error) {
 	if _, err := directoryauth.Authorize(
 		ctx,
 		uc.articles,

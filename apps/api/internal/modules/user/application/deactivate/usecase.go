@@ -3,6 +3,7 @@ package deactivate
 import (
 	"context"
 
+	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/superadmin"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
@@ -10,6 +11,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
+	"go.uber.org/zap"
 )
 
 type UseCase struct {
@@ -43,6 +45,7 @@ func New(
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
+	log := middleware.LoggerFrom(ctx)
 	actor, err := domain.NewUserID(cmd.ActorID)
 	if err != nil {
 		return err
@@ -58,7 +61,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		return err
 	}
 	now := uc.clock.Now()
-	return uc.transactions.Within(ctx, func(ctx context.Context) error {
+	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		if err = uc.superadmin.Lock(ctx); err != nil {
 			return err
 		}
@@ -94,4 +97,22 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			CreatedAt:  now,
 		})
 	})
+	if err != nil {
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to deactivate user",
+			zap.String("stage", "deactivate_user"),
+			zap.String("actor_id", actor.String()),
+			zap.String("user_id", target.String()),
+		)
+		return err
+	}
+	log.Info(
+		"user deactivated",
+		zap.String("stage", "deactivate_complete"),
+		zap.String("actor_id", actor.String()),
+		zap.String("user_id", target.String()),
+	)
+	return nil
 }

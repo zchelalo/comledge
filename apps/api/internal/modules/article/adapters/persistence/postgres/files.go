@@ -2,11 +2,9 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
@@ -69,13 +67,20 @@ var _ ports.FileStore = (*FileRepository)(nil)
 
 func (repository *FileRepository) Create(ctx context.Context, file domain.ArticleFile) error {
 	err := repository.q.CreateArticleFile(ctx, articledb.CreateArticleFileParams{
-		ID: file.ID().UUID(), ArticleID: file.ArticleID().UUID(), OriginalName: file.OriginalName(),
-		StoragePath: file.StoragePath(), MimeType: file.MimeType(), SizeBytes: file.SizeBytes(),
-		Status: file.Status(), StorageProvider: file.StorageProvider(), UploadedBy: file.UploadedBy().UUID(),
-		UploadedAt: nts(
-			file.UploadedAt(),
-		), CreatedAt: ts(file.CreatedAt()), UpdatedAt: ts(file.UpdatedAt()), DeletedAt: nts(file.DeletedAt()),
-		InlineImage: file.InlineImage(),
+		ID:              file.ID().UUID(),
+		ArticleID:       file.ArticleID().UUID(),
+		OriginalName:    file.OriginalName(),
+		StoragePath:     file.StoragePath(),
+		MimeType:        file.MimeType(),
+		SizeBytes:       file.SizeBytes(),
+		Status:          file.Status(),
+		StorageProvider: file.StorageProvider(),
+		UploadedBy:      file.UploadedBy().UUID(),
+		UploadedAt:      nts(file.UploadedAt()),
+		CreatedAt:       ts(file.CreatedAt()),
+		UpdatedAt:       ts(file.UpdatedAt()),
+		DeletedAt:       nts(file.DeletedAt()),
+		InlineImage:     file.InlineImage(),
 	})
 	if err != nil {
 		return pgerrors.Map("article.FileRepository.Create", err)
@@ -227,74 +232,4 @@ func (repository *FileRepository) Update(ctx context.Context, file domain.Articl
 		return ports.ErrArticleFileNotFound
 	}
 	return nil
-}
-
-func mapFileResult(op string, row articledb.ArticleFile, err error) (domain.ArticleFile, error) {
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.ArticleFile{}, ports.ErrArticleFileNotFound
-	}
-	if err != nil {
-		return domain.ArticleFile{}, pgerrors.Map(op, err)
-	}
-	file, err := fileFrom(row)
-	if err != nil {
-		return domain.ArticleFile{}, apperror.ErrMapping.At(op).Because(err)
-	}
-	return file, nil
-}
-
-func mapFiles(op string, rows []articledb.ArticleFile, err error) ([]domain.ArticleFile, error) {
-	if err != nil {
-		return nil, pgerrors.Map(op, err)
-	}
-	files := make([]domain.ArticleFile, 0, len(rows))
-	for _, row := range rows {
-		file, mappingErr := fileFrom(row)
-		if mappingErr != nil {
-			return nil, apperror.ErrMapping.At(op).Because(mappingErr)
-		}
-		files = append(files, file)
-	}
-	return files, nil
-}
-
-func fileFrom(row articledb.ArticleFile) (domain.ArticleFile, error) {
-	id, err := domain.NewArticleFileID(row.ID)
-	if err != nil {
-		return domain.ArticleFile{}, err
-	}
-	articleID, err := domain.NewArticleID(row.ArticleID)
-	if err != nil {
-		return domain.ArticleFile{}, err
-	}
-	uploadedBy, err := domain.NewUserID(row.UploadedBy)
-	if err != nil {
-		return domain.ArticleFile{}, err
-	}
-	createdAt, err := timeOf(row.CreatedAt)
-	if err != nil {
-		return domain.ArticleFile{}, err
-	}
-	updatedAt, err := timeOf(row.UpdatedAt)
-	if err != nil {
-		return domain.ArticleFile{}, err
-	}
-	return domain.RehydrateArticleFile(
-		id,
-		articleID,
-		row.OriginalName,
-		row.StoragePath,
-		row.MimeType,
-		row.SizeBytes,
-		row.Status,
-		row.StorageProvider,
-		uploadedBy,
-		optTime(row.UploadedAt),
-		createdAt,
-		updatedAt,
-		optTime(row.DeletedAt),
-		row.InlineImage,
-		optTime(row.StorageDeleteAfter),
-		optTime(row.StorageDeletedAt),
-	), nil
 }

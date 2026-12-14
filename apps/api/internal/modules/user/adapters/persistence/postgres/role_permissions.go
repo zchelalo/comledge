@@ -63,12 +63,20 @@ func (r *RolePermissionRepository) ListRolePermissions(
 		if err != nil {
 			return nil, apperror.ErrMapping.At("user.RolePermissionRepository.List").Because(err)
 		}
+		createdAt, updatedAt, timeErr := requiredTimes(
+			"user.RolePermissionRepository.List",
+			row.CreatedAt,
+			row.UpdatedAt,
+		)
+		if timeErr != nil {
+			return nil, timeErr
+		}
 		value, err := domain.RehydrateRolePermission(
 			roleID,
 			permissionID,
 			row.Effect,
-			row.CreatedAt.Time,
-			row.UpdatedAt.Time,
+			createdAt,
+			updatedAt,
 		)
 		if err != nil {
 			return nil, apperror.ErrMapping.At("user.RolePermissionRepository.List").Because(err)
@@ -88,14 +96,22 @@ func (r *RolePermissionRepository) RolePermissions(
 	}
 	result := make([]ports.PermissionGrantView, 0, len(rows))
 	for _, row := range rows {
+		createdAt, updatedAt, timeErr := requiredTimes(
+			"user.RolePermissionRepository.RolePermissions",
+			row.CreatedAt,
+			row.UpdatedAt,
+		)
+		if timeErr != nil {
+			return nil, timeErr
+		}
 		result = append(
 			result,
 			ports.PermissionGrantView{
 				PermissionID:  row.PermissionID,
 				PermissionKey: row.PermissionKey,
 				Effect:        row.Effect,
-				CreatedAt:     row.CreatedAt.Time,
-				UpdatedAt:     row.UpdatedAt.Time,
+				CreatedAt:     createdAt,
+				UpdatedAt:     updatedAt,
 			},
 		)
 	}

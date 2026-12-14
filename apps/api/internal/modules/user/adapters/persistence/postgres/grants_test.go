@@ -7,8 +7,10 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 )
 
 type lockPermissionStub struct {
@@ -42,5 +44,20 @@ func TestLockPermissionMapsTransportFailure(t *testing.T) {
 
 	if errors.Is(err, ports.ErrPermissionNotFound) {
 		t.Fatalf("error = %v, a transport failure is not a missing permission", err)
+	}
+}
+
+func TestRequiredTimesRejectInvalidTimestamps(t *testing.T) {
+	_, _, err := requiredTimes(
+		"user.GrantRepository.Test",
+		pgtype.Timestamptz{},
+		pgtype.Timestamptz{},
+	)
+	if !errors.Is(err, apperror.ErrMapping) {
+		t.Fatalf("error = %v, want ErrMapping", err)
+	}
+	mapped, ok := apperror.As(err)
+	if !ok || mapped.Op != "user.GrantRepository.Test" {
+		t.Fatalf("error = %#v, want the mapper operation", err)
 	}
 }

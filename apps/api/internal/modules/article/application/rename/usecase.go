@@ -3,6 +3,7 @@ package rename
 import (
 	"context"
 	"encoding/json"
+	"time"
 	"unicode/utf8"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
@@ -102,121 +103,16 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		return Result{}, err
 	}
 	now := uc.clock.Now().UTC()
-	var result Result
-	changed := false
+	state := &renameState{
+		actor:     actor,
+		articleID: articleID,
+		cmd:       cmd,
+		now:       now,
+		slug:      slug,
+		title:     title,
+	}
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
-		article, err := uc.articles.ByIDForUpdate(ctx, articleID)
-		if err != nil {
-			return err
-		}
-		if article.IsArchived() {
-			return ports.ErrArticleNotFound
-		}
-		articleType, err := uc.catalog.ArticleTypeByID(ctx, article.ArticleTypeID())
-		if err != nil {
-			return err
-		}
-		if err := uc.authorizer.CheckVisibleArticle(
-			ctx,
-			actor,
-			article,
-			articleType,
-			permissions.ArticleEdit,
-		); err != nil {
-			return err
-		}
-		if cmd.BaseVersionID == nil || cmd.BaseRevision == nil || cmd.BaseMetadataRevision == nil {
-			return errPreconditionRequired
-		}
-		if article.MetadataRevision() != *cmd.BaseMetadataRevision {
-			return errIdentityConflict
-		}
-		if article.DraftOrPublishedVersionID() == nil ||
-			article.DraftOrPublishedVersionID().UUID() != *cmd.BaseVersionID {
-			return errVersionConflict
-		}
-
-		previousSlug := article.Slug().String()
-		version, draftExists, err := uc.lockEditableVersion(ctx, article)
-		if err != nil {
-			return err
-		}
-		if version.Revision() != *cmd.BaseRevision {
-			return errVersionConflict
-		}
-		previousTitle := version.Title().String()
-
-		titleChanged := previousTitle != title.String()
-		slugChanged := article.Slug().String() != slug.String()
-		if !titleChanged && !slugChanged {
-			result = Result{Article: article, Version: version}
-			return nil
-		}
-		changed = true
-
-		createdDraft := false
-		if titleChanged {
-			if draftExists {
-				if err = version.UpdateContent(
-					title,
-					version.ContentJSON(),
-					version.ContentText(),
-					actor,
-					now,
-				); err != nil {
-					return err
-				}
-				if err = uc.versions.Update(ctx, version); err != nil {
-					return err
-				}
-			} else {
-				version, createdDraft, err = uc.createDraftFrom(
-					ctx,
-					&article,
-					version,
-					title,
-					actor,
-					now,
-				)
-				if err != nil {
-					return err
-				}
-			}
-		}
-		if slugChanged {
-			article.RenameSlug(slug, now)
-		} else if titleChanged && !createdDraft {
-			if err = article.MarkContentUpdated(now); err != nil {
-				return err
-			}
-		}
-		if err = uc.articles.Update(ctx, article); err != nil {
-			return err
-		}
-		result = Result{Article: article, Version: version}
-
-		metadata, err := json.Marshal(map[string]any{
-			"previous_slug":  previousSlug,
-			"slug":           article.Slug().String(),
-			"previous_title": previousTitle,
-			"title":          title.String(),
-			"version_id":     version.ID().String(),
-		})
-		if err != nil {
-			return err
-		}
-		entityID := article.ID().UUID()
-		return uc.audit.Append(
-			ctx,
-			ports.AuditEvent{
-				ActorID:    actor,
-				Action:     "article.renamed",
-				EntityType: "article",
-				EntityID:   &entityID,
-				Metadata:   metadata,
-				CreatedAt:  now,
-			},
-		)
+		return uc.renameInTransaction(ctx, state)
 	})
 	if err != nil {
 		middleware.LogFailure(
@@ -228,21 +124,151 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		)
 		return Result{}, err
 	}
-	if !changed {
+	if !state.changed {
 		log.Debug(
 			"article rename was a no-op",
 			zap.String("stage", "rename_article_noop"),
 			zap.String("actor_id", actor.String()),
 			zap.String("article_id", articleID.String()),
 		)
-		return result, nil
+		return state.result, nil
 	}
 	log.Info(
 		"article identity updated",
 		zap.String("stage", "rename_complete"),
 		zap.String("actor_id", actor.String()),
 		zap.String("article_id", articleID.String()),
-		zap.String("slug", result.Article.Slug().String()),
+		zap.String("slug", state.result.Article.Slug().String()),
 	)
-	return result, nil
+	return state.result, nil
+}
+
+type renameState struct {
+	cmd       Command
+	actor     domain.UserID
+	articleID domain.ArticleID
+	title     domain.Title
+	slug      domain.Slug
+	now       time.Time
+	result    Result
+	changed   bool
+}
+
+func (uc *UseCase) renameInTransaction(
+	ctx context.Context,
+	state *renameState,
+) error {
+	var err error
+	article, err := uc.articles.ByIDForUpdate(ctx, state.articleID)
+	if err != nil {
+		return err
+	}
+	if article.IsArchived() {
+		return ports.ErrArticleNotFound
+	}
+	articleType, err := uc.catalog.ArticleTypeByID(ctx, article.ArticleTypeID())
+	if err != nil {
+		return err
+	}
+	if err := uc.authorizer.CheckVisibleArticle(
+		ctx,
+		state.actor,
+		article,
+		articleType,
+		permissions.ArticleEdit,
+	); err != nil {
+		return err
+	}
+	if state.cmd.BaseVersionID == nil || state.cmd.BaseRevision == nil || state.cmd.BaseMetadataRevision == nil {
+		return errPreconditionRequired
+	}
+	if article.MetadataRevision() != *state.cmd.BaseMetadataRevision {
+		return errIdentityConflict
+	}
+	if article.DraftOrPublishedVersionID() == nil ||
+		article.DraftOrPublishedVersionID().UUID() != *state.cmd.BaseVersionID {
+		return errVersionConflict
+	}
+
+	previousSlug := article.Slug().String()
+	version, draftExists, err := uc.lockEditableVersion(ctx, article)
+	if err != nil {
+		return err
+	}
+	if version.Revision() != *state.cmd.BaseRevision {
+		return errVersionConflict
+	}
+	previousTitle := version.Title().String()
+
+	titleChanged := previousTitle != state.title.String()
+	slugChanged := article.Slug().String() != state.slug.String()
+	if !titleChanged && !slugChanged {
+		state.result = Result{Article: article, Version: version}
+		return nil
+	}
+	state.changed = true
+
+	createdDraft := false
+	if titleChanged {
+		if draftExists {
+			if err = version.UpdateContent(
+				state.title,
+				version.ContentJSON(),
+				version.ContentText(),
+				state.actor,
+				state.now,
+			); err != nil {
+				return err
+			}
+			if err = uc.versions.Update(ctx, version); err != nil {
+				return err
+			}
+		} else {
+			version, createdDraft, err = uc.createDraftFrom(
+				ctx,
+				&article,
+				version,
+				state.title,
+				state.actor,
+				state.now,
+			)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if slugChanged {
+		article.RenameSlug(state.slug, state.now)
+	} else if titleChanged && !createdDraft {
+		if err = article.MarkContentUpdated(state.now); err != nil {
+			return err
+		}
+	}
+	if err = uc.articles.Update(ctx, article); err != nil {
+		return err
+	}
+	state.result = Result{Article: article, Version: version}
+
+	metadata, err := json.Marshal(map[string]any{
+		"previous_slug":  previousSlug,
+		"slug":           article.Slug().String(),
+		"previous_title": previousTitle,
+		"title":          state.title.String(),
+		"version_id":     version.ID().String(),
+	})
+	if err != nil {
+		return err
+	}
+	entityID := article.ID().UUID()
+	return uc.audit.Append(
+		ctx,
+		ports.AuditEvent{
+			ActorID:    state.actor,
+			Action:     "article.renamed",
+			EntityType: "article",
+			EntityID:   &entityID,
+			Metadata:   metadata,
+			CreatedAt:  state.now,
+		},
+	)
 }

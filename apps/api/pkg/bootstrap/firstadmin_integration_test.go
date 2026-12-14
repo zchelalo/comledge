@@ -18,7 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/zchelalo/comledge/apps/api/pkg/firstadmin"
+	"github.com/zchelalo/comledge/apps/api/internal/firstadmin"
 )
 
 // These tests exercise the production wiring of the initial-superadmin

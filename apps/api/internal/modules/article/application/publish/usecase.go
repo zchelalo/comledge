@@ -78,154 +78,13 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		return Result{}, err
 	}
 
-	var result Result
+	state := &publishState{
+		actor:     actor,
+		articleID: articleID,
+		cmd:       cmd,
+	}
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
-		article, err := uc.articles.ByIDForUpdate(ctx, articleID)
-		if err != nil {
-			middleware.LogFailure(
-				log,
-				err,
-				"failed to load article for update",
-				zap.String("stage", "load_article"),
-				zap.String("article_id", articleID.String()),
-			)
-			return err
-		}
-
-		articleType, err := uc.catalog.ArticleTypeByID(ctx, article.ArticleTypeID())
-		if err != nil {
-			return err
-		}
-		if err = uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticlePublish); err != nil {
-			return err
-		}
-		if cmd.HasContent {
-			if err = uc.authorizer.CheckVisibleArticle(ctx, actor, article, articleType, permissions.ArticleEdit); err != nil {
-				return err
-			}
-			if err = filecommon.ValidateContentFileReferences(ctx, uc.files, articleID, cmd.ContentJSON); err != nil {
-				return err
-			}
-			if cmd.BaseVersionID == nil || cmd.BaseRevision == nil {
-				return errVersionPreconditionRequired
-			}
-			current := article.DraftOrPublishedVersionID()
-			if current == nil || current.UUID() != *cmd.BaseVersionID {
-				return publishVersionConflict()
-			}
-		}
-
-		now := uc.clock.Now()
-		var version domain.Version
-		created := false
-		if article.DraftVersionID() == nil {
-			if !cmd.HasContent {
-				log.Warn("article has no draft to publish", zap.String("stage", "load_draft"), zap.String("article_id", article.ID().String()))
-				return publishConflict(domain.ErrVersionNotPublishable)
-			}
-			publishedID := article.PublishedVersionID()
-			if publishedID == nil {
-				return publishVersionConflict()
-			}
-			published, lockErr := uc.versions.ByIDForUpdate(ctx, *publishedID)
-			if lockErr != nil {
-				return lockErr
-			}
-			if published.Revision() != *cmd.BaseRevision {
-				return publishVersionConflict()
-			}
-			title, titleErr := domain.NewTitle(cmd.Title)
-			if titleErr != nil {
-				return titleErr
-			}
-			versionID, idErr := domain.NewVersionID(uc.ids.NewUUID())
-			if idErr != nil {
-				return idErr
-			}
-			number, numberErr := uc.versions.NextVersionNumber(ctx, articleID)
-			if numberErr != nil {
-				return numberErr
-			}
-			version, err = domain.NewVersion(versionID, articleID, number, title, cmd.ContentJSON, cmd.ContentText, enums.ArticleVersionStatusDraft, actor, actor, now)
-			if err != nil {
-				return err
-			}
-			created = true
-		} else {
-			version, err = uc.versions.ByIDForUpdate(ctx, *article.DraftVersionID())
-			if err != nil {
-				return err
-			}
-			if cmd.HasContent && cmd.BaseRevision != nil && version.Revision() != *cmd.BaseRevision {
-				return publishVersionConflict()
-			}
-			if cmd.HasContent {
-				title, titleErr := domain.NewTitle(cmd.Title)
-				if titleErr != nil {
-					return titleErr
-				}
-				if err = version.UpdateContent(title, cmd.ContentJSON, cmd.ContentText, actor, now); err != nil {
-					return err
-				}
-			}
-		}
-		if err = version.Publish(now); err != nil {
-			if errors.Is(err, domain.ErrVersionNotPublishable) {
-				return publishConflict(err)
-			}
-			return err
-		}
-		if err = article.PublishVersion(version, now); err != nil {
-			if errors.Is(err, domain.ErrVersionNotPublishable) {
-				return publishConflict(err)
-			}
-			return err
-		}
-		if created {
-			err = uc.versions.Create(ctx, version)
-		} else {
-			err = uc.versions.Update(ctx, version)
-		}
-		if err != nil {
-			middleware.LogFailure(
-				log,
-				err,
-				"failed to update published version",
-				zap.String("stage", "update_version"),
-				zap.String("version_id", version.ID().String()),
-			)
-			return err
-		}
-		if err = uc.articles.Update(ctx, article); err != nil {
-			middleware.LogFailure(
-				log,
-				err,
-				"failed to update published article",
-				zap.String("stage", "update_article"),
-				zap.String("article_id", article.ID().String()),
-			)
-			return err
-		}
-		id := article.ID().UUID()
-		if err = uc.audit.Append(ctx, ports.AuditEvent{
-			ActorID:    actor,
-			Action:     "article.published",
-			EntityType: "article",
-			EntityID:   &id,
-			CreatedAt:  now,
-		}); err != nil {
-			middleware.LogFailure(
-				log,
-				err,
-				"failed to append publication audit",
-				zap.String("stage", "append_audit"),
-				zap.String("article_id", article.ID().String()),
-				zap.String("version_id", version.ID().String()),
-			)
-			return err
-		}
-		result = Result{Article: article, Version: version}
-		return nil
+		return uc.publishInTransaction(ctx, state)
 	})
 	if err == nil {
 		log.Info(
@@ -235,7 +94,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 			zap.String("article_id", articleID.String()),
 		)
 	}
-	return result, err
+	return state.result, err
 }
 
 func publishConflict(cause error) error {
@@ -263,3 +122,168 @@ var errVersionPreconditionRequired = apperror.New(
 	"version_precondition_required",
 	"base_version_id and base_revision are required to update content",
 )
+
+type publishState struct {
+	cmd       Command
+	actor     domain.UserID
+	articleID domain.ArticleID
+	result    Result
+}
+
+func (uc *UseCase) publishInTransaction(
+	ctx context.Context,
+	state *publishState,
+) error {
+	log := middleware.LoggerFrom(ctx)
+	var err error
+	article, err := uc.articles.ByIDForUpdate(ctx, state.articleID)
+	if err != nil {
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to load article for update",
+			zap.String("stage", "load_article"),
+			zap.String("article_id", state.articleID.String()),
+		)
+		return err
+	}
+
+	articleType, err := uc.catalog.ArticleTypeByID(ctx, article.ArticleTypeID())
+	if err != nil {
+		return err
+	}
+	if err = uc.authorizer.CheckVisibleArticle(ctx, state.actor, article, articleType, permissions.ArticlePublish); err != nil {
+		return err
+	}
+	if state.cmd.HasContent {
+		if err = uc.authorizer.CheckVisibleArticle(ctx, state.actor, article, articleType, permissions.ArticleEdit); err != nil {
+			return err
+		}
+		if err = filecommon.ValidateContentFileReferences(ctx, uc.files, state.articleID, state.cmd.ContentJSON); err != nil {
+			return err
+		}
+		if state.cmd.BaseVersionID == nil || state.cmd.BaseRevision == nil {
+			return errVersionPreconditionRequired
+		}
+		current := article.DraftOrPublishedVersionID()
+		if current == nil || current.UUID() != *state.cmd.BaseVersionID {
+			return publishVersionConflict()
+		}
+	}
+
+	now := uc.clock.Now()
+	var version domain.Version
+	created := false
+	if article.DraftVersionID() == nil {
+		if !state.cmd.HasContent {
+			log.Warn(
+				"article has no draft to publish",
+				zap.String("stage", "load_draft"),
+				zap.String("article_id", article.ID().String()),
+			)
+			return publishConflict(domain.ErrVersionNotPublishable)
+		}
+		publishedID := article.PublishedVersionID()
+		if publishedID == nil {
+			return publishVersionConflict()
+		}
+		published, lockErr := uc.versions.ByIDForUpdate(ctx, *publishedID)
+		if lockErr != nil {
+			return lockErr
+		}
+		if published.Revision() != *state.cmd.BaseRevision {
+			return publishVersionConflict()
+		}
+		title, titleErr := domain.NewTitle(state.cmd.Title)
+		if titleErr != nil {
+			return titleErr
+		}
+		versionID, idErr := domain.NewVersionID(uc.ids.NewUUID())
+		if idErr != nil {
+			return idErr
+		}
+		number, numberErr := uc.versions.NextVersionNumber(ctx, state.articleID)
+		if numberErr != nil {
+			return numberErr
+		}
+		version, err = domain.NewVersion(versionID, state.articleID, number, title, state.cmd.ContentJSON, state.cmd.ContentText, enums.ArticleVersionStatusDraft, state.actor, state.actor, now)
+		if err != nil {
+			return err
+		}
+		created = true
+	} else {
+		version, err = uc.versions.ByIDForUpdate(ctx, *article.DraftVersionID())
+		if err != nil {
+			return err
+		}
+		if state.cmd.HasContent && state.cmd.BaseRevision != nil && version.Revision() != *state.cmd.BaseRevision {
+			return publishVersionConflict()
+		}
+		if state.cmd.HasContent {
+			title, titleErr := domain.NewTitle(state.cmd.Title)
+			if titleErr != nil {
+				return titleErr
+			}
+			if err = version.UpdateContent(title, state.cmd.ContentJSON, state.cmd.ContentText, state.actor, now); err != nil {
+				return err
+			}
+		}
+	}
+	if err = version.Publish(now); err != nil {
+		if errors.Is(err, domain.ErrVersionNotPublishable) {
+			return publishConflict(err)
+		}
+		return err
+	}
+	if err = article.PublishVersion(version, now); err != nil {
+		if errors.Is(err, domain.ErrVersionNotPublishable) {
+			return publishConflict(err)
+		}
+		return err
+	}
+	if created {
+		err = uc.versions.Create(ctx, version)
+	} else {
+		err = uc.versions.Update(ctx, version)
+	}
+	if err != nil {
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to update published version",
+			zap.String("stage", "update_version"),
+			zap.String("version_id", version.ID().String()),
+		)
+		return err
+	}
+	if err = uc.articles.Update(ctx, article); err != nil {
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to update published article",
+			zap.String("stage", "update_article"),
+			zap.String("article_id", article.ID().String()),
+		)
+		return err
+	}
+	id := article.ID().UUID()
+	if err = uc.audit.Append(ctx, ports.AuditEvent{
+		ActorID:    state.actor,
+		Action:     "article.published",
+		EntityType: "article",
+		EntityID:   &id,
+		CreatedAt:  now,
+	}); err != nil {
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to append publication audit",
+			zap.String("stage", "append_audit"),
+			zap.String("article_id", article.ID().String()),
+			zap.String("version_id", version.ID().String()),
+		)
+		return err
+	}
+	state.result = Result{Article: article, Version: version}
+	return nil
+}

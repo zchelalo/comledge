@@ -48,6 +48,30 @@ func timeOf(v pgtype.Timestamptz) (time.Time, error) {
 	return v.Time, nil
 }
 
+func requiredTime(op string, value pgtype.Timestamptz) (time.Time, error) {
+	parsed, err := timeOf(value)
+	if err != nil {
+		return time.Time{}, apperror.ErrMapping.At(op).Because(err)
+	}
+	return parsed, nil
+}
+
+func requiredTimes(
+	op string,
+	created pgtype.Timestamptz,
+	updated pgtype.Timestamptz,
+) (time.Time, time.Time, error) {
+	createdAt, err := requiredTime(op, created)
+	if err != nil {
+		return time.Time{}, time.Time{}, err
+	}
+	updatedAt, err := requiredTime(op, updated)
+	if err != nil {
+		return time.Time{}, time.Time{}, err
+	}
+	return createdAt, updatedAt, nil
+}
+
 func optTime(v pgtype.Timestamptz) *time.Time {
 	if !v.Valid {
 		return nil
