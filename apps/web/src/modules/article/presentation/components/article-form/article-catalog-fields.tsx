@@ -1,6 +1,8 @@
 import type { TFunction } from 'i18next'
-import { type Control, Controller, type UseFormSetValue } from 'react-hook-form'
+import type { FieldErrors } from 'react-hook-form'
+import { type Control, Controller } from 'react-hook-form'
 import { Label } from '@/components/atoms/label'
+import { Text } from '@/components/atoms/text'
 import type { SelectOption } from '@/components/molecules/select/types'
 import type { ArticleInput } from '@/modules/article/domain/types'
 import { ArticleOptionSelect } from '@/modules/article/presentation/components/article-form/article-option-select'
@@ -9,6 +11,8 @@ import type { SelectOptionsController } from '@/shared/ui/use-select-options'
 export function ArticleCatalogFields({
   control,
   disabled,
+  errorClassName,
+  errors,
   fieldClassName,
   levels,
   sections,
@@ -18,10 +22,12 @@ export function ArticleCatalogFields({
 }: {
   control: Control<ArticleInput>
   disabled: boolean
+  errorClassName: string
+  errors: FieldErrors<ArticleInput>
   fieldClassName: string
   levels: SelectOptionsController
   sections: SelectOptionsController
-  setValue: UseFormSetValue<ArticleInput>
+  setValue: (name: 'articleLevelId', value: string) => void
   t: TFunction
   types: SelectOptionsController
 }) {
@@ -40,6 +46,9 @@ export function ArticleCatalogFields({
           render={({ field }) => (
             <ArticleOptionSelect
               id='article-type'
+              describedBy={
+                errors.articleTypeId ? 'article-type-error' : undefined
+              }
               disabled={disabled}
               label={t('articles.form.type')}
               placeholder={t('articles.form.select')}
@@ -54,6 +63,16 @@ export function ArticleCatalogFields({
             />
           )}
         />
+        {errors.articleTypeId ? (
+          <Text
+            id='article-type-error'
+            className={errorClassName}
+            role='alert'
+            typographySize='small'
+          >
+            {t('articles.form.typeRequired')}
+          </Text>
+        ) : null}
       </div>
       <div className={fieldClassName}>
         <Label htmlFor='article-level'>{t('articles.form.level')}</Label>
@@ -63,6 +82,9 @@ export function ArticleCatalogFields({
           render={({ field }) => (
             <ArticleOptionSelect
               id='article-level'
+              describedBy={
+                errors.articleLevelId ? 'article-level-error' : undefined
+              }
               disabled={disabled}
               label={t('articles.form.level')}
               placeholder={t('articles.form.select')}
@@ -74,6 +96,16 @@ export function ArticleCatalogFields({
             />
           )}
         />
+        {errors.articleLevelId ? (
+          <Text
+            id='article-level-error'
+            className={errorClassName}
+            role='alert'
+            typographySize='small'
+          >
+            {t('articles.form.levelRequired')}
+          </Text>
+        ) : null}
       </div>
       <div className={fieldClassName}>
         <Label htmlFor='article-section'>{t('articles.form.section')}</Label>

@@ -275,7 +275,7 @@ test('an editor can manage resources on a narrow viewport', async ({
   await page.getByRole('button', { name: 'Más acciones' }).click()
   await page
     .getByRole('menu')
-    .getByRole('button', { name: 'Adjuntar enlace' })
+    .getByRole('menuitem', { name: 'Adjuntar enlace' })
     .click()
   await expect(
     page.getByRole('button', { name: 'Adjuntar enlace' }),
@@ -297,7 +297,7 @@ test('an editor can manage resources on a narrow viewport', async ({
   await page.getByRole('button', { name: 'Más acciones' }).click()
   await page
     .getByRole('menu')
-    .getByRole('button', { name: 'Editar título y slug' })
+    .getByRole('menuitem', { name: 'Editar título y slug' })
     .click()
   const identityDialog = page.getByRole('dialog', {
     name: 'Editar título y slug',

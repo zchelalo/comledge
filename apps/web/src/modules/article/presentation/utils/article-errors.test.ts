@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ArticleLocalError } from '@/modules/article/domain/errors'
 import { ApiError } from '@/shared/http/api-error'
 import { articleErrorMessageKey } from './article-errors'
 
@@ -11,13 +12,19 @@ describe('articleErrorMessageKey', () => {
     ).toBe('articles.resources.files.storageUploadFailed')
     expect(
       articleErrorMessageKey(
-        new ApiError({
-          status: 409,
-          code: 'unresolved_images',
-          message: 'unresolved',
-        }),
+        new ArticleLocalError('unresolved_images', 'unresolved'),
       ),
     ).toBe('articles.feedback.unresolvedImages')
+    expect(
+      articleErrorMessageKey(
+        new ArticleLocalError('draft_not_confirmed', 'not confirmed'),
+      ),
+    ).toBe('articles.feedback.notConfirmed')
+    expect(
+      articleErrorMessageKey(
+        new ArticleLocalError('publish_not_confirmed', 'not confirmed'),
+      ),
+    ).toBe('articles.feedback.notConfirmed')
   })
 
   it('maps actionable API errors', () => {
@@ -49,15 +56,6 @@ describe('articleErrorMessageKey', () => {
         }),
       ),
     ).toBe('articles.feedback.emptyPublish')
-    expect(
-      articleErrorMessageKey(
-        new ApiError({
-          status: 409,
-          code: 'publish_not_confirmed',
-          message: 'mismatch',
-        }),
-      ),
-    ).toBe('articles.feedback.notConfirmed')
     expect(
       articleErrorMessageKey(
         new ApiError({

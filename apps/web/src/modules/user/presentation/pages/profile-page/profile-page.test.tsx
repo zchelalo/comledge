@@ -6,7 +6,6 @@ import { ProfilePage } from '@/modules/user/presentation/pages/profile-page'
 import { ApiError } from '@/shared/http/api-error'
 
 const router = vi.hoisted(() => ({ navigate: vi.fn() }))
-const cache = vi.hoisted(() => ({ removeQueries: vi.fn() }))
 const changePassword = vi.hoisted(() => ({
   isPending: false,
   mutateAsync: vi.fn(),
@@ -15,10 +14,6 @@ const toastState = vi.hoisted(() => ({ error: vi.fn() }))
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => router.navigate,
-}))
-
-vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => cache,
 }))
 
 vi.mock('@/modules/user/application/current-user', () => ({
@@ -62,7 +57,6 @@ describe('ProfilePage password change', () => {
       globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
     router.navigate.mockClear()
-    cache.removeQueries.mockClear()
     changePassword.mutateAsync.mockReset()
     changePassword.isPending = false
     toastState.error.mockClear()
@@ -111,7 +105,6 @@ describe('ProfilePage password change', () => {
       currentPassword: 'old-password',
       newPassword: 'new-password-123',
     })
-    expect(cache.removeQueries).toHaveBeenCalledWith({ queryKey: ['user'] })
     expect(router.navigate).toHaveBeenCalledWith({
       search: { notice: 'password-changed', redirect: undefined },
       to: '/sign-in',
@@ -183,7 +176,6 @@ describe('ProfilePage password change', () => {
     await flush()
 
     expect(toastState.error).toHaveBeenCalledTimes(1)
-    expect(cache.removeQueries).not.toHaveBeenCalled()
     expect(router.navigate).not.toHaveBeenCalled()
   })
 })

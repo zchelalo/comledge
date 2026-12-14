@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
 import { Label } from '@/components/atoms/label'
+import { Text } from '@/components/atoms/text'
 import {
   RichTextEditor,
   type RichTextEditorHandle,
@@ -65,6 +66,7 @@ export const ArticleForm = forwardRef<
     defaultValues: empty,
     resolver: zodResolver(schema),
   })
+  const errors = form.formState.errors
   const editorRef = useRef<RichTextEditorHandle>(null)
   const lockedRef = useRef(false)
   const pendingImagesRef = useRef(
@@ -197,23 +199,47 @@ export const ArticleForm = forwardRef<
           <Label htmlFor='article-title'>{t('articles.form.title')}</Label>
           <InputText
             id='article-title'
-            error={Boolean(form.formState.errors.title)}
+            aria-describedby={errors.title ? 'article-title-error' : undefined}
+            error={Boolean(errors.title)}
             disabled={locked || saving}
             {...form.register('title')}
           />
+          {errors.title ? (
+            <Text
+              id='article-title-error'
+              className={styles.error}
+              role='alert'
+              typographySize='small'
+            >
+              {t('articles.form.titleInvalid')}
+            </Text>
+          ) : null}
         </div>
         <div className={styles.field}>
           <Label htmlFor='article-slug'>{t('articles.form.slug')}</Label>
           <InputText
             id='article-slug'
-            error={Boolean(form.formState.errors.slug)}
+            aria-describedby={errors.slug ? 'article-slug-error' : undefined}
+            error={Boolean(errors.slug)}
             disabled={locked || saving}
             {...form.register('slug')}
           />
+          {errors.slug ? (
+            <Text
+              id='article-slug-error'
+              className={styles.error}
+              role='alert'
+              typographySize='small'
+            >
+              {t('articles.form.slugInvalid')}
+            </Text>
+          ) : null}
         </div>
         <ArticleCatalogFields
           control={form.control}
           disabled={locked || saving}
+          errorClassName={styles.error}
+          errors={errors}
           fieldClassName={styles.field}
           levels={levels}
           sections={sections}

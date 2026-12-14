@@ -43,6 +43,7 @@ import { useArticleInlineImages } from '@/modules/article/presentation/pages/art
 import { useMobileSaveDock } from '@/modules/article/presentation/pages/article-detail-page/use-mobile-save-dock'
 import { emptyArticleSearch } from '@/modules/article/presentation/utils/article-search'
 import type { PreparedMarkdownImport } from '@/modules/article/presentation/utils/markdown-import'
+import { PermissionKey } from '@/shared/permissions'
 import styles from './article-detail-page.module.css'
 
 export function ArticleDetailPage() {
@@ -93,7 +94,8 @@ export function ArticleDetailPage() {
     data: query.data,
     readEditorDocument: () => editorRef.current?.getDocument() ?? null,
   })
-  const canEdit = query.data?.capabilities.includes('article.edit') ?? false
+  const canEdit =
+    query.data?.capabilities.includes(PermissionKey.ArticleEdit) ?? false
   const { publishCurrent, saveCurrent } = useArticleContentMutations({
     detail: query.data,
     draft,
@@ -260,7 +262,7 @@ export function ArticleDetailPage() {
         onClose={() => setRenameOpen(false)}
         onSaved={handleIdentitySaved}
       />
-      {detail.capabilities.includes('article.manage_permissions') ? (
+      {detail.capabilities.includes(PermissionKey.ArticleManagePermissions) ? (
         <section className={styles.acl}>
           <CatalogACLEditor
             catalogId={detail.article.id}

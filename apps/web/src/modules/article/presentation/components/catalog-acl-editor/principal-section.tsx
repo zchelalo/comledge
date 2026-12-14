@@ -113,13 +113,21 @@ export function PrincipalSection({
             onClick={() => onSelect({ id: principal.id, kind: principalKind })}
           >
             <span>
-              <Text typographyWeight='medium'>{principal.name}</Text>
-              <Text typographySize='small' className={styles.muted}>
+              <Text variant='span' typographyWeight='medium'>
+                {principal.name}
+              </Text>
+              <Text
+                variant='span'
+                typographySize='small'
+                className={styles.muted}
+              >
                 {principal.detail}
               </Text>
             </span>
             {principal.inactive ? (
-              <Text typographySize='small'>{t('catalogAcl.inactive')}</Text>
+              <Text variant='span' typographySize='small'>
+                {t('catalogAcl.inactive')}
+              </Text>
             ) : null}
           </button>
         ))}

@@ -116,15 +116,31 @@ export function useDeleteRoleMutation() {
   })
 }
 
-// Role permission writes are batched by the caller; this keeps the transport in
-// the application layer.
-export async function setRolePermissions(
-  roleId: string,
-  grants: Array<{ permissionId: string; effect: PermissionEffect }>,
-) {
-  for (let index = 0; index < grants.length; index += 32) {
-    await userApi.setRolePermissions(roleId, grants.slice(index, index + 32))
-  }
+export function useSetRolePermissionsMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (variables: {
+      grants: Array<{ permissionId: string; effect: PermissionEffect }>
+      roleId: string
+    }) => {
+      for (let index = 0; index < variables.grants.length; index += 32) {
+        await userApi.setRolePermissions(
+          variables.roleId,
+          variables.grants.slice(index, index + 32),
+        )
+      }
+    },
+    // Every batch may commit on its own, so a later failure still leaves the
+    // role permissions and the actor's capabilities stale.
+    onSettled: async (_data, _error, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: [...userQueryKey, 'role-permissions', variables.roleId],
+        }),
+        queryClient.invalidateQueries({ queryKey: capabilitiesQueryKey }),
+      ])
+    },
+  })
 }
 
 export function useRolePermissionMutation(id: string) {

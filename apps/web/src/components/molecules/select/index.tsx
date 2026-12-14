@@ -21,6 +21,7 @@ import { useSelectPosition } from '@/components/molecules/select/use-select-posi
 const loadMoreThreshold = 24
 
 export function Select({
+  'aria-describedby': ariaDescribedBy,
   'aria-label': ariaLabel,
   className,
   disabled = false,
@@ -250,6 +251,7 @@ export function Select({
         type='button'
         className={styles.trigger}
         aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
         aria-haspopup='listbox'
         aria-expanded={open}
         disabled={disabled}

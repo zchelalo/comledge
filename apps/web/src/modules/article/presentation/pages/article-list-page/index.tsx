@@ -135,7 +135,7 @@ export function ArticleListPage() {
               to='/articles/$articleSlug'
               params={{ articleSlug: article.slug }}
             >
-              <span className={styles.articleCopy}>
+              <div className={styles.articleCopy}>
                 <Title variant='h2' typographySize='large'>
                   {article.title}
                 </Title>
@@ -146,7 +146,7 @@ export function ArticleListPage() {
                     locale: i18n.language.startsWith('es') ? es : enUS,
                   })}
                 </Text>
-              </span>
+              </div>
               <ArrowRight aria-hidden='true' />
             </Link>
           ))}

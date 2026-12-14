@@ -64,6 +64,11 @@
   "editorImageInsert": "Insertar imagen",
   "editorUndo": "Deshacer",
   "editorRedo": "Rehacer",
+  "permissionEffect": {
+    "allow": "Permitir",
+    "deny": "Denegar",
+    "unset": "Sin establecer"
+  },
   "permissions": {
     "system_admin": "Administrar todo el sistema",
     "article_create": "Crear artículos",

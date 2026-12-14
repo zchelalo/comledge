@@ -3,6 +3,7 @@ import type {
   usePublishArticleMutation,
   useUpdateArticleMutation,
 } from '@/modules/article/application/articles'
+import { ArticleLocalError } from '@/modules/article/domain/errors'
 import type {
   ArticleDetail,
   ArticleMutationResult,
@@ -85,11 +86,10 @@ export function useArticleContentMutations({
       })
     }
     if (!isDraftConfirmed(result, snapshot)) {
-      throw new ApiError({
-        code: 'draft_not_confirmed',
-        message: 'the saved draft does not match the submitted content',
-        status: 409,
-      })
+      throw new ArticleLocalError(
+        'draft_not_confirmed',
+        'the saved draft does not match the submitted content',
+      )
     }
     draft.base.current = {
       revision: result.version.revision,
@@ -97,11 +97,10 @@ export function useArticleContentMutations({
     }
     const { data } = await query.refetch()
     if (!data || !isDraftReadBack(data, snapshot)) {
-      throw new ApiError({
-        code: 'draft_not_confirmed',
-        message: 'the saved draft was not returned by the following read',
-        status: 409,
-      })
+      throw new ArticleLocalError(
+        'draft_not_confirmed',
+        'the saved draft was not returned by the following read',
+      )
     }
     const visible = draft.applySavedVersion(data.version, atRevision)
     if (visible) images.releaseImages(source.json, visible.json)
@@ -152,11 +151,10 @@ export function useArticleContentMutations({
       result = await publish.mutateAsync({ base: baseAtStart, input: snapshot })
     }
     if (!isPublishConfirmed(result, snapshot)) {
-      throw new ApiError({
-        code: 'publish_not_confirmed',
-        message: 'the published version does not match the submitted content',
-        status: 409,
-      })
+      throw new ArticleLocalError(
+        'publish_not_confirmed',
+        'the published version does not match the submitted content',
+      )
     }
     draft.base.current = {
       revision: result.version.revision,
@@ -164,11 +162,10 @@ export function useArticleContentMutations({
     }
     const { data } = await query.refetch()
     if (!data || !isPublishReadBack(data, snapshot)) {
-      throw new ApiError({
-        code: 'publish_not_confirmed',
-        message: 'the published version was not returned by the following read',
-        status: 409,
-      })
+      throw new ArticleLocalError(
+        'publish_not_confirmed',
+        'the published version was not returned by the following read',
+      )
     }
     if (snapshot) {
       const visible = draft.applySavedVersion(data.version, atRevision)

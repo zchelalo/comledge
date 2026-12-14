@@ -12,6 +12,7 @@ import {
   useCatalogUsersQuery,
 } from '@/modules/article/application/catalogs'
 import type { PermissionEffect } from '@/modules/article/domain/types'
+import { PermissionKey } from '@/shared/permissions'
 import {
   catalogLimit,
   useCatalogMinHeight,
@@ -225,7 +226,8 @@ export function CatalogACLEditor({
   const visiblePermissions =
     permissions.data?.permissions.filter(
       (permission) =>
-        permission.key !== 'system.admin' && permission.scopes.includes(scope),
+        permission.key !== PermissionKey.SystemAdmin &&
+        permission.scopes.includes(scope),
     ) ?? []
 
   return (

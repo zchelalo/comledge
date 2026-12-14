@@ -1,8 +1,9 @@
-import { createRoute } from '@tanstack/react-router'
+import { createRoute, useRouterState } from '@tanstack/react-router'
 import { rootRoute, signInRoute } from '@/app/root-routes'
 import { requireCapability, requireSession } from '@/app/router-guards'
 import { DashboardLayout } from '@/components/templates/dashboard-layout'
 import { ArticleWorkspace } from '@/modules/article/presentation/components/article-workspace'
+import { SectionsTrigger } from '@/modules/article/presentation/components/sections-trigger'
 import { ArticleCreatePage } from '@/modules/article/presentation/pages/article-create-page'
 import { ArticleDetailPage } from '@/modules/article/presentation/pages/article-detail-page'
 import { ArticleLevelCreatePage } from '@/modules/article/presentation/pages/article-level-create-page'
@@ -25,9 +26,22 @@ import { UserCreatePage } from '@/modules/user/presentation/pages/user-create-pa
 import { UserEditPage } from '@/modules/user/presentation/pages/user-edit-page'
 import { UsersPage } from '@/modules/user/presentation/pages/users-page'
 
+function AuthenticatedLayout() {
+  const sectionsEnabled = useRouterState({
+    select: (state) =>
+      state.matches.some((match) => match.staticData?.sectionsDrawer === true),
+  })
+  return (
+    <DashboardLayout
+      sectionsEnabled={sectionsEnabled}
+      sectionsTrigger={sectionsEnabled ? <SectionsTrigger /> : undefined}
+    />
+  )
+}
+
 const authenticatedRoute = createRoute({
   beforeLoad: ({ location }) => requireSession(location.pathname),
-  component: DashboardLayout,
+  component: AuthenticatedLayout,
   getParentRoute: () => rootRoute,
   id: 'authenticated',
 })
@@ -46,6 +60,7 @@ const articlesWorkspaceRoute = createRoute({
   component: ArticleWorkspace,
   getParentRoute: () => authenticatedRoute,
   path: '/articles',
+  staticData: { sectionsDrawer: true },
 })
 const articlesRoute = createRoute({
   component: ArticleListPage,

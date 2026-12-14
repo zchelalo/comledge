@@ -126,6 +126,7 @@ export function ArticleCreatePage() {
             <RowActionsMenu label={t('articles.actions.more')}>
               <button
                 type='button'
+                role='menuitem'
                 disabled={locked || inFlight}
                 onClick={() => formRef.current?.openImport()}
               >

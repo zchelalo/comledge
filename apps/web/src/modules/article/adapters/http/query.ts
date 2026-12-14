@@ -1,4 +1,4 @@
-import type { CatalogListOptions } from '@/modules/article/adapters/http/types'
+import type { CatalogListOptions } from '@/modules/article/domain/types'
 
 export function catalogSearch(options: CatalogListOptions) {
   const search = new URLSearchParams({ limit: String(options.limit) })

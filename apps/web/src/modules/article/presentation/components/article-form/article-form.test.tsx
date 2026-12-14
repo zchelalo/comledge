@@ -452,6 +452,36 @@ describe('ArticleForm create action', () => {
     await dispatchSubmit()
     expect(onSubmit).not.toHaveBeenCalled()
   })
+
+  it('links localized field errors to the invalid controls', async () => {
+    await renderForm()
+    await dispatchSubmit()
+
+    const title = container.querySelector('#article-title') as HTMLInputElement
+    expect(title.getAttribute('aria-invalid')).toBe('true')
+    expect(title.getAttribute('aria-describedby')).toBe('article-title-error')
+    expect(
+      container.querySelector('#article-title-error')?.textContent,
+    ).toContain('El título es obligatorio')
+
+    const slug = container.querySelector('#article-slug') as HTMLInputElement
+    expect(slug.getAttribute('aria-invalid')).toBe('true')
+    expect(slug.getAttribute('aria-describedby')).toBe('article-slug-error')
+    expect(
+      container.querySelector('#article-slug-error')?.textContent,
+    ).toContain('El slug es obligatorio')
+
+    const type = container.querySelector(
+      'button[aria-label="Tipo"]',
+    ) as HTMLButtonElement
+    expect(type.getAttribute('aria-describedby')).toBe('article-type-error')
+    expect(container.querySelector('#article-type-error')).not.toBeNull()
+    const level = container.querySelector(
+      'button[aria-label="Nivel"]',
+    ) as HTMLButtonElement
+    expect(level.getAttribute('aria-describedby')).toBe('article-level-error')
+    expect(container.querySelector('#article-level-error')).not.toBeNull()
+  })
 })
 
 describe('locked article form', () => {

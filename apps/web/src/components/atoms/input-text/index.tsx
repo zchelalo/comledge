@@ -45,6 +45,7 @@ export function InputText({
           className,
         )}
         disabled={disabled}
+        aria-invalid={error || undefined}
         {...props}
       />
       {iconStart ? (

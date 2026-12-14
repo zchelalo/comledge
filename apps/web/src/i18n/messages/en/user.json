@@ -131,6 +131,7 @@
     "label": "Generated password",
     "copy": "Copy",
     "copied": "Copied",
+    "copyFailed": "Could not copy the password. Select it and copy it manually.",
     "warning": "This password will not be shown again. If it is lost, generate a new one from the edit view.",
     "done": "I saved it"
   },

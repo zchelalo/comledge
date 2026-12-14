@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Text } from '@/components/atoms/text'
@@ -6,10 +5,7 @@ import { Title } from '@/components/atoms/title'
 import { PageHeader } from '@/components/molecules/page-header'
 import { Namespace } from '@/i18n/namespace'
 import { useChangePasswordMutation } from '@/modules/auth/application/session'
-import {
-  useCurrentUserQuery,
-  userQueryKey,
-} from '@/modules/user/application/current-user'
+import { useCurrentUserQuery } from '@/modules/user/application/current-user'
 import { ChangePasswordForm } from '@/modules/user/presentation/components/change-password-form'
 import styles from '@/modules/user/presentation/pages/profile-page/profile-page.module.css'
 import { passwordErrorMessageKey } from '@/modules/user/presentation/utils/profile-errors'
@@ -18,7 +14,6 @@ import { toast } from '@/shared/utils/toast'
 export function ProfilePage() {
   const { t } = useTranslation(Namespace.User)
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const user = useCurrentUserQuery()
   const changePassword = useChangePasswordMutation()
 
@@ -32,7 +27,6 @@ export function ProfilePage() {
       toast.error(t(passwordErrorMessageKey(error)))
       return
     }
-    queryClient.removeQueries({ queryKey: userQueryKey })
     await navigate({
       search: { notice: 'password-changed', redirect: undefined },
       to: '/sign-in',

@@ -5,7 +5,6 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { articleApi } from '@/modules/article/adapters/http'
-import type { CatalogListOptions } from '@/modules/article/adapters/http/types'
 import {
   articleOptionsQueryKey,
   articlesQueryKey,
@@ -13,6 +12,7 @@ import {
 import type {
   ArticleLevelInput,
   ArticleTypeInput,
+  CatalogListOptions,
   CatalogUser,
   PermissionEffect,
 } from '@/modules/article/domain/types'
@@ -265,6 +265,11 @@ export function useCatalogPermissionMutation(kind: CatalogKind, id: string) {
         // Catalog ACLs decide which types and levels the create flow may offer,
         // so the create option catalogs must be recomputed as well.
         queryClient.invalidateQueries({ queryKey: articleOptionsQueryKey }),
+        // An article ACL change can change the actor's capabilities on that
+        // article, so its cached list and detail entries are stale too.
+        kind === 'articles'
+          ? queryClient.invalidateQueries({ queryKey: articlesQueryKey })
+          : Promise.resolve(),
       ])
     },
   })

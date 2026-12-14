@@ -2,16 +2,20 @@ import {
   keepPreviousData,
   queryOptions,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
 import { articleApi } from '@/modules/article/adapters/http'
-import type { SectionListOptions } from '@/modules/article/adapters/http/types'
 import {
   articleOptionsQueryKey,
   articlesQueryKey,
 } from '@/modules/article/application/articles'
-import type { Section, SectionInput } from '@/modules/article/domain/types'
+import type {
+  Section,
+  SectionInput,
+  SectionListOptions,
+} from '@/modules/article/domain/types'
 import { useSelectOptions } from '@/shared/ui/use-select-options'
 
 export const sectionsQueryKey = ['article', 'sections'] as const
@@ -45,6 +49,25 @@ export function sectionListQueryOptions(options: SectionListOptions) {
 
 export function useSectionsQuery(options: SectionListOptions) {
   return useQuery(sectionListQueryOptions(options))
+}
+
+export type SectionChildrenQueryRequest = {
+  cursor?: string
+  enabled: boolean
+  parentId: string
+}
+
+// Child pages of the section tree share the same cached query factory as the
+// flat list, so expanding a node never invents a second cache key.
+export function useSectionChildrenQueries(
+  requests: SectionChildrenQueryRequest[],
+) {
+  return useQueries({
+    queries: requests.map(({ cursor, enabled, parentId }) => ({
+      ...sectionListQueryOptions({ cursor, limit: 100, parentId }),
+      enabled,
+    })),
+  })
 }
 
 export function sectionDetailQueryOptions(slugOrId: string) {

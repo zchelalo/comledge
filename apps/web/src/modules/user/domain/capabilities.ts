@@ -1,11 +1,12 @@
 import { z } from 'zod'
+import { PermissionKey } from '@/shared/permissions'
 
 export const Capability = {
   ArticleLevelManage: 'article_level.manage',
   ArticleTypeManage: 'article_type.manage',
   RoleManage: 'role.manage',
   SectionManage: 'section.manage',
-  SystemAdmin: 'system.admin',
+  SystemAdmin: PermissionKey.SystemAdmin,
   UserManage: 'user.manage',
 } as const
 

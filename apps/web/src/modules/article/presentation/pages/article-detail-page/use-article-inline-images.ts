@@ -5,6 +5,7 @@ import {
   resolveArticleFileUrl,
   uploadArticleImage,
 } from '@/modules/article/application/files'
+import { ArticleLocalError } from '@/modules/article/domain/errors'
 import {
   collectArticleFileIds,
   collectArticleTempIds,
@@ -99,11 +100,10 @@ export function useArticleInlineImages({ articleId }: { articleId: string }) {
       }
       const json = replaceArticleTempImages(source.json, uploadedRef.current)
       if (!json) {
-        throw new ApiError({
-          code: 'unresolved_images',
-          message: 'an image could not be attached',
-          status: 409,
-        })
+        throw new ArticleLocalError(
+          'unresolved_images',
+          'an image could not be attached',
+        )
       }
       return { json, text: source.text }
     },

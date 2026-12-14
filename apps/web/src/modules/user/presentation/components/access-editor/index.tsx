@@ -1,8 +1,7 @@
 import clsx from 'clsx'
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/atoms/button'
 import { Checkbox } from '@/components/atoms/checkbox'
 import { InputText } from '@/components/atoms/input-text'
 import { Text } from '@/components/atoms/text'
@@ -16,6 +15,7 @@ import {
 import { Capability } from '@/modules/user/domain/capabilities'
 import type { PermissionEffect } from '@/modules/user/domain/types'
 import styles from '@/modules/user/presentation/components/access-editor/access-editor.module.css'
+import { CatalogPagination } from '@/modules/user/presentation/components/access-editor/catalog-pagination'
 import { permissionLabel } from '@/shared/i18n/permission-label'
 import {
   catalogLimit,
@@ -148,9 +148,15 @@ export function AccessEditor({
                 }
               />
               <span>
-                <Text typographyWeight='medium'>{role.name}</Text>
+                <Text variant='span' typographyWeight='medium'>
+                  {role.name}
+                </Text>
                 {role.description ? (
-                  <Text typographySize='small' className={styles.muted}>
+                  <Text
+                    variant='span'
+                    typographySize='small'
+                    className={styles.muted}
+                  >
                     {role.description}
                   </Text>
                 ) : null}
@@ -215,11 +221,22 @@ export function AccessEditor({
                   aria-label={description}
                   disabled={disabled}
                   options={[
-                    { label: t('access.unset'), value: 'unset' },
-                    { label: t('access.allow'), value: 'allow' },
+                    {
+                      label: tCommon('permissionEffect.unset'),
+                      value: 'unset',
+                    },
+                    {
+                      label: tCommon('permissionEffect.allow'),
+                      value: 'allow',
+                    },
                     ...(permission.key === Capability.SystemAdmin
                       ? []
-                      : [{ label: t('access.deny'), value: 'deny' }]),
+                      : [
+                          {
+                            label: tCommon('permissionEffect.deny'),
+                            value: 'deny',
+                          },
+                        ]),
                   ]}
                   value={permissionEffects[permission.id] ?? 'unset'}
                   onChange={(value) =>
@@ -246,46 +263,5 @@ export function AccessEditor({
         />
       </section>
     </div>
-  )
-}
-
-function CatalogPagination({
-  ariaLabel,
-  nextCursor,
-  nextLabel,
-  onNext,
-  onPrevious,
-  previousCursor,
-  previousLabel,
-}: {
-  ariaLabel: string
-  nextCursor?: string
-  nextLabel: string
-  onNext: () => void
-  onPrevious: () => void
-  previousCursor?: string
-  previousLabel: string
-}) {
-  if (!previousCursor && !nextCursor) return null
-
-  return (
-    <nav className={styles.pagination} aria-label={ariaLabel}>
-      <Button
-        appearance='outlined'
-        aria-label={previousLabel}
-        disabled={!previousCursor}
-        onClick={onPrevious}
-      >
-        <ChevronLeft />
-      </Button>
-      <Button
-        appearance='outlined'
-        aria-label={nextLabel}
-        disabled={!nextCursor}
-        onClick={onNext}
-      >
-        <ChevronRight />
-      </Button>
-    </nav>
   )
 }

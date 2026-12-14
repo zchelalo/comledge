@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
 import { Text } from '@/components/atoms/text'
+import { CheckboxField } from '@/components/molecules/checkbox-field'
 import { Dialog } from '@/components/molecules/dialog'
 import type { ArticleImageInsert } from '@/components/organisms/rich-text-editor/article-image'
 import styles from '@/components/organisms/rich-text-editor/rich-text-editor.module.css'
@@ -163,17 +164,15 @@ export function ImageInsertControls({
               setImageAltError(false)
             }}
           />
-          <label className={styles.imageDecorative}>
-            <input
-              type='checkbox'
-              checked={imageDecorative}
-              onChange={(event) => {
-                setImageDecorative(event.target.checked)
-                setImageAltError(false)
-              }}
-            />
-            {t('editorImageDecorative')}
-          </label>
+          <CheckboxField
+            className={styles.imageDecorative}
+            checked={imageDecorative}
+            label={t('editorImageDecorative')}
+            onChange={(event) => {
+              setImageDecorative(event.target.checked)
+              setImageAltError(false)
+            }}
+          />
           {imageAltError ? (
             <Text role='alert'>{t('editorImageAltRequired')}</Text>
           ) : null}

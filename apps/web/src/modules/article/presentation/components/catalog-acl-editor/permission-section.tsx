@@ -103,9 +103,18 @@ export function PermissionSection({
                       aria-label={label}
                       disabled={pending}
                       options={[
-                        { label: t('catalogAcl.unset'), value: 'unset' },
-                        { label: t('catalogAcl.allow'), value: 'allow' },
-                        { label: t('catalogAcl.deny'), value: 'deny' },
+                        {
+                          label: tCommon('permissionEffect.unset'),
+                          value: 'unset',
+                        },
+                        {
+                          label: tCommon('permissionEffect.allow'),
+                          value: 'allow',
+                        },
+                        {
+                          label: tCommon('permissionEffect.deny'),
+                          value: 'deny',
+                        },
                       ]}
                       value={
                         existingEffect(

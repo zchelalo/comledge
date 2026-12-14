@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   filterNavigation,
@@ -11,7 +11,6 @@ import { useTheme } from '@/app/providers/theme-provider'
 import { Sidebar } from '@/components/organisms/sidebar'
 import styles from '@/components/templates/dashboard-layout/dashboard-layout.module.css'
 import { useShellOverlay } from '@/components/templates/dashboard-layout/overlay-context'
-import { SectionsTrigger } from '@/components/templates/dashboard-layout/sections-trigger'
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
 import { setAppLanguage } from '@/i18n'
 import { Namespace } from '@/i18n/namespace'
@@ -22,7 +21,11 @@ import { toast } from '@/shared/utils/toast'
 // The shell owns cross-module composition: navigation, capabilities, the drawer
 // state, and sign out. The Sidebar stays a visual component that receives data
 // and callbacks instead of importing a template or a product module.
-export function DashboardShell() {
+export function DashboardShell({
+  sectionsTrigger,
+}: {
+  sectionsTrigger?: ReactNode
+}) {
   const [collapsed, setCollapsed] = useState(false)
   const queryClient = useQueryClient()
   const { theme, toggleTheme } = useTheme()
@@ -76,7 +79,7 @@ export function DashboardShell() {
         }}
         onToggleTheme={toggleTheme}
         profileActive={pathname === '/profile'}
-        sectionsTrigger={<SectionsTrigger />}
+        sectionsTrigger={sectionsTrigger}
         signOutPending={signOut.isPending}
         theme={theme}
       />

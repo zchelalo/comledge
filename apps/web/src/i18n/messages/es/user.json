@@ -131,6 +131,7 @@
     "label": "Contraseña generada",
     "copy": "Copiar",
     "copied": "Copiada",
+    "copyFailed": "No se pudo copiar la contraseña. Selecciónala y cópiala manualmente.",
     "warning": "Esta contraseña no volverá a mostrarse. Si se pierde, genera una nueva desde la vista de edición.",
     "done": "Ya la guardé"
   },

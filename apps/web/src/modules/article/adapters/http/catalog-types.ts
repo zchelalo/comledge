@@ -1,5 +1,4 @@
 import { catalogSearch } from '@/modules/article/adapters/http/query'
-import type { CatalogListOptions } from '@/modules/article/adapters/http/types'
 import {
   articleLevelWireSchema,
   articleTypeWireSchema,
@@ -11,6 +10,7 @@ import {
 import type {
   ArticleLevelInput,
   ArticleTypeInput,
+  CatalogListOptions,
 } from '@/modules/article/domain/types'
 import { apiRequest } from '@/shared/http/client'
 import { type CursorMetaWire, toCursorMeta } from '@/shared/http/types'
