@@ -165,7 +165,9 @@ jobs:
           curl -fsS https://comledge.coen.mx/api/health >/dev/null
           curl -fsS -o /dev/null https://comledge.coen.mx/
           latest_migration="$(basename "$(ls apps/api/internal/db/migrations/*.up.sql | sort | tail -1)")"
-          expected_version="${latest_migration%%_*}"
+          # schema_migrations stores the version as a bigint, so the leading
+          # zeros of the file prefix must be dropped before comparing.
+          expected_version="$((10#${latest_migration%%_*}))"
           ssh -i ~/.ssh/comledge-deploy.pem \
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
