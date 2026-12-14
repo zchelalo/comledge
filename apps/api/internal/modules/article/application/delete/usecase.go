@@ -51,6 +51,8 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		return err
 	}
 	now := uc.clock.Now()
+	changed := false
+
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		article, err := uc.articles.ByIDForUpdate(ctx, articleID)
 		if err != nil {
@@ -70,6 +72,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if err := uc.articles.Update(ctx, article); err != nil {
 			return err
 		}
+		changed = true
 		id := article.ID().UUID()
 		return uc.audit.Append(ctx, ports.AuditEvent{
 			ActorID:    actor,
@@ -80,12 +83,28 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to delete article",
 			zap.String("stage", "delete_article"),
 			zap.String("article_id", articleID.String()),
-			zap.Error(err),
 		)
+		return err
 	}
-	return err
+	if !changed {
+		log.Debug(
+			"article delete was a no-op",
+			zap.String("stage", "delete_article_noop"),
+			zap.String("article_id", articleID.String()),
+		)
+		return nil
+	}
+	log.Info(
+		"article deleted",
+		zap.String("stage", "delete_article_complete"),
+		zap.String("actor_id", actor.String()),
+		zap.String("article_id", articleID.String()),
+	)
+	return nil
 }

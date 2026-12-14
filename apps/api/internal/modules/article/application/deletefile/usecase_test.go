@@ -10,7 +10,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
-	sharedstorage "github.com/zchelalo/comledge/apps/api/internal/shared/storage"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 )
@@ -96,36 +95,6 @@ func (permissionReader) ArticleRules(
 	}, nil
 }
 
-type storage struct {
-	transactionActive *bool
-	deletedInTx       bool
-	deleteCalls       int
-}
-
-func (*storage) PresignUpload(context.Context, string, string, time.Duration, bool) (string, time.Time, error) {
-	return "", time.Time{}, nil
-}
-
-func (*storage) PresignDownload(context.Context, string, time.Duration, bool, string) (string, time.Time, error) {
-	return "", time.Time{}, nil
-}
-
-func (*storage) Exists(context.Context, string) (bool, error) { return false, nil }
-
-func (*storage) Stat(context.Context, string) (sharedstorage.ObjectInfo, bool, error) {
-	return sharedstorage.ObjectInfo{}, false, nil
-}
-
-func (*storage) Get(context.Context, string, int64) (sharedstorage.Object, error) {
-	return sharedstorage.Object{}, nil
-}
-
-func (storage *storage) Delete(context.Context, string) error {
-	storage.deleteCalls++
-	storage.deletedInTx = storage.transactionActive != nil && *storage.transactionActive
-	return nil
-}
-
 type auditAppender struct{ events int }
 
 func (appender *auditAppender) Append(context.Context, ports.AuditEvent) error {
@@ -133,7 +102,9 @@ func (appender *auditAppender) Append(context.Context, ports.AuditEvent) error {
 	return nil
 }
 
-type transactionManager struct{ active *bool }
+type transactionManager struct {
+	active *bool
+}
 
 func (manager transactionManager) Within(ctx context.Context, fn func(context.Context) error) error {
 	*manager.active = true
@@ -145,42 +116,43 @@ type fixedClock struct{ now time.Time }
 
 func (value fixedClock) Now() time.Time { return value.now }
 
-func TestExecuteDeletesObjectAfterTransaction(t *testing.T) {
+func TestExecuteSchedulesObjectDeletionInsideTransaction(t *testing.T) {
 	article, articleType, file := fixture(t)
+	now := time.Now().UTC()
 	active := false
 	files := &fileStore{file: file}
-	objects := &storage{transactionActive: &active}
 	audit := &auditAppender{}
+	transactions := transactionManager{active: &active}
 	useCase := New(
 		articleStore{article: article},
 		files,
 		catalogStore{articleType: articleType},
 		authorize.NewChecker(permissionReader{}),
-		objects,
 		audit,
 		referenceStore{},
-		transactionManager{active: &active},
-		fixedClock{now: time.Now()},
+		transactions,
+		fixedClock{now: now},
+		15*time.Minute,
 	)
 
-	err := useCase.Execute(
+	if err := useCase.Execute(
 		context.Background(),
 		Command{ActorID: article.CreatedBy().UUID(), ArticleID: article.ID().UUID(), FileID: file.ID().UUID()},
-	)
-	if err != nil {
+	); err != nil {
 		t.Fatal(err)
 	}
-	if objects.deletedInTx || objects.deleteCalls != 1 || !files.updated || audit.events != 1 {
-		t.Fatalf(
-			"deletedInTx=%v calls=%d updated=%v audit=%d",
-			objects.deletedInTx,
-			objects.deleteCalls,
-			files.updated,
-			audit.events,
-		)
+	if !files.updated || audit.events != 1 {
+		t.Fatalf("updated=%v audit=%d", files.updated, audit.events)
 	}
 	if files.file.Status() != enums.ArticleFileStatusDeleted {
 		t.Fatalf("status=%s", files.file.Status())
+	}
+	scheduled := files.file.StorageDeleteAfter()
+	if scheduled == nil || !scheduled.Equal(now.Add(15*time.Minute)) {
+		t.Fatalf("storage_delete_after=%v", scheduled)
+	}
+	if files.file.StorageDeletedAt() != nil {
+		t.Fatalf("storage_deleted_at=%v", files.file.StorageDeletedAt())
 	}
 }
 
@@ -188,18 +160,17 @@ func TestExecuteRejectsFileReferencedByRetainedVersion(t *testing.T) {
 	article, articleType, file := fixture(t)
 	active := false
 	files := &fileStore{file: file}
-	objects := &storage{transactionActive: &active}
 	audit := &auditAppender{}
 	useCase := New(
 		articleStore{article: article},
 		files,
 		catalogStore{articleType: articleType},
 		authorize.NewChecker(permissionReader{}),
-		objects,
 		audit,
 		referenceStore{referenced: true},
 		transactionManager{active: &active},
 		fixedClock{now: time.Now()},
+		15*time.Minute,
 	)
 
 	err := useCase.Execute(
@@ -209,13 +180,37 @@ func TestExecuteRejectsFileReferencedByRetainedVersion(t *testing.T) {
 	if !errors.Is(err, ErrFileReferenced) {
 		t.Fatalf("err=%v", err)
 	}
-	if files.updated || objects.deleteCalls != 0 || audit.events != 0 {
-		t.Fatalf(
-			"updated=%v calls=%d audit=%d",
-			files.updated,
-			objects.deleteCalls,
-			audit.events,
-		)
+	if files.updated || audit.events != 0 {
+		t.Fatalf("updated=%v audit=%d", files.updated, audit.events)
+	}
+}
+
+func TestExecuteKeepsDeletedFileIdempotent(t *testing.T) {
+	article, articleType, file := fixture(t)
+	file.SoftDelete(time.Now().UTC())
+	active := false
+	files := &fileStore{file: file}
+	audit := &auditAppender{}
+	useCase := New(
+		articleStore{article: article},
+		files,
+		catalogStore{articleType: articleType},
+		authorize.NewChecker(permissionReader{}),
+		audit,
+		referenceStore{},
+		transactionManager{active: &active},
+		fixedClock{now: time.Now()},
+		15*time.Minute,
+	)
+
+	if err := useCase.Execute(
+		context.Background(),
+		Command{ActorID: article.CreatedBy().UUID(), ArticleID: article.ID().UUID(), FileID: file.ID().UUID()},
+	); err != nil {
+		t.Fatal(err)
+	}
+	if files.updated || audit.events != 0 {
+		t.Fatalf("a no-op deletion must not update or audit: updated=%v audit=%d", files.updated, audit.events)
 	}
 }
 

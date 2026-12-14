@@ -26,6 +26,11 @@ WHERE email = $1
 ORDER BY (deleted_at IS NULL) DESC, created_at DESC
 LIMIT 1;
 
+-- name: CountUsers :one
+-- Every account counts, including soft-deleted ones, so initial provisioning can
+-- tell an empty database from one whose superadmin must be recovered manually.
+SELECT COUNT(*) FROM users;
+
 -- name: CreateUser :exec
 INSERT INTO users (
   id, email, password_hash, first_name, second_name, first_last_name,

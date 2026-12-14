@@ -39,4 +39,24 @@ type FileStore interface {
 		limit int32,
 	) ([]domain.ArticleFile, error)
 	Update(ctx context.Context, file domain.ArticleFile) error
+	ListStorageDeletionCandidates(
+		ctx context.Context,
+		dueBefore time.Time,
+		limit int32,
+	) ([]domain.StorageDeletionCandidate, error)
+	ClaimStorageDeletion(
+		ctx context.Context,
+		candidate domain.StorageDeletionCandidate,
+		claimedUntil, now time.Time,
+	) (bool, error)
+	CompleteStorageDeletion(
+		ctx context.Context,
+		candidate domain.StorageDeletionCandidate,
+		claimedUntil, now time.Time,
+	) (bool, error)
+	DeferStorageDeletion(
+		ctx context.Context,
+		candidate domain.StorageDeletionCandidate,
+		claimedUntil, retryAt, now time.Time,
+	) (bool, error)
 }

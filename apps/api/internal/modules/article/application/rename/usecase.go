@@ -103,6 +103,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	}
 	now := uc.clock.Now().UTC()
 	var result Result
+	changed := false
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		article, err := uc.articles.ByIDForUpdate(ctx, articleID)
 		if err != nil {
@@ -151,6 +152,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 			result = Result{Article: article, Version: version}
 			return nil
 		}
+		changed = true
 
 		createdDraft := false
 		if titleChanged {
@@ -217,13 +219,23 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		)
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to rename article",
 			zap.String("stage", "rename_article"),
 			zap.String("article_id", articleID.String()),
-			zap.Error(err),
 		)
 		return Result{}, err
+	}
+	if !changed {
+		log.Debug(
+			"article rename was a no-op",
+			zap.String("stage", "rename_article_noop"),
+			zap.String("actor_id", actor.String()),
+			zap.String("article_id", articleID.String()),
+		)
+		return result, nil
 	}
 	log.Info(
 		"article identity updated",

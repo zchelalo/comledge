@@ -97,7 +97,6 @@ func (m *Middleware) LogRequest(next http.Handler) http.Handler {
 		LoggerFrom(r.Context()).Info("http request",
 			zap.String("method", r.Method),
 			zap.String("path", r.URL.Path),
-			zap.String("query", r.URL.RawQuery),
 			zap.Int("status", status),
 			zap.Int("bytes", writer.bytes),
 			zap.Duration("duration", time.Since(startedAt)),

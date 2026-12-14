@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"time"
 
+	"uuid"
+
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
-	"uuid"
 )
 
 // creationSnapshot is the immutable encoding of the original creation result.

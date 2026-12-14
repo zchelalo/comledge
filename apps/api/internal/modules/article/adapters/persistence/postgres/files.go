@@ -41,6 +41,22 @@ type fileQueries interface {
 		articledb.ListStaleInlineImagesForCleanupParams,
 	) ([]articledb.ArticleFile, error)
 	UpdateArticleFile(context.Context, articledb.UpdateArticleFileParams) (int64, error)
+	ListDueArticleFileStorageDeletions(
+		context.Context,
+		articledb.ListDueArticleFileStorageDeletionsParams,
+	) ([]articledb.ListDueArticleFileStorageDeletionsRow, error)
+	ClaimArticleFileStorageDeletion(
+		context.Context,
+		articledb.ClaimArticleFileStorageDeletionParams,
+	) (int64, error)
+	CompleteArticleFileStorageDeletion(
+		context.Context,
+		articledb.CompleteArticleFileStorageDeletionParams,
+	) (int64, error)
+	DeferArticleFileStorageDeletion(
+		context.Context,
+		articledb.DeferArticleFileStorageDeletionParams,
+	) (int64, error)
 }
 
 type FileRepository struct{ q fileQueries }
@@ -189,12 +205,14 @@ func (repository *FileRepository) ListStaleInlineImagesForCleanup(
 
 func (repository *FileRepository) Update(ctx context.Context, file domain.ArticleFile) error {
 	count, err := repository.q.UpdateArticleFile(ctx, articledb.UpdateArticleFileParams{
-		ID:         file.ID().UUID(),
-		SizeBytes:  file.SizeBytes(),
-		Status:     file.Status(),
-		UploadedAt: nts(file.UploadedAt()),
-		UpdatedAt:  ts(file.UpdatedAt()),
-		DeletedAt:  nts(file.DeletedAt()),
+		ID:                 file.ID().UUID(),
+		SizeBytes:          file.SizeBytes(),
+		Status:             file.Status(),
+		UploadedAt:         nts(file.UploadedAt()),
+		UpdatedAt:          ts(file.UpdatedAt()),
+		DeletedAt:          nts(file.DeletedAt()),
+		StorageDeleteAfter: nts(file.StorageDeleteAfter()),
+		StorageDeletedAt:   nts(file.StorageDeletedAt()),
 	})
 	if err != nil {
 		return pgerrors.Map("article.FileRepository.Update", err)
@@ -270,5 +288,7 @@ func fileFrom(row articledb.ArticleFile) (domain.ArticleFile, error) {
 		updatedAt,
 		optTime(row.DeletedAt),
 		row.InlineImage,
+		optTime(row.StorageDeleteAfter),
+		optTime(row.StorageDeletedAt),
 	), nil
 }

@@ -139,11 +139,12 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 		return useCase.files.Create(ctx, file)
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to create article file",
 			zap.String("stage", "create_file"),
 			zap.String("article_id", articleID.String()),
-			zap.Error(err),
 		)
 		return Result{}, err
 	}
@@ -156,12 +157,13 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 		false,
 	)
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to presign article file upload",
 			zap.String("stage", "presign_upload"),
 			zap.String("article_id", articleID.String()),
 			zap.String("file_id", file.ID().String()),
-			zap.Error(err),
 		)
 		return Result{}, err
 	}

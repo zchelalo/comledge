@@ -12,6 +12,19 @@ import (
 	"uuid"
 )
 
+const countUsers = `-- name: CountUsers :one
+SELECT COUNT(*) FROM users
+`
+
+// Every account counts, including soft-deleted ones, so initial provisioning can
+// tell an empty database from one whose superadmin must be recovered manually.
+func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countUsers)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createUser = `-- name: CreateUser :exec
 INSERT INTO users (
   id, email, password_hash, first_name, second_name, first_last_name,

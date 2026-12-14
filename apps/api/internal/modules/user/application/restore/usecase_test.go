@@ -2,15 +2,21 @@ package restore
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/superadmin"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
 )
 
 type restoreUserStore struct {
@@ -164,4 +170,58 @@ func TestExecuteRequiresSystemAdminToRestoreDirectSuperadmin(t *testing.T) {
 	if err != ports.ErrSystemAdminRequiresSuperadmin {
 		t.Fatalf("Execute() error = %v, want %v", err, ports.ErrSystemAdminRequiresSuperadmin)
 	}
+}
+
+func TestExecuteNoOpLogsDebugWithoutInfo(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0).UTC()
+	email, _ := domain.NewEmail("active@example.com")
+	targetID, _ := domain.NewUserID(uuid.NewV7())
+	target := domain.NewUser(targetID, email, now)
+	store := &restoreUserStore{target: target}
+	permissionID, _ := domain.NewPermissionID(uuid.NewV7())
+	useCase := New(
+		store,
+		authorize.NewChecker(restoreAuthorizationReader{}),
+		superadmin.NewGuard(restoreSuperadminStore{}, permissionID),
+		nil,
+		restoreTransactions{},
+		restoreClock{now: now},
+	)
+	ctx, observed := restoreContextWithLogs(t)
+
+	if err := useCase.Execute(
+		ctx,
+		Command{ActorID: uuid.NewV7(), UserID: targetID.UUID()},
+	); err != nil {
+		t.Fatal(err)
+	}
+	if entries := observed.FilterMessage("user restored").All(); len(entries) != 0 {
+		t.Fatalf("a no-op must not emit an Info success log: %v", entries)
+	}
+	entries := observed.FilterMessage("user restore was a no-op").All()
+	if len(entries) != 1 {
+		t.Fatalf("no-op logs = %d, want 1: %v", len(entries), entries)
+	}
+	if entries[0].Level != zapcore.DebugLevel {
+		t.Fatalf("no-op level = %v", entries[0].Level)
+	}
+	if entries[0].ContextMap()["stage"] != "restore_user_noop" {
+		t.Fatalf("no-op fields = %v", entries[0].ContextMap())
+	}
+}
+
+func restoreContextWithLogs(t *testing.T) (context.Context, *observer.ObservedLogs) {
+	t.Helper()
+	core, observed := observer.New(zapcore.DebugLevel)
+	var ctx context.Context
+	capture := middleware.New(zap.New(core), "").InjectLogger(
+		http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			ctx = r.Context()
+		}),
+	)
+	capture.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	if ctx == nil {
+		t.Fatal("logger context was not captured")
+	}
+	return ctx, observed
 }

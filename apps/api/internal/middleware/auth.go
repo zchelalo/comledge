@@ -63,7 +63,7 @@ func (middleware *Middleware) Auth(next http.Handler) http.Handler {
 			)
 			return
 		}
-		ctx := context.WithValue(r.Context(), subjectIDContextKey{}, claims.SubjectID.UUID())
+		ctx := context.WithValue(r.Context(), subjectIDContextKey{}, claims)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

@@ -113,20 +113,20 @@ func (r *AuditRepository) ListByEntity(
 		if a.ActorUserID != nil {
 			x, e := domain.NewUserID(*a.ActorUserID)
 			if e != nil {
-				return nil, "", "", e
+				return nil, "", "", apperror.ErrMapping.At("audit.AuditRepository.ListByEntity").Because(e)
 			}
 			actor = &x
 		}
 		x, e := domain.NewEventID(a.ID)
 		if e != nil {
-			return nil, "", "", e
+			return nil, "", "", apperror.ErrMapping.At("audit.AuditRepository.ListByEntity").Because(e)
 		}
 		if !a.CreatedAt.Valid {
-			return nil, "", "", apperror.ErrMapping
+			return nil, "", "", apperror.ErrMapping.At("audit.AuditRepository.ListByEntity")
 		}
 		ev, e := domain.NewAuditEvent(x, actor, a.Action, a.EntityType, a.EntityID, a.Metadata, a.CreatedAt.Time)
 		if e != nil {
-			return nil, "", "", e
+			return nil, "", "", apperror.ErrMapping.At("audit.AuditRepository.ListByEntity").Because(e)
 		}
 		o = append(o, ev)
 	}

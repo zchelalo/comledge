@@ -199,11 +199,17 @@ verifies that the object exists and that its actual storage size is within the
 configured maximum. The confirmed metadata stores the real object size rather
 than the client-declared size. Listing and download URL generation require
 `article.view`; requesting, confirming, and deleting files additionally require
-`article.edit`. File deletion is soft deletion in PostgreSQL and object deletion
-in storage; a file referenced by any retained version, including a draft, cannot
-be deleted and returns an `article_file_referenced` conflict. Unconfirmed
-uploads older than the configured TTL are marked as errors and removed by the
-cleanup worker.
+`article.edit`. File deletion is soft deletion in PostgreSQL: the request commits
+the deleted state, the audit event, and a scheduled object deletion together, so
+the response never fails because of the object store. The cleanup worker claims
+the pending deletion, removes the object, and records it; a storage failure is
+retried after a cooldown without repeating the audit event. The first attempt
+waits for the signed upload window to elapse, so a PUT URL that was already
+issued cannot recreate the object after it is removed. Download URLs issued
+before the deletion cannot be revoked and stay valid until they expire. A file
+referenced by any retained version, including a draft, cannot be deleted and
+returns an `article_file_referenced` conflict. Unconfirmed uploads older than the
+configured TTL are marked as errors and removed by the cleanup worker.
 
 The upload limit is selected from the persisted classification, never from a
 second client declaration: inline editor images keep the image limit, while

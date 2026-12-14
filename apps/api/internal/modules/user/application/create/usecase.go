@@ -235,7 +235,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		})
 	})
 	if err != nil {
-		middleware.LoggerFrom(ctx).Error("failed to create user", zap.String("stage", "create_user"), zap.Error(err))
+		middleware.LogFailure(
+			middleware.LoggerFrom(ctx),
+			err,
+			"failed to create user",
+			zap.String("stage", "create_user"),
+		)
 		return Result{}, err
 	}
 	return Result{User: user, GeneratedPassword: plainText}, nil

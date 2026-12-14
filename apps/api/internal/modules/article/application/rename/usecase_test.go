@@ -3,15 +3,21 @@ package rename
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
 )
 
 func TestExecuteChangesOnlySlugWithoutVersionMutation(t *testing.T) {
@@ -312,3 +318,94 @@ type fixedClock struct{ now time.Time }
 func (clock fixedClock) Now() time.Time { return clock.now }
 
 func ptr[T any](value T) *T { return &value }
+
+func TestExecuteNoOpLogsDebugWithoutInfo(t *testing.T) {
+	fixture := newFixture(t)
+	useCase := fixture.useCase(t)
+	ctx, observed := renameContextWithLogs(t)
+
+	result, err := useCase.Execute(
+		ctx,
+		Command{
+			ActorID:              fixture.actor.UUID(),
+			ArticleID:            fixture.article.ID().UUID(),
+			Title:                "Old title",
+			Slug:                 "old-slug",
+			BaseVersionID:        ptr(fixture.draft.ID().UUID()),
+			BaseRevision:         ptr(int64(1)),
+			BaseMetadataRevision: ptr(int64(1)),
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Article.ID() != fixture.article.ID() {
+		t.Fatalf("article = %s", result.Article.ID().String())
+	}
+	if fixture.articles.updated || fixture.versions.updated || fixture.versions.created {
+		t.Fatal("a no-op rename must not write")
+	}
+	if fixture.audit.event.Action != "" {
+		t.Fatalf("a no-op rename must not audit: %q", fixture.audit.event.Action)
+	}
+	if entries := observed.FilterMessage("article identity updated").All(); len(entries) != 0 {
+		t.Fatalf("a no-op must not emit an Info success log: %v", entries)
+	}
+	entries := observed.FilterMessage("article rename was a no-op").All()
+	if len(entries) != 1 {
+		t.Fatalf("no-op logs = %d, want 1: %v", len(entries), entries)
+	}
+	if entries[0].Level != zapcore.DebugLevel {
+		t.Fatalf("no-op level = %v", entries[0].Level)
+	}
+	if entries[0].ContextMap()["stage"] != "rename_article_noop" {
+		t.Fatalf("no-op fields = %v", entries[0].ContextMap())
+	}
+}
+
+func TestExecuteChangeLogsInfoWithoutNoOp(t *testing.T) {
+	fixture := newFixture(t)
+	useCase := fixture.useCase(t)
+	ctx, observed := renameContextWithLogs(t)
+
+	if _, err := useCase.Execute(
+		ctx,
+		Command{
+			ActorID:              fixture.actor.UUID(),
+			ArticleID:            fixture.article.ID().UUID(),
+			Title:                "Old title",
+			Slug:                 "new-slug",
+			BaseVersionID:        ptr(fixture.draft.ID().UUID()),
+			BaseRevision:         ptr(int64(1)),
+			BaseMetadataRevision: ptr(int64(1)),
+		},
+	); err != nil {
+		t.Fatal(err)
+	}
+	if entries := observed.FilterMessage("article rename was a no-op").All(); len(entries) != 0 {
+		t.Fatalf("a real change must not log a no-op: %v", entries)
+	}
+	entries := observed.FilterMessage("article identity updated").All()
+	if len(entries) != 1 {
+		t.Fatalf("success logs = %d, want 1: %v", len(entries), entries)
+	}
+	if entries[0].Level != zapcore.InfoLevel {
+		t.Fatalf("success level = %v", entries[0].Level)
+	}
+}
+
+func renameContextWithLogs(t *testing.T) (context.Context, *observer.ObservedLogs) {
+	t.Helper()
+	core, observed := observer.New(zapcore.DebugLevel)
+	var ctx context.Context
+	capture := middleware.New(zap.New(core), "").InjectLogger(
+		http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			ctx = r.Context()
+		}),
+	)
+	capture.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	if ctx == nil {
+		t.Fatal("logger context was not captured")
+	}
+	return ctx, observed
+}

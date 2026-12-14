@@ -123,6 +123,8 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	}
 
 	entityID := userID.UUID()
+	mutated := false
+
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		if containsSystemAdmin {
 			if err := uc.superadmin.Lock(ctx); err != nil {
@@ -141,6 +143,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 				return err
 			}
 			if changed {
+				mutated = true
 				err = uc.audit.Append(
 					ctx,
 					ports.AuditEvent{
@@ -160,7 +163,26 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		return nil
 	})
 	if err != nil {
-		middleware.LoggerFrom(ctx).Error("failed to set permission batch", zap.Error(err))
+		middleware.LogFailure(
+			middleware.LoggerFrom(ctx),
+			err,
+			"failed to set permission batch",
+			zap.String("stage", "set_permission_batch"),
+		)
+		return err
 	}
-	return err
+	if !mutated {
+		middleware.LoggerFrom(ctx).Debug(
+			"permission batch was a no-op",
+			zap.String("stage", "set_permission_batch_noop"),
+			zap.String("user_id", userID.String()),
+		)
+		return nil
+	}
+	middleware.LoggerFrom(ctx).Info(
+		"permission batch applied",
+		zap.String("stage", "set_permission_batch_complete"),
+		zap.String("user_id", userID.String()),
+	)
+	return nil
 }

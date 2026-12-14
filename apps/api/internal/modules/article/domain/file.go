@@ -21,6 +21,19 @@ type ArticleFile struct {
 	updatedAt       time.Time
 	deletedAt       *time.Time
 	inlineImage     bool
+	// storageDeleteAfter schedules the object deletion (or records the claim
+	// deadline) performed by the cleanup worker. storageDeletedAt records a
+	// completed object removal.
+	storageDeleteAfter *time.Time
+	storageDeletedAt   *time.Time
+}
+
+// StorageDeletionCandidate is a pending object deletion awaiting the cleanup
+// worker.
+type StorageDeletionCandidate struct {
+	ID          ArticleFileID
+	StoragePath string
+	DeleteAfter time.Time
 }
 
 func NewArticleFile(
@@ -66,6 +79,8 @@ func RehydrateArticleFile(
 	updatedAt time.Time,
 	deletedAt *time.Time,
 	inlineImage bool,
+	storageDeleteAfter *time.Time,
+	storageDeletedAt *time.Time,
 ) ArticleFile {
 	return ArticleFile{
 		id:              id,
@@ -82,6 +97,9 @@ func RehydrateArticleFile(
 		updatedAt:       updatedAt,
 		deletedAt:       deletedAt,
 		inlineImage:     inlineImage,
+
+		storageDeleteAfter: storageDeleteAfter,
+		storageDeletedAt:   storageDeletedAt,
 	}
 }
 
@@ -154,5 +172,21 @@ func (file *ArticleFile) SoftDelete(now time.Time) bool {
 		return false
 	}
 	file.status, file.deletedAt, file.updatedAt = enums.ArticleFileStatusDeleted, &now, now
+	return true
+}
+
+func (file ArticleFile) StorageDeleteAfter() *time.Time { return file.storageDeleteAfter }
+
+func (file ArticleFile) StorageDeletedAt() *time.Time { return file.storageDeletedAt }
+
+// ScheduleStorageDeletion queues the object removal of an already soft-deleted
+// file. The object is deleted only after deleteAfter so a signed upload URL that
+// was already issued cannot recreate the object after the removal.
+func (file *ArticleFile) ScheduleStorageDeletion(deleteAfter, now time.Time) bool {
+	if file.deletedAt == nil || file.storageDeleteAfter != nil || file.storageDeletedAt != nil {
+		return false
+	}
+	at := deleteAfter.UTC()
+	file.storageDeleteAfter, file.updatedAt = &at, now
 	return true
 }
