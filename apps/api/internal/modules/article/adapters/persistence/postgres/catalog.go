@@ -8,7 +8,7 @@ import (
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 )
@@ -35,7 +35,7 @@ type catalogQueries interface {
 type CatalogRepository struct{ q catalogQueries }
 
 func NewCatalogRepository(db articledb.DBTX) *CatalogRepository {
-	return &CatalogRepository{q: articledb.New(tx.NewContextDBTX(db))}
+	return &CatalogRepository{q: articledb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.CatalogStore = (*CatalogRepository)(nil)

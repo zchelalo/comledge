@@ -11,7 +11,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/db/sqlc/auth"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 )
 
@@ -27,7 +27,7 @@ type credentialQueries interface {
 type CredentialRepository struct{ q credentialQueries }
 
 func NewCredentialRepository(db authdb.DBTX) *CredentialRepository {
-	return &CredentialRepository{q: authdb.New(tx.NewContextDBTX(db))}
+	return &CredentialRepository{q: authdb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.CredentialStore = (*CredentialRepository)(nil)

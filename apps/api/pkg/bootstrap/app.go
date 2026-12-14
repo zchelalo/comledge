@@ -15,6 +15,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
 	sharedstorage "github.com/zchelalo/comledge/apps/api/internal/shared/storage"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"go.uber.org/zap"
 )
 
@@ -63,7 +64,7 @@ func InitApp(log *zap.Logger, cfg Config) (*App, error) {
 		db:           db,
 		clock:        clock.SystemClock{},
 		ids:          idgen.UUIDGenerator{},
-		transactions: tx.NewPostgresManager(db),
+		transactions: txpostgres.NewPostgresManager(db),
 		storage:      storage,
 	}
 	authHandler, verifier := wireAuth(deps, keys, cfg)

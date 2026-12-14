@@ -10,7 +10,7 @@ import (
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 )
 
@@ -34,7 +34,7 @@ type grantQueries interface {
 type GrantRepository struct{ q grantQueries }
 
 func NewGrantRepository(db userdb.DBTX) *GrantRepository {
-	return &GrantRepository{q: userdb.New(tx.NewContextDBTX(db))}
+	return &GrantRepository{q: userdb.New(txpostgres.NewContextDBTX(db))}
 }
 
 func (r *GrantRepository) GlobalRules(ctx context.Context, userID domain.UserID) (ports.AuthorizationGrants, error) {

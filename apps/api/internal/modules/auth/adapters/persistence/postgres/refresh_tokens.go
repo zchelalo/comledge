@@ -11,7 +11,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/db/sqlc/auth"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 )
 
@@ -26,7 +26,7 @@ type refreshTokenQueries interface {
 type RefreshTokenRepository struct{ q refreshTokenQueries }
 
 func NewRefreshTokenRepository(db authdb.DBTX) *RefreshTokenRepository {
-	return &RefreshTokenRepository{q: authdb.New(tx.NewContextDBTX(db))}
+	return &RefreshTokenRepository{q: authdb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.RefreshTokenStore = (*RefreshTokenRepository)(nil)

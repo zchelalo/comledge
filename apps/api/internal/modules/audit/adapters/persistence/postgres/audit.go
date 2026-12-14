@@ -10,7 +10,7 @@ import (
 	auditdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/audit"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/audit/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/audit/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 )
@@ -29,7 +29,7 @@ type auditQueries interface {
 type AuditRepository struct{ q auditQueries }
 
 func NewAuditRepository(db auditdb.DBTX) *AuditRepository {
-	return &AuditRepository{q: auditdb.New(tx.NewContextDBTX(db))}
+	return &AuditRepository{q: auditdb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.AuditStore = (*AuditRepository)(nil)

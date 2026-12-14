@@ -12,7 +12,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/crypto/password"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 )
 
 // NewFirstAdminProvisioner composes the initial-superadmin use case from the
@@ -26,7 +26,7 @@ func NewFirstAdminProvisioner(db *pgxpool.Pool) *firstadmin.Provisioner {
 		grants,
 		grants,
 		firstAdminAudit{store: auditpg.NewAuditRepository(db)},
-		tx.NewPostgresManager(db),
+		txpostgres.NewPostgresManager(db),
 		password.NewBcryptHasher(12),
 		idgen.UUIDGenerator{},
 		clock.SystemClock{},

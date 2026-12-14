@@ -16,7 +16,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/adapters/persistence/postgres"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 )
 
 // This test runs only against a disposable, already migrated PostgreSQL database
@@ -263,7 +263,7 @@ func TestExecuteSerializesConcurrentParentChanges(t *testing.T) {
 	seed := seedSectionTrees(t, ctx, pool)
 
 	repository := postgres.NewSectionRepository(pool)
-	manager := tx.NewPostgresManager(pool)
+	manager := txpostgres.NewPostgresManager(pool)
 	ready := make(chan struct{}, 2)
 	release := make(chan struct{})
 

@@ -7,7 +7,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 )
@@ -33,7 +33,7 @@ type directoryQueries interface {
 type DirectoryRepository struct{ queries directoryQueries }
 
 func NewDirectoryRepository(db articledb.DBTX) *DirectoryRepository {
-	return &DirectoryRepository{queries: articledb.New(tx.NewContextDBTX(db))}
+	return &DirectoryRepository{queries: articledb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.DirectoryStore = (*DirectoryRepository)(nil)
