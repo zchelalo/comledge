@@ -54,9 +54,7 @@ jobs:
           terraform -chdir=infra/lightsail init -backend=false
           terraform -chdir=infra/lightsail fmt -check -recursive
           terraform -chdir=infra/lightsail validate
-          bash -n infra/lightsail/scripts/bootstrap-instance.sh
-          bash -n infra/lightsail/runtime/scripts/deploy-release.sh
-          bash -n infra/lightsail/runtime/scripts/restore-postgres.sh
+          pnpm nx run infra:lint
       - name: Validate affected projects
         if: steps.base.outputs.sha != ''
         run: pnpm nx affected -t lint,typecheck,build,test --base=${{ steps.base.outputs.sha }} --head=${{ github.sha }}
@@ -83,9 +81,17 @@ jobs:
       COMLEDGE_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/comledge_test?sslmode=disable
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
       - uses: actions/setup-go@v5
         with:
           go-version: 1.27.1
+      - run: pnpm install --frozen-lockfile
       - name: Apply migrations
         run: |
           go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3
@@ -94,5 +100,4 @@ jobs:
             -database "$COMLEDGE_TEST_DATABASE_URL" \
             up
       - name: Run API integration tests
-        working-directory: apps/api
-        run: CGO_ENABLED=1 go test -race -count=1 -tags integration ./...
+        run: pnpm nx run api:test-integration
