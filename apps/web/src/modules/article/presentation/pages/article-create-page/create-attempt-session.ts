@@ -101,3 +101,25 @@ export function clearStoredAttempt({
     // A storage failure must not block finishing a verified creation.
   }
 }
+
+// A recovered session replays the stored POST only: no local files survive a
+// reload, so the snapshot is cleared instead of trying to upload missing images.
+export function restoreAttemptSession({
+  actorId,
+  session,
+  storage,
+}: {
+  actorId: string
+  session: CreateAttemptSession
+  storage: Storage
+}): boolean {
+  const stored = readStoredAttempt({ actorId, storage })
+  if (!stored) return false
+  session.idempotencyKey = stored.idempotencyKey
+  session.input = stored.input
+  session.created = stored.created
+  session.uploaded = stored.uploaded
+  session.contentSaved = stored.contentSaved
+  session.snapshot = null
+  return true
+}
