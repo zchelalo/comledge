@@ -57,7 +57,9 @@ directory and outputs.
 | `web-e2e` | `e2e` |
 | `infra` | `test`, `lint` |
 
-`api:lint` runs `gofmt` and `go vet`. `api:test` runs the unit suite and skips
+`api:build` produces both `comledge-api` and `comledge-bootstrap-admin`; deploys
+reuse that target instead of compiling the admin binary themselves. `api:lint`
+runs `gofmt` and `go vet`. `api:test` runs the unit suite and skips
 integration tests through the `integration` build tag. `api:test-integration`
 requires `COMLEDGE_TEST_DATABASE_URL`, runs with `-count=1`, and is never
 cached: a missing database must fail instead of passing a skipped suite.

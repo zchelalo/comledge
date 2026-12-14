@@ -43,12 +43,16 @@
     "build": {
       "executor": "nx:run-commands",
       "inputs": ["production", "^production", {"runtime": "go version"}],
-      "options": {"command": "mkdir -p bin && go build -buildvcs=false -o bin/comledge-api ./cmd", "cwd": "apps/api"},
+      "options": {"command": "mkdir -p bin && go build -buildvcs=false -o bin/comledge-api ./cmd && go build -buildvcs=false -o bin/comledge-bootstrap-admin ./cmd/bootstrap-admin", "cwd": "apps/api"},
       "outputs": ["{projectRoot}/bin"]
     },
     "sqlc": {
       "executor": "nx:run-commands",
-      "inputs": ["default", {"runtime": "go version"}],
+      "inputs": [
+        "default",
+        "!{projectRoot}/internal/db/sqlc/**",
+        {"runtime": "go version"}
+      ],
       "options": {"command": "go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate", "cwd": "apps/api"},
       "outputs": ["{projectRoot}/internal/db/sqlc"]
     },
