@@ -1,19 +1,14 @@
 package v1
 
 import (
-	"errors"
 	"net/http"
-	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/createlevel"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletelevel"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getlevel"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getlevelbykey"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listlevels"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/updatelevel"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/pkg/meta"
 	"github.com/zchelalo/comledge/apps/api/pkg/response"
 )
@@ -59,21 +54,10 @@ func (handler *Handler) GetLevelHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	raw := r.PathValue("id")
-	var result domain.ArticleLevel
-	var err error
-	if id, parseErr := uuid.Parse(raw); parseErr == nil {
-		result, err = handler.GetLevel.Execute(r.Context(), getlevel.Command{ActorID: actorID, LevelID: id})
-		if err != nil && !errors.Is(err, ports.ErrArticleLevelNotFound) {
-			response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
-			return
-		}
-	}
-	if err != nil || result.ID().UUID() == uuid.Nil() {
-		result, err = handler.GetLevelByKey.Execute(
-			r.Context(),
-			getlevelbykey.Command{ActorID: actorID, Key: raw},
-		)
-	}
+	result, err := handler.GetLevel.Execute(
+		r.Context(),
+		getlevel.Command{ActorID: actorID, Identifier: raw},
+	)
 	if err != nil {
 		response.WriteAppError(w, err, middleware.RequestIDFrom(r.Context()))
 		return

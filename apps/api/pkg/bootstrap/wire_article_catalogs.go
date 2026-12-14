@@ -9,11 +9,8 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletesection"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/deletetype"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getlevel"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getlevelbykey"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsection"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/getsectionbyslug"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/gettype"
-	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/gettypebykey"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listallsections"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticleacl"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listarticlelevelacl"
@@ -37,7 +34,6 @@ func wireArticleCatalogUseCases(useCases *articlehttp.UseCases, w articleWiring)
 		w.deps.clock,
 	)
 	useCases.GetType = gettype.New(w.catalog, w.authorizer)
-	useCases.GetTypeByKey = gettypebykey.New(w.catalog, w.authorizer)
 	useCases.ListTypes = listtypes.New(w.catalog, w.authorizer)
 	useCases.UpdateType = updatetype.New(
 		w.catalog,
@@ -62,7 +58,6 @@ func wireArticleCatalogUseCases(useCases *articlehttp.UseCases, w articleWiring)
 		w.deps.clock,
 	)
 	useCases.GetLevel = getlevel.New(w.catalog, w.authorizer)
-	useCases.GetLevelByKey = getlevelbykey.New(w.catalog, w.authorizer)
 	useCases.ListLevels = listlevels.New(w.catalog, w.authorizer)
 	useCases.UpdateLevel = updatelevel.New(
 		w.catalog,
@@ -87,10 +82,6 @@ func wireArticleCatalogUseCases(useCases *articlehttp.UseCases, w articleWiring)
 		w.deps.clock,
 	)
 	useCases.GetSection = getsection.New(w.sections, w.authorizer)
-	useCases.GetSectionBySlug = getsectionbyslug.New(
-		w.sections,
-		w.authorizer,
-	)
 	useCases.ListAllSections = listallsections.New(
 		w.sections,
 		w.authorizer,
