@@ -8,12 +8,14 @@
     "users": {
       "title": "Users",
       "description": "Choose a person to configure their access.",
-      "search": "Search users"
+      "search": "Search users",
+      "empty": "No users found."
     },
     "roles": {
       "title": "Roles",
       "description": "Choose a role to configure its access.",
-      "search": "Search roles"
+      "search": "Search roles",
+      "empty": "No roles found."
     },
     "permissions": {
       "title": "Permissions",
@@ -21,8 +23,12 @@
       "selectPrincipal": "Select a user or role to edit permissions.",
       "search": "Search permissions",
       "pagination": "Permission pages",
-      "empty": "No permissions for this scope."
+      "empty": "No permissions for this scope.",
+      "loadFailed": "Permissions could not be loaded."
     },
+    "loading": "Loading current access…",
+    "loadFailed": "The current access could not be loaded.",
+    "retry": "Retry",
     "allow": "Allow",
     "deny": "Deny",
     "unset": "Unset",

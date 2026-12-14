@@ -129,7 +129,7 @@ export function ArticleActions({
           {canRename ? (
             <button
               type='button'
-              disabled={Boolean(renameDisabledReason)}
+              disabled={busy || Boolean(renameDisabledReason)}
               title={renameDisabledReason}
               onClick={onRename}
             >
@@ -137,12 +137,12 @@ export function ArticleActions({
             </button>
           ) : null}
           {canAttachFile ? (
-            <button type='button' onClick={onAttachFile}>
+            <button type='button' disabled={busy} onClick={onAttachFile}>
               <Paperclip /> {t('articles.actions.attachFile')}
             </button>
           ) : null}
           {canAttachLink ? (
-            <button type='button' onClick={onAttachLink}>
+            <button type='button' disabled={busy} onClick={onAttachLink}>
               <Link2 /> {t('articles.actions.attachLink')}
             </button>
           ) : null}
@@ -150,6 +150,7 @@ export function ArticleActions({
             <>
               <button
                 type='button'
+                disabled={pendingExport}
                 onClick={() => downloadMarkdownArticle(slug, title, markdown)}
               >
                 <Download /> {t('articles.export.markdown')}
@@ -180,12 +181,16 @@ export function ArticleActions({
             </button>
           ) : null}
           {onImport ? (
-            <button type='button' onClick={onImport}>
+            <button type='button' disabled={busy} onClick={onImport}>
               <FileUp /> {t('articles.import.action')}
             </button>
           ) : null}
           {can.archive ? (
-            <button type='button' onClick={() => setConfirm('archive')}>
+            <button
+              type='button'
+              disabled={busy}
+              onClick={() => setConfirm('archive')}
+            >
               <Archive /> {t('articles.actions.archive')}
             </button>
           ) : null}
@@ -193,13 +198,18 @@ export function ArticleActions({
             <button
               className={styles.dangerAction}
               type='button'
+              disabled={busy}
               onClick={() => setConfirm('delete')}
             >
               <Trash2 /> {t('articles.actions.delete')}
             </button>
           ) : null}
           {can.reassign ? (
-            <button type='button' onClick={() => setOwnerOpen(true)}>
+            <button
+              type='button'
+              disabled={busy}
+              onClick={() => setOwnerOpen(true)}
+            >
               <UserRoundCog /> {t('articles.actions.reassignOwner')}
             </button>
           ) : null}

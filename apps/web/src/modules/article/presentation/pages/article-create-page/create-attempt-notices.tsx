@@ -6,6 +6,7 @@ import styles from '@/modules/article/presentation/pages/article-create-page/art
 
 export function CreateAttemptNotices({
   cleanupWarning,
+  inFlight,
   manualCheck,
   onCheckArticles,
   onLeavePartial,
@@ -15,6 +16,7 @@ export function CreateAttemptNotices({
   uncertain,
 }: {
   cleanupWarning: boolean
+  inFlight: boolean
   manualCheck: boolean
   onCheckArticles: () => void
   onLeavePartial: () => void
@@ -29,7 +31,11 @@ export function CreateAttemptNotices({
       {partial ? (
         <div className={styles.notice} role='alert'>
           <Text>{t('articles.create.partial')}</Text>
-          <Button appearance='outlined' onClick={onLeavePartial}>
+          <Button
+            appearance='outlined'
+            disabled={inFlight}
+            onClick={onLeavePartial}
+          >
             {t('articles.create.continueWithoutImages')}
           </Button>
         </div>
@@ -42,7 +48,11 @@ export function CreateAttemptNotices({
       {resultUnavailable ? (
         <div className={styles.notice} role='alert'>
           <Text>{t('articles.create.resultUnavailable')}</Text>
-          <Button appearance='outlined' onClick={onCheckArticles}>
+          <Button
+            appearance='outlined'
+            disabled={inFlight}
+            onClick={onCheckArticles}
+          >
             {t('articles.create.resultUnavailableAction')}
           </Button>
         </div>
@@ -50,7 +60,11 @@ export function CreateAttemptNotices({
       {manualCheck ? (
         <div className={styles.notice} role='alert'>
           <Text>{t('articles.create.manualCheck')}</Text>
-          <Button appearance='outlined' onClick={onCheckArticles}>
+          <Button
+            appearance='outlined'
+            disabled={inFlight}
+            onClick={onCheckArticles}
+          >
             {t('articles.create.manualCheckAction')}
           </Button>
         </div>

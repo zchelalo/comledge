@@ -39,16 +39,18 @@ export function RoleEditPage() {
   const [confirm, setConfirm] = useState(false)
   const [confirmationName, setConfirmationName] = useState('')
 
-  useEffect(
-    () =>
-      setEffects(
-        Object.fromEntries(
-          permissions.data?.map((item) => [item.permissionId, item.effect]) ??
-            [],
-        ),
+  // Never hydrate from an undefined read: an empty map would look like "no
+  // permissions" and the editor would write over the real grant set.
+  useEffect(() => {
+    if (!permissions.data) return
+    setEffects(
+      Object.fromEntries(
+        permissions.data.map((item) => [item.permissionId, item.effect]),
       ),
-    [permissions.data],
-  )
+    )
+  }, [permissions.data])
+
+  const permissionsReady = !permissions.isLoading && !permissions.isError
 
   const values = useMemo<RoleInput | undefined>(
     () =>
@@ -70,6 +72,8 @@ export function RoleEditPage() {
     permissionId: string,
     effect: PermissionEffect | 'unset',
   ) => {
+    if (!permissionsReady) return
+    const previous = effects[permissionId]
     setEffects((current) => ({
       ...current,
       [permissionId]: effect === 'unset' ? undefined : effect,
@@ -78,8 +82,14 @@ export function RoleEditPage() {
       await assign.mutateAsync({ effect, permissionId })
       toast.success(t('roles.feedback.accessUpdated'))
     } catch (error) {
-      await permissions.refetch()
+      // Restore the last confirmed effect; the refetch reconciles with the
+      // server if the write actually reached it.
+      setEffects((current) => ({
+        ...current,
+        [permissionId]: previous,
+      }))
       toast.error(t(roleErrorMessageKey(error)))
+      await permissions.refetch()
     }
   }
   const save = async (input: RoleInput) => {
@@ -149,11 +159,25 @@ export function RoleEditPage() {
           />
         </section>
         <section className={styles.section}>
-          <RolePermissionEditor
-            disabled={assign.isPending}
-            effects={effects}
-            onChange={(id, effect) => void changePermission(id, effect)}
-          />
+          {permissions.isLoading ? (
+            <Text role='status'>{t('roles.permissions.loading')}</Text>
+          ) : permissions.isError ? (
+            <div role='alert'>
+              <Text>{t('roles.permissions.loadFailed')}</Text>
+              <Button
+                appearance='outlined'
+                onClick={() => void permissions.refetch()}
+              >
+                {t('roles.actions.retry')}
+              </Button>
+            </div>
+          ) : (
+            <RolePermissionEditor
+              disabled={assign.isPending}
+              effects={effects}
+              onChange={(id, effect) => void changePermission(id, effect)}
+            />
+          )}
         </section>
         <section className={styles.danger}>
           <div className={styles.dangerContent}>

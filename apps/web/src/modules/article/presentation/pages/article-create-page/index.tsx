@@ -26,6 +26,7 @@ export function ArticleCreatePage() {
   const [hasOpenedForm, setHasOpenedForm] = useState(false)
   const {
     cleanupWarning,
+    inFlight,
     leavePartial,
     manualCheck,
     partial,
@@ -125,7 +126,7 @@ export function ArticleCreatePage() {
             <RowActionsMenu label={t('articles.actions.more')}>
               <button
                 type='button'
-                disabled={locked}
+                disabled={locked || inFlight}
                 onClick={() => formRef.current?.openImport()}
               >
                 <FileUp /> {t('articles.import.action')}
@@ -137,6 +138,7 @@ export function ArticleCreatePage() {
       <section className={styles.content}>
         <CreateAttemptNotices
           cleanupWarning={cleanupWarning}
+          inFlight={inFlight}
           manualCheck={manualCheck}
           onCheckArticles={checkArticles}
           onLeavePartial={() => void leavePartial()}
@@ -162,7 +164,7 @@ export function ArticleCreatePage() {
           ref={formRef}
           onSubmit={save}
           onRetry={() => void runSave()}
-          pending={pending}
+          pending={pending || inFlight}
           availabilityConfirmed={available}
           locked={locked}
           retrying={locked}

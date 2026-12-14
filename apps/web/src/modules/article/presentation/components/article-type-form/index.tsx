@@ -67,6 +67,7 @@ export function ArticleTypeForm({
           {t('articleTypes.form.key')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-key`}
           maxLength={50}
           error={Boolean(form.formState.errors.key)}
@@ -78,6 +79,7 @@ export function ArticleTypeForm({
           {t('articleTypes.form.name')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-name`}
           maxLength={100}
           error={Boolean(form.formState.errors.name)}
@@ -89,6 +91,7 @@ export function ArticleTypeForm({
           {t('articleTypes.form.description')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-description`}
           {...form.register('description')}
         />
@@ -96,18 +99,21 @@ export function ArticleTypeForm({
       <fieldset className={styles.flags}>
         <legend>{t('articleTypes.form.behavior')}</legend>
         <CheckboxField
+          disabled={pending}
           id={`${formId}-owner-edit`}
           label={t('articleTypes.form.ownerCanEdit')}
           description={t('articleTypes.form.ownerCanEditHelp')}
           {...form.register('ownerCanEdit')}
         />
         <CheckboxField
+          disabled={pending}
           id={`${formId}-owner-permissions`}
           label={t('articleTypes.form.ownerCanManagePermissions')}
           description={t('articleTypes.form.ownerCanManagePermissionsHelp')}
           {...form.register('ownerCanManagePermissions')}
         />
         <CheckboxField
+          disabled={pending}
           id={`${formId}-requires-publication`}
           label={t('articleTypes.form.requiresPublication')}
           description={t('articleTypes.form.requiresPublicationHelp')}

@@ -63,7 +63,12 @@ export function ArticleTypeCreatePage() {
   }
   return (
     <main className={styles.root}>
-      <button type='button' className={styles.back} onClick={back}>
+      <button
+        type='button'
+        className={styles.back}
+        disabled={submitting}
+        onClick={back}
+      >
         <ArrowLeft /> {t('articleTypes.actions.back')}
       </button>
       <PageHeader
@@ -79,9 +84,10 @@ export function ArticleTypeCreatePage() {
             formId='create-article-type'
             hideSubmit
             onSubmit={submit}
+            pending={submitting}
           />
         </section>
-        <section className={styles.section}>
+        <section className={styles.section} inert={submitting || undefined}>
           <CatalogACLEditor
             draft={draft}
             kind='article-types'
@@ -90,7 +96,7 @@ export function ArticleTypeCreatePage() {
           />
         </section>
         <footer className={styles.footer}>
-          <Button appearance='outlined' onClick={back}>
+          <Button appearance='outlined' disabled={submitting} onClick={back}>
             {t('articleTypes.actions.cancel')}
           </Button>
           <Button

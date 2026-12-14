@@ -8,12 +8,14 @@
     "users": {
       "title": "Usuarios",
       "description": "Elige una persona para configurar su acceso.",
-      "search": "Buscar usuarios"
+      "search": "Buscar usuarios",
+      "empty": "No se encontraron usuarios."
     },
     "roles": {
       "title": "Roles",
       "description": "Elige un rol para configurar su acceso.",
-      "search": "Buscar roles"
+      "search": "Buscar roles",
+      "empty": "No se encontraron roles."
     },
     "permissions": {
       "title": "Permisos",
@@ -21,8 +23,12 @@
       "selectPrincipal": "Selecciona un usuario o rol para editar sus permisos.",
       "search": "Buscar permisos",
       "pagination": "Páginas de permisos",
-      "empty": "No hay permisos para este alcance."
+      "empty": "No hay permisos para este alcance.",
+      "loadFailed": "No se pudieron cargar los permisos."
     },
+    "loading": "Cargando el acceso actual…",
+    "loadFailed": "No se pudo cargar el acceso actual.",
+    "retry": "Reintentar",
     "allow": "Permitir",
     "deny": "Denegar",
     "unset": "Sin establecer",

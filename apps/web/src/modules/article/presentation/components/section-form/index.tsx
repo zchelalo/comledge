@@ -110,6 +110,7 @@ export function SectionForm({
           {t('sections.form.name')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-name`}
           maxLength={100}
           error={Boolean(form.formState.errors.name)}
@@ -121,6 +122,7 @@ export function SectionForm({
           {t('sections.form.slug')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-slug`}
           maxLength={100}
           error={Boolean(form.formState.errors.slug)}
@@ -132,6 +134,7 @@ export function SectionForm({
           {t('sections.form.sortOrder')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-sort-order`}
           type='number'
           error={Boolean(form.formState.errors.sortOrder)}
@@ -143,6 +146,7 @@ export function SectionForm({
           {t('sections.form.parent')}
         </Label>
         <Select
+          disabled={pending}
           id={`${formId}-parent`}
           aria-label={t('sections.form.parent')}
           placeholder={t('sections.form.noParent')}
@@ -176,6 +180,7 @@ export function SectionForm({
           {t('sections.form.description')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-description`}
           {...form.register('description')}
         />

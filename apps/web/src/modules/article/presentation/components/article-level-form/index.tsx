@@ -62,6 +62,7 @@ export function ArticleLevelForm({
           {t('articleLevels.form.key')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-key`}
           maxLength={50}
           error={Boolean(form.formState.errors.key)}
@@ -73,6 +74,7 @@ export function ArticleLevelForm({
           {t('articleLevels.form.name')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-name`}
           maxLength={100}
           error={Boolean(form.formState.errors.name)}
@@ -84,6 +86,7 @@ export function ArticleLevelForm({
           {t('articleLevels.form.sortOrder')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-sort`}
           type='number'
           error={Boolean(form.formState.errors.sortOrder)}
@@ -95,6 +98,7 @@ export function ArticleLevelForm({
           {t('articleLevels.form.description')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-description`}
           {...form.register('description')}
         />
