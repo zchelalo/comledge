@@ -74,7 +74,16 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 
 vi.mock('@/modules/article/application/files', () => ({
+  ArticleFileUploadError: class extends Error {},
   getArticleFile: vi.fn(),
+  useDeleteArticleFileMutation: () => ({
+    isPending: false,
+    mutateAsync: vi.fn(),
+  }),
+  useUploadArticleFileMutation: () => ({
+    isPending: false,
+    mutateAsync: vi.fn(),
+  }),
   resolveArticleFileUrl: vi.fn(),
   uploadArticleImage: vi.fn(),
 }))

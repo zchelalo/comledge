@@ -1,10 +1,9 @@
 import type { TFunction } from 'i18next'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
-  completeArticleFileUpload,
-  confirmArticleFileUpload,
-  deleteArticleFile,
-  requestArticleFileUpload,
+  ArticleFileUploadError,
+  useDeleteArticleFileMutation,
+  useUploadArticleFileMutation,
 } from '@/modules/article/application/files'
 import type { ArticleFile } from '@/modules/article/domain/types'
 import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
@@ -14,7 +13,6 @@ import {
   validateAttachment,
 } from '@/modules/article/presentation/utils/attachments'
 import { downloadArticleAttachment } from '@/modules/article/presentation/utils/download'
-import { ApiError } from '@/shared/http/api-error'
 import { toast } from '@/shared/utils/toast'
 
 export type PendingUpload = {
@@ -26,46 +24,51 @@ export function useAttachmentActions({
   articleId,
   maxAttachmentBytes,
   maxLabel,
-  onChanged,
   t,
 }: {
   articleId: string
   maxAttachmentBytes: number
   maxLabel: string
-  onChanged: () => Promise<unknown>
   t: TFunction
 }) {
+  const uploadMutation = useUploadArticleFileMutation(articleId)
+  const deleteMutation = useDeleteArticleFileMutation(articleId)
+  const uploadGuard = useRef(false)
+  const deleteGuard = useRef(false)
   const [failure, setFailure] = useState<AttachmentFailure | null>(null)
   const [pending, setPending] = useState<PendingUpload | null>(null)
-  const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [fileToDelete, setFileToDelete] = useState<ArticleFile | null>(null)
-  const [deletingFile, setDeletingFile] = useState(false)
 
-  const completeUpload = async () => {
-    await onChanged()
-    setPending(null)
+  const runUpload = async (file: File, uploadId?: string) => {
+    if (uploadGuard.current) return
+    uploadGuard.current = true
     setFailure(null)
     setUploadError(null)
-    toast.success(t('articles.resources.files.uploaded'))
+    setPending({ file, uploadId })
+    try {
+      await uploadMutation.mutateAsync({
+        file,
+        mimeType: attachmentMimeType(file),
+        uploadId,
+      })
+      setPending(null)
+      setFailure(null)
+      setUploadError(null)
+      toast.success(t('articles.resources.files.uploaded'))
+    } catch (error) {
+      const nextUploadId =
+        error instanceof ArticleFileUploadError ? error.uploadId : uploadId
+      setPending({ file, uploadId: nextUploadId })
+      setUploadError(t(articleErrorMessageKey(error)))
+    } finally {
+      uploadGuard.current = false
+    }
   }
 
-  const createUpload = async (file: File) => {
-    setPending({ file })
-    const mimeType = attachmentMimeType(file)
-    const upload = await requestArticleFileUpload(articleId, {
-      inlineImage: false,
-      mimeType: mimeType,
-      originalName: file.name,
-      sizeBytes: file.size,
-    })
-    setPending({ file, uploadId: upload.id })
-    await completeArticleFileUpload(articleId, upload, file, mimeType)
-    await completeUpload()
-  }
-
-  const startUpload = async (file: File) => {
+  const selectFile = (file: File) => {
+    if (uploadGuard.current || pending) return
     const invalid = validateAttachment(file, maxAttachmentBytes)
     if (invalid) {
       setFailure(invalid)
@@ -73,52 +76,12 @@ export function useAttachmentActions({
       setUploadError(null)
       return
     }
-    setFailure(null)
-    setUploadError(null)
-    setPending({ file })
-    setUploading(true)
-    try {
-      await createUpload(file)
-    } catch (error) {
-      setUploadError(t(articleErrorMessageKey(error)))
-    } finally {
-      setUploading(false)
-    }
+    void runUpload(file)
   }
 
-  const retryUpload = async () => {
-    if (!pending || uploading) return
-    setUploading(true)
-    setUploadError(null)
-    try {
-      if (pending.uploadId) {
-        try {
-          await confirmArticleFileUpload(articleId, pending.uploadId)
-          await completeUpload()
-          return
-        } catch (error) {
-          if (
-            !(error instanceof ApiError) ||
-            (error.code !== 'article_file_not_ready' &&
-              error.code !== 'article_file_not_found')
-          ) {
-            throw error
-          }
-          if (error.code === 'article_file_not_ready') {
-            await confirmArticleFileUpload(
-              articleId,
-              pending.uploadId,
-              'error',
-            ).catch(() => undefined)
-          }
-        }
-      }
-      await createUpload(pending.file)
-    } catch (error) {
-      setUploadError(t(articleErrorMessageKey(error)))
-    } finally {
-      setUploading(false)
-    }
+  const retryUpload = () => {
+    if (!pending || uploadGuard.current) return
+    void runUpload(pending.file, pending.uploadId)
   }
 
   const download = async (file: ArticleFile) => {
@@ -133,17 +96,16 @@ export function useAttachmentActions({
   }
 
   const confirmFileDelete = async () => {
-    if (!fileToDelete) return
-    setDeletingFile(true)
+    if (!fileToDelete || deleteGuard.current) return
+    deleteGuard.current = true
     try {
-      await deleteArticleFile(articleId, fileToDelete.id)
-      await onChanged()
+      await deleteMutation.mutateAsync(fileToDelete.id)
       toast.success(t('articles.resources.files.deleted'))
       setFileToDelete(null)
     } catch (error) {
       toast.error(t(articleErrorMessageKey(error)))
     } finally {
-      setDeletingFile(false)
+      deleteGuard.current = false
     }
   }
 
@@ -154,7 +116,7 @@ export function useAttachmentActions({
 
   return {
     confirmFileDelete,
-    deletingFile,
+    deletingFile: deleteMutation.isPending,
     download,
     downloadingId,
     failure,
@@ -162,14 +124,11 @@ export function useAttachmentActions({
     fileToDelete,
     pending,
     retryUpload,
-    selectFile: (file: File) => {
-      if (uploading || pending) return
-      void startUpload(file)
-    },
+    selectFile,
     setFileToDelete,
     setPending,
     setUploadError,
-    uploading,
+    uploading: uploadMutation.isPending,
     uploadError,
   }
 }

@@ -20,25 +20,38 @@ async function mockArticle(
   capabilities: string[],
   options: {
     canonicalSlug?: string
+    confirmFailureOnce?: boolean
     files?: unknown[]
     routeSlug?: string
   } = {},
 ) {
-  const files = options.files ?? [
-    {
-      id: 'file-1',
-      article_id: articleId,
-      original_name: 'manual.pdf',
-      mime_type: 'application/pdf',
-      size_bytes: 2048,
-      status: 'available',
-      uploaded_by: admin.id,
-      uploaded_at: now,
-      created_at: now,
-    },
+  const files = [
+    ...(options.files ?? [
+      {
+        id: 'file-1',
+        article_id: articleId,
+        original_name: 'manual.pdf',
+        mime_type: 'application/pdf',
+        size_bytes: 2048,
+        status: 'available',
+        uploaded_by: admin.id,
+        uploaded_at: now,
+        created_at: now,
+      },
+    ]),
   ]
+  let confirmRequests = 0
+  const uploadedName = 'informe-nuevo.pdf'
+  const uploadId = 'upload-e2e-1'
   await page.addInitScript(() => {
     window.localStorage.setItem('comledge.web.language', 'es')
+  })
+  await page.route('**/storage/**', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill({ status: 200 })
+      return
+    }
+    await route.fallback()
   })
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url())
@@ -127,7 +140,53 @@ async function mockArticle(
       return
     }
     if (url.pathname === `/api/v1/articles/${articleId}/files`) {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          json: {
+            data: {
+              expires_at: '2026-09-19T11:00:00Z',
+              id: uploadId,
+              upload_url: `/storage/${uploadId}`,
+            },
+          },
+        })
+        return
+      }
       await route.fulfill({ json: { data: files, meta: { page_size: 10 } } })
+      return
+    }
+    if (
+      url.pathname ===
+        `/api/v1/articles/${articleId}/files/${uploadId}/confirm` &&
+      route.request().method() === 'POST'
+    ) {
+      confirmRequests += 1
+      if (options.confirmFailureOnce && confirmRequests === 1) {
+        await route.fulfill({
+          status: 503,
+          json: {
+            error: {
+              code: 'storage_unavailable',
+              message: 'storage unavailable',
+            },
+            request_id: 'req-confirm-failure',
+          },
+        })
+        return
+      }
+      const uploadedFile = {
+        article_id: articleId,
+        created_at: now,
+        id: 'file-uploaded',
+        mime_type: 'application/pdf',
+        original_name: uploadedName,
+        size_bytes: 5,
+        status: 'available',
+        uploaded_at: now,
+        uploaded_by: admin.id,
+      }
+      files.push(uploadedFile)
+      await route.fulfill({ json: { data: uploadedFile } })
       return
     }
     if (url.pathname === `/api/v1/articles/${articleId}/external-links`) {
@@ -323,4 +382,61 @@ test('an editor can manage resources on a narrow viewport', async ({
     () => document.documentElement.scrollWidth - window.innerWidth,
   )
   expect(overflow).toBeLessThanOrEqual(1)
+})
+
+test('an editor retries a confirmation 503 without repeating the upload request or PUT', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await mockArticle(page, ['article.view', 'article.edit'], {
+    confirmFailureOnce: true,
+    files: [],
+  })
+  const counts = {
+    confirm: 0,
+    list: 0,
+    put: 0,
+    request: 0,
+  }
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (
+      request.method() === 'POST' &&
+      path === `/api/v1/articles/${articleId}/files`
+    ) {
+      counts.request += 1
+    } else if (request.method() === 'PUT' && path === '/storage/upload-e2e-1') {
+      counts.put += 1
+    } else if (
+      request.method() === 'POST' &&
+      path === `/api/v1/articles/${articleId}/files/upload-e2e-1/confirm`
+    ) {
+      counts.confirm += 1
+    } else if (
+      request.method() === 'GET' &&
+      path === `/api/v1/articles/${articleId}/files`
+    ) {
+      counts.list += 1
+    }
+  })
+  await page.goto(`/articles/${slug}`)
+
+  const files = page.getByRole('region', { name: 'Archivos', exact: true })
+  await files.locator('input[type="file"]').setInputFiles({
+    buffer: Buffer.from('hello'),
+    mimeType: 'application/pdf',
+    name: 'informe-nuevo.pdf',
+  })
+  await expect(
+    page.getByText('No se pudo completar la operación.'),
+  ).toBeVisible()
+  await expect(files.getByRole('button', { name: 'Reintentar' })).toBeEnabled()
+  await files.getByRole('button', { name: 'Reintentar' }).click()
+
+  await expect(files.getByText('informe-nuevo.pdf')).toBeVisible()
+  await expect(files.getByText('Adjuntando archivo…')).toHaveCount(0)
+  expect(counts.request).toBe(1)
+  expect(counts.put).toBe(1)
+  expect(counts.confirm).toBe(2)
+  expect(counts.list).toBeGreaterThanOrEqual(2)
 })
