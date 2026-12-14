@@ -8,7 +8,7 @@ import (
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"uuid"
 )
@@ -22,7 +22,7 @@ type contributorQueries interface {
 type ContributorRepository struct{ queries contributorQueries }
 
 func NewContributorRepository(db articledb.DBTX) *ContributorRepository {
-	return &ContributorRepository{queries: articledb.New(tx.NewContextDBTX(db))}
+	return &ContributorRepository{queries: articledb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.ContributorStore = (*ContributorRepository)(nil)

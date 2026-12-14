@@ -7,14 +7,14 @@ import (
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 )
 
 type RolePermissionRepository struct{ q grantQueries }
 
 func NewRolePermissionRepository(db userdb.DBTX) *RolePermissionRepository {
-	return &RolePermissionRepository{q: userdb.New(tx.NewContextDBTX(db))}
+	return &RolePermissionRepository{q: userdb.New(txpostgres.NewContextDBTX(db))}
 }
 
 func (r *RolePermissionRepository) SetRolePermission(c context.Context, grant domain.RolePermission) (bool, error) {

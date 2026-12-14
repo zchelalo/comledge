@@ -10,7 +10,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 )
 
@@ -32,7 +32,7 @@ type creationAttemptQueries interface {
 type CreationAttemptRepository struct{ q creationAttemptQueries }
 
 func NewCreationAttemptRepository(db articledb.DBTX) *CreationAttemptRepository {
-	return &CreationAttemptRepository{q: articledb.New(tx.NewContextDBTX(db))}
+	return &CreationAttemptRepository{q: articledb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.CreationAttemptStore = (*CreationAttemptRepository)(nil)

@@ -12,7 +12,7 @@ import (
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 )
 
@@ -37,7 +37,7 @@ type userQueries interface {
 type UserRepository struct{ q userQueries }
 
 func NewUserRepository(db userdb.DBTX) *UserRepository {
-	return &UserRepository{q: userdb.New(tx.NewContextDBTX(db))}
+	return &UserRepository{q: userdb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.UserStore = (*UserRepository)(nil)

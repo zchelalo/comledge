@@ -29,7 +29,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 )
@@ -331,7 +331,7 @@ func createOptionsRouter(pool *pgxpool.Pool) *Router {
 			postgres.NewCreationAttemptRepository(pool),
 			authorizer,
 			noopAudit{},
-			tx.NewPostgresManager(pool),
+			txpostgres.NewPostgresManager(pool),
 			idgen.UUIDGenerator{},
 			clock.SystemClock{},
 		),

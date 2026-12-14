@@ -9,7 +9,7 @@ import (
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 )
@@ -60,7 +60,7 @@ type fileQueries interface {
 type FileRepository struct{ q fileQueries }
 
 func NewFileRepository(db articledb.DBTX) *FileRepository {
-	return &FileRepository{q: articledb.New(tx.NewContextDBTX(db))}
+	return &FileRepository{q: articledb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.FileStore = (*FileRepository)(nil)

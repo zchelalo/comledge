@@ -10,7 +10,7 @@ import (
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 )
 
 type userRefQueries interface {
@@ -28,7 +28,7 @@ type permissionRefQueries interface {
 type UserReferenceRepository struct{ q userRefQueries }
 
 func NewUserReferenceRepository(db articledb.DBTX) *UserReferenceRepository {
-	return &UserReferenceRepository{q: articledb.New(tx.NewContextDBTX(db))}
+	return &UserReferenceRepository{q: articledb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.UserReferenceRepository = (*UserReferenceRepository)(nil)
@@ -47,7 +47,7 @@ func (r *UserReferenceRepository) Lock(c context.Context, id domain.UserID) erro
 type RoleReferenceRepository struct{ q roleRefQueries }
 
 func NewRoleReferenceRepository(db articledb.DBTX) *RoleReferenceRepository {
-	return &RoleReferenceRepository{q: articledb.New(tx.NewContextDBTX(db))}
+	return &RoleReferenceRepository{q: articledb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.RoleReferenceRepository = (*RoleReferenceRepository)(nil)
@@ -66,7 +66,7 @@ func (r *RoleReferenceRepository) Lock(c context.Context, id domain.RoleID) erro
 type PermissionReferenceRepository struct{ q permissionRefQueries }
 
 func NewPermissionReferenceRepository(db articledb.DBTX) *PermissionReferenceRepository {
-	return &PermissionReferenceRepository{q: articledb.New(tx.NewContextDBTX(db))}
+	return &PermissionReferenceRepository{q: articledb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.PermissionReferenceRepository = (*PermissionReferenceRepository)(nil)

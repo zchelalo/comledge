@@ -1,4 +1,4 @@
-package tx
+package postgres
 
 import (
 	"context"
@@ -6,13 +6,17 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type transactionFake struct {
 	pgx.Tx
-	commits   int
-	rollbacks int
-	commitErr error
+	commits          int
+	rollbacks        int
+	commitErr        error
+	rollbackCtx      context.Context
+	rollbackCtxErr   error
+	rollbackDeadline bool
 }
 
 func (tx *transactionFake) Commit(context.Context) error {
@@ -20,8 +24,11 @@ func (tx *transactionFake) Commit(context.Context) error {
 	return tx.commitErr
 }
 
-func (tx *transactionFake) Rollback(context.Context) error {
+func (tx *transactionFake) Rollback(ctx context.Context) error {
 	tx.rollbacks++
+	tx.rollbackCtx = ctx
+	tx.rollbackCtxErr = ctx.Err()
+	_, tx.rollbackDeadline = ctx.Deadline()
 	return nil
 }
 
@@ -126,5 +133,83 @@ func TestWithinRollsBackWhenCommitFails(t *testing.T) {
 	}
 	if pool.tx.commits != 1 || pool.tx.rollbacks != 1 {
 		t.Fatalf("commits=%d rollbacks=%d", pool.tx.commits, pool.tx.rollbacks)
+	}
+}
+
+func TestWithinRollsBackWithCleanupContextAfterCancellation(t *testing.T) {
+	pool := &poolFake{tx: &transactionFake{}}
+	manager := NewPostgresManager(pool)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	want := errors.New("work failed")
+
+	if err := manager.Within(ctx, func(context.Context) error { return want }); !errors.Is(err, want) {
+		t.Fatalf("error = %v, want %v", err, want)
+	}
+	if pool.tx.rollbacks != 1 || pool.tx.rollbackCtx == nil {
+		t.Fatalf("rollbacks=%d ctx=%v", pool.tx.rollbacks, pool.tx.rollbackCtx)
+	}
+	if pool.tx.rollbackCtxErr != nil {
+		t.Fatalf("rollback context was canceled: %v", pool.tx.rollbackCtxErr)
+	}
+	if !pool.tx.rollbackDeadline {
+		t.Fatal("rollback context has no timeout")
+	}
+}
+
+type dbtxFake struct {
+	execs     int
+	queries   int
+	queryRows int
+}
+
+func (db *dbtxFake) Exec(context.Context, string, ...interface{}) (pgconn.CommandTag, error) {
+	db.execs++
+	return pgconn.CommandTag{}, nil
+}
+
+func (db *dbtxFake) Query(context.Context, string, ...interface{}) (pgx.Rows, error) {
+	db.queries++
+	return nil, nil
+}
+
+func (db *dbtxFake) QueryRow(context.Context, string, ...interface{}) pgx.Row {
+	db.queryRows++
+	return nil
+}
+
+func TestContextDBTXUsesFallbackAndTransactionFromContext(t *testing.T) {
+	fallback := &dbtxFake{}
+	database := NewContextDBTX(fallback)
+
+	if _, err := database.Exec(context.Background(), "query"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Query(context.Background(), "query"); err != nil {
+		t.Fatal(err)
+	}
+	if row := database.QueryRow(context.Background(), "query"); row != nil {
+		t.Fatalf("row = %v", row)
+	}
+	if fallback.execs != 1 || fallback.queries != 1 || fallback.queryRows != 1 {
+		t.Fatalf("fallback = %+v", fallback)
+	}
+
+	transaction := &dbtxFake{}
+	ctx := context.WithValue(context.Background(), contextKey{}, transaction)
+	if _, err := database.Exec(ctx, "query"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Query(ctx, "query"); err != nil {
+		t.Fatal(err)
+	}
+	if row := database.QueryRow(ctx, "query"); row != nil {
+		t.Fatalf("row = %v", row)
+	}
+	if transaction.execs != 1 || transaction.queries != 1 || transaction.queryRows != 1 {
+		t.Fatalf("transaction = %+v", transaction)
+	}
+	if fallback.execs != 1 || fallback.queries != 1 || fallback.queryRows != 1 {
+		t.Fatalf("fallback changed in transaction = %+v", fallback)
 	}
 }

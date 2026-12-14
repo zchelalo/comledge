@@ -9,7 +9,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 )
@@ -26,7 +26,7 @@ type AuthorizationReader struct {
 }
 
 func NewAuthorizationReader(db articledb.DBTX) *AuthorizationReader {
-	return &AuthorizationReader{q: articledb.New(tx.NewContextDBTX(db))}
+	return &AuthorizationReader{q: articledb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.AuthorizationReader = (*AuthorizationReader)(nil)

@@ -10,7 +10,7 @@ import (
 	userdb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/user"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/ports"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 )
@@ -28,7 +28,7 @@ type roleQueries interface {
 type RoleRepository struct{ q roleQueries }
 
 func NewRoleRepository(db userdb.DBTX) *RoleRepository {
-	return &RoleRepository{q: userdb.New(tx.NewContextDBTX(db))}
+	return &RoleRepository{q: userdb.New(txpostgres.NewContextDBTX(db))}
 }
 
 var _ ports.RoleStore = (*RoleRepository)(nil)

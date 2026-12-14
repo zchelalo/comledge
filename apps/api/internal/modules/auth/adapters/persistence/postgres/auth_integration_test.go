@@ -22,7 +22,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/crypto/password"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	txpostgres "github.com/zchelalo/comledge/apps/api/internal/shared/tx/postgres"
 )
 
 const (
@@ -42,7 +42,7 @@ func TestPasswordChangeInvalidatesIssuedTokens(t *testing.T) {
 
 	credentials := NewCredentialRepository(pool)
 	refreshes := NewRefreshTokenRepository(pool)
-	transactions := tx.NewPostgresManager(pool)
+	transactions := txpostgres.NewPostgresManager(pool)
 	hasher := password.NewBcryptHasher(4)
 	tokens := newTokenStub()
 	accountID := seedUser(t, ctx, pool, hasher, oldPassword)
@@ -96,7 +96,7 @@ func TestConcurrentLoginCannotOutlivePasswordChange(t *testing.T) {
 
 	credentials := NewCredentialRepository(pool)
 	refreshes := NewRefreshTokenRepository(pool)
-	transactions := tx.NewPostgresManager(pool)
+	transactions := txpostgres.NewPostgresManager(pool)
 	hasher := password.NewBcryptHasher(4)
 	tokens := newTokenStub()
 	accountID := seedUser(t, ctx, pool, hasher, oldPassword)

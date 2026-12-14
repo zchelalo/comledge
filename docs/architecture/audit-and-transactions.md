@@ -35,9 +35,10 @@ An auditable mutation and its audit event must commit in the same database
 transaction. If the audit insert fails, the business mutation must not commit.
 Audit events are never updated or deleted by normal application behavior.
 
-Application services use `internal/shared/tx.Manager.Within`. PostgreSQL
-repositories resolve the transaction from the context and continue using the
-pool when no transaction is active. Composite article creation inserts the
+Application services use `internal/shared/tx.Manager.Within`. The PostgreSQL
+adapter lives in `internal/shared/tx/postgres`; repositories resolve the
+transaction from the context through that adapter and continue using the pool
+when no transaction is active. Composite article creation inserts the
 article without a draft reference, inserts the initial version, assigns the
 draft reference, and writes the audit event before committing.
 
