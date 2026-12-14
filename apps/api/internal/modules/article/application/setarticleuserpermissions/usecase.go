@@ -6,6 +6,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
@@ -14,6 +15,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
+	"go.uber.org/zap"
 )
 
 const MaxGrants = 32
@@ -76,13 +78,23 @@ func New(
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
+	log := middleware.LoggerFrom(ctx)
 	now := uc.clock.Now()
 	actor, articleID, userID, values, err := uc.prepare(ctx, cmd, now)
 	if err != nil {
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to set article user permissions",
+			zap.String("stage", "set_article_user_permissions"),
+			zap.String("actor_id", cmd.ActorID.String()),
+			zap.String("article_id", cmd.ArticleID.String()),
+			zap.String("user_id", cmd.UserID.String()),
+		)
 		return err
 	}
 	entityID := cmd.ArticleID
-	return uc.transactions.Within(ctx, func(ctx context.Context) error {
+	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		article, err := uc.articles.ByIDForUpdate(ctx, articleID)
 		if err != nil {
 			return err
@@ -133,6 +145,26 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		}
 		return nil
 	})
+	if err != nil {
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to set article user permissions",
+			zap.String("stage", "set_article_user_permissions"),
+			zap.String("actor_id", actor.String()),
+			zap.String("article_id", articleID.String()),
+			zap.String("user_id", userID.String()),
+		)
+		return err
+	}
+	log.Info(
+		"article user permissions set",
+		zap.String("stage", "set_article_user_permissions_complete"),
+		zap.String("actor_id", actor.String()),
+		zap.String("article_id", articleID.String()),
+		zap.String("user_id", userID.String()),
+	)
+	return nil
 }
 
 func (uc *UseCase) prepare(

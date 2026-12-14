@@ -42,6 +42,22 @@ func timeOf(v pgtype.Timestamptz) (time.Time, error) {
 	return v.Time, nil
 }
 
+func aclTimes(
+	op string,
+	created pgtype.Timestamptz,
+	updated pgtype.Timestamptz,
+) (time.Time, time.Time, error) {
+	createdAt, err := timeOf(created)
+	if err != nil {
+		return time.Time{}, time.Time{}, apperror.ErrMapping.At(op).Because(err)
+	}
+	updatedAt, err := timeOf(updated)
+	if err != nil {
+		return time.Time{}, time.Time{}, apperror.ErrMapping.At(op).Because(err)
+	}
+	return createdAt, updatedAt, nil
+}
+
 func optTime(v pgtype.Timestamptz) *time.Time {
 	if !v.Valid {
 		return nil

@@ -197,7 +197,14 @@ func (r *GrantRepository) ListUserRoles(c context.Context, id domain.UserID) ([]
 		if err != nil {
 			return nil, apperror.ErrMapping.At("user.GrantRepository.ListUserRoles").Because(err)
 		}
-		result = append(result, domain.NewUserRole(userID, roleID, assignedBy, row.CreatedAt.Time))
+		createdAt, timeErr := requiredTime(
+			"user.GrantRepository.ListUserRoles",
+			row.CreatedAt,
+		)
+		if timeErr != nil {
+			return nil, timeErr
+		}
+		result = append(result, domain.NewUserRole(userID, roleID, assignedBy, createdAt))
 	}
 	return result, nil
 }
@@ -221,13 +228,21 @@ func (r *GrantRepository) ListUserPermissions(c context.Context, id domain.UserI
 		if err != nil {
 			return nil, apperror.ErrMapping.At("user.GrantRepository.ListUserPermissions").Because(err)
 		}
+		createdAt, updatedAt, timeErr := requiredTimes(
+			"user.GrantRepository.ListUserPermissions",
+			row.CreatedAt,
+			row.UpdatedAt,
+		)
+		if timeErr != nil {
+			return nil, timeErr
+		}
 		value, err := domain.RehydrateUserPermission(
 			userID,
 			permissionID,
 			row.Effect,
 			grantedBy,
-			row.CreatedAt.Time,
-			row.UpdatedAt.Time,
+			createdAt,
+			updatedAt,
 		)
 		if err != nil {
 			return nil, apperror.ErrMapping.At("user.GrantRepository.ListUserPermissions").Because(err)
@@ -242,47 +257,3 @@ var _ ports.RolePermissionStore = (*RolePermissionRepository)(nil)
 var _ ports.UserGrantReader = (*GrantRepository)(nil)
 
 var _ ports.RoleGrantReader = (*RolePermissionRepository)(nil)
-
-func (r *GrantRepository) UserPermissions(c context.Context, id domain.UserID) ([]ports.PermissionGrantView, error) {
-	rows, err := r.q.ListUserPermissions(c, id.UUID())
-	if err != nil {
-		return nil, pgerrors.Map("user.GrantRepository.UserPermissions", err)
-	}
-	result := make([]ports.PermissionGrantView, 0, len(rows))
-	for _, row := range rows {
-		grantedBy := row.GrantedBy
-		result = append(
-			result,
-			ports.PermissionGrantView{
-				PermissionID:  row.PermissionID,
-				PermissionKey: row.PermissionKey,
-				Effect:        row.Effect,
-				GrantedBy:     &grantedBy,
-				CreatedAt:     row.CreatedAt.Time,
-				UpdatedAt:     row.UpdatedAt.Time,
-			},
-		)
-	}
-	return result, nil
-}
-
-func (r *GrantRepository) UserRoles(c context.Context, id domain.UserID) ([]ports.RoleGrantView, error) {
-	rows, err := r.q.ListUserRoles(c, id.UUID())
-	if err != nil {
-		return nil, pgerrors.Map("user.GrantRepository.UserRoles", err)
-	}
-	result := make([]ports.RoleGrantView, 0, len(rows))
-	for _, row := range rows {
-		result = append(
-			result,
-			ports.RoleGrantView{
-				RoleID:     row.RoleID,
-				RoleKey:    row.RoleKey,
-				RoleName:   row.RoleName,
-				AssignedBy: row.AssignedBy,
-				CreatedAt:  row.CreatedAt.Time,
-			},
-		)
-	}
-	return result, nil
-}

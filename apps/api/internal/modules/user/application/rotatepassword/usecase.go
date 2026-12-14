@@ -3,6 +3,7 @@ package rotatepassword
 import (
 	"context"
 
+	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/application/superadmin"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/user/domain"
@@ -11,6 +12,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/crypto/password"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
+	"go.uber.org/zap"
 )
 
 type UseCase struct {
@@ -47,6 +49,7 @@ func New(
 }
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) (string, error) {
+	log := middleware.LoggerFrom(ctx)
 	actor, err := domain.NewUserID(cmd.ActorID)
 	if err != nil {
 		return "", err
@@ -102,7 +105,21 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (string, error) {
 		})
 	})
 	if err != nil {
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to rotate user password",
+			zap.String("stage", "rotate_password"),
+			zap.String("actor_id", actor.String()),
+			zap.String("user_id", target.String()),
+		)
 		return "", err
 	}
+	log.Info(
+		"user password rotated",
+		zap.String("stage", "rotate_password_complete"),
+		zap.String("actor_id", actor.String()),
+		zap.String("user_id", target.String()),
+	)
 	return plainText, nil
 }

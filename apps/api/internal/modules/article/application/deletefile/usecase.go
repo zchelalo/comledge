@@ -136,6 +136,7 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) error {
 	if changed {
 		log.Info(
 			"article file deleted",
+			zap.String("stage", "delete_file_complete"),
 			zap.String("article_id", articleID.String()),
 			zap.String("file_id", fileID.String()),
 		)

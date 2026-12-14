@@ -19,6 +19,14 @@ func (r *PermissionRepository) ListArticleUserPermissions(
 	}
 	result := make([]ports.ACLGrant, 0, len(rows))
 	for _, row := range rows {
+		createdAt, updatedAt, timeErr := aclTimes(
+			"article.PermissionRepository.ListArticleUserPermissions",
+			row.CreatedAt,
+			row.UpdatedAt,
+		)
+		if timeErr != nil {
+			return nil, timeErr
+		}
 		grantedBy := row.GrantedBy
 		result = append(
 			result,
@@ -28,8 +36,8 @@ func (r *PermissionRepository) ListArticleUserPermissions(
 				PermissionKey: row.PermissionKey,
 				Effect:        row.Effect,
 				GrantedBy:     &grantedBy,
-				CreatedAt:     row.CreatedAt.Time,
-				UpdatedAt:     row.UpdatedAt.Time,
+				CreatedAt:     createdAt,
+				UpdatedAt:     updatedAt,
 			},
 		)
 	}
@@ -46,6 +54,14 @@ func (r *PermissionRepository) ListArticleRolePermissions(
 	}
 	result := make([]ports.ACLGrant, 0, len(rows))
 	for _, row := range rows {
+		createdAt, updatedAt, timeErr := aclTimes(
+			"article.PermissionRepository.ListArticleRolePermissions",
+			row.CreatedAt,
+			row.UpdatedAt,
+		)
+		if timeErr != nil {
+			return nil, timeErr
+		}
 		grantedBy := row.GrantedBy
 		result = append(
 			result,
@@ -55,8 +71,8 @@ func (r *PermissionRepository) ListArticleRolePermissions(
 				PermissionKey: row.PermissionKey,
 				Effect:        row.Effect,
 				GrantedBy:     &grantedBy,
-				CreatedAt:     row.CreatedAt.Time,
-				UpdatedAt:     row.UpdatedAt.Time,
+				CreatedAt:     createdAt,
+				UpdatedAt:     updatedAt,
 			},
 		)
 	}
