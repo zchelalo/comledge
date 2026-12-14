@@ -1,9 +1,12 @@
+import { ArticleFileUploadError } from '@/modules/article/application/files'
 import { ArticleLocalError } from '@/modules/article/domain/errors'
 import { ApiError } from '@/shared/http/api-error'
 
 export function articleErrorMessageKey(error: unknown) {
-  if (error instanceof ArticleLocalError) {
-    switch (error.code) {
+  const original =
+    error instanceof ArticleFileUploadError ? error.original : error
+  if (original instanceof ArticleLocalError) {
+    switch (original.code) {
       case 'draft_not_confirmed':
       case 'publish_not_confirmed':
         return 'articles.feedback.notConfirmed'
@@ -11,8 +14,8 @@ export function articleErrorMessageKey(error: unknown) {
         return 'articles.feedback.unresolvedImages'
     }
   }
-  if (!(error instanceof ApiError)) return 'articles.feedback.requestFailed'
-  switch (error.code) {
+  if (!(original instanceof ApiError)) return 'articles.feedback.requestFailed'
+  switch (original.code) {
     case 'persistence_conflict':
       return 'articles.feedback.conflict'
     case 'invalid_slug':

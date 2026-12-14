@@ -55,10 +55,10 @@ type ArticleResourcesProps = {
   maxAttachmentBytes?: number
 }
 
-export const ArticleResources = forwardRef<
+const ArticleResourcesPanel = forwardRef<
   ArticleResourcesHandle,
   ArticleResourcesProps
->(function ArticleResources(
+>(function ArticleResourcesPanel(
   { articleId, canEdit, maxAttachmentBytes = ARTICLE_ATTACHMENT_MAX_BYTES },
   ref,
 ) {
@@ -108,7 +108,6 @@ export const ArticleResources = forwardRef<
     articleId,
     maxAttachmentBytes,
     maxLabel,
-    onChanged: () => attachments.refetch(),
     t,
   })
 
@@ -239,4 +238,11 @@ export const ArticleResources = forwardRef<
       </Dialog>
     </section>
   )
+})
+
+export const ArticleResources = forwardRef<
+  ArticleResourcesHandle,
+  ArticleResourcesProps
+>(function ArticleResources(props, ref) {
+  return <ArticleResourcesPanel key={props.articleId} ref={ref} {...props} />
 })

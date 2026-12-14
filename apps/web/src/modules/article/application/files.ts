@@ -1,9 +1,12 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { articleApi } from '@/modules/article/adapters/http'
+import { articleAttachmentsQueryKey } from '@/modules/article/application/articles'
 import type {
   ArticleFile,
   ArticleFileUploadInput,
   ArticleUpload,
 } from '@/modules/article/domain/types'
+import { ApiError } from '@/shared/http/api-error'
 
 // File transport belongs to the application layer: components ask for an
 // upload, a URL, or a deletion and never talk to the storage or the API
@@ -83,4 +86,100 @@ export async function uploadArticleFile(
 
 export async function uploadArticleImage(articleId: string, file: File) {
   return uploadArticleFile(articleId, file, { inlineImage: true })
+}
+
+export type ArticleFileUploadAttempt = {
+  file: File
+  mimeType: string
+  uploadId?: string
+}
+
+// The application layer keeps the recoverable upload id when a request fails so
+// presentation can offer an explicit retry without interpreting HTTP codes.
+export class ArticleFileUploadError extends Error {
+  readonly original: unknown
+  readonly uploadId?: string
+
+  constructor(original: unknown, uploadId?: string) {
+    super(
+      original instanceof Error
+        ? original.message
+        : 'article file upload failed',
+    )
+    this.name = 'ArticleFileUploadError'
+    this.original = original
+    this.uploadId = uploadId
+  }
+}
+
+function isUploadConflict(error: unknown, code: string) {
+  return error instanceof ApiError && error.code === code
+}
+
+// resumeArticleFileUpload first confirms an existing upload attempt, because a
+// lost response must not repeat the object PUT. Only missing or expired uploads
+// open one replacement attempt.
+export async function resumeArticleFileUpload(
+  articleId: string,
+  input: ArticleFileUploadAttempt,
+): Promise<ArticleFile> {
+  let uploadId = input.uploadId
+  try {
+    if (uploadId) {
+      try {
+        return await confirmArticleFileUpload(articleId, uploadId)
+      } catch (error) {
+        if (isUploadConflict(error, 'article_file_not_ready')) {
+          await confirmArticleFileUpload(articleId, uploadId, 'error').catch(
+            () => undefined,
+          )
+        } else if (!isUploadConflict(error, 'article_file_not_found')) {
+          throw error
+        }
+        uploadId = undefined
+      }
+    }
+    const upload = await requestArticleFileUpload(articleId, {
+      inlineImage: false,
+      mimeType: input.mimeType,
+      originalName: input.file.name,
+      sizeBytes: input.file.size,
+    })
+    uploadId = upload.id
+    await articleApi.uploadToSignedUrl(
+      upload.uploadUrl,
+      input.file,
+      input.mimeType,
+    )
+    return await confirmArticleFileUpload(articleId, upload.id)
+  } catch (error) {
+    throw new ArticleFileUploadError(error, uploadId)
+  }
+}
+
+export function useUploadArticleFileMutation(articleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation<
+    ArticleFile,
+    ArticleFileUploadError,
+    ArticleFileUploadAttempt
+  >({
+    mutationFn: (input: ArticleFileUploadAttempt) =>
+      resumeArticleFileUpload(articleId, input),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: articleAttachmentsQueryKey(articleId),
+      }),
+  })
+}
+
+export function useDeleteArticleFileMutation(articleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (fileId: string) => deleteArticleFile(articleId, fileId),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: articleAttachmentsQueryKey(articleId),
+      }),
+  })
 }
