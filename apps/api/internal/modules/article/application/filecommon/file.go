@@ -3,6 +3,7 @@ package filecommon
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"path"
 	"regexp"
 	"strings"
@@ -15,6 +16,27 @@ import (
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 )
+
+// ErrStorageUnavailable keeps an unexpected storage failure from surfacing as
+// an internal error while hiding infrastructure details from the client.
+var ErrStorageUnavailable = apperror.New(
+	apperror.Unavailable,
+	"storage_unavailable",
+	"file storage is unavailable",
+)
+
+// TranslateStorageFailure maps an unexpected storage failure to the typed
+// unavailable error, preserving the cause. Cancellation and deadlines pass
+// through so the caller can treat them as request lifetimes, not outages.
+func TranslateStorageFailure(op string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	return ErrStorageUnavailable.At(op).Because(err)
+}
 
 var (
 	ErrInvalidFileName = apperror.New(apperror.InvalidArgument, "invalid_file_name", "original_name is required")

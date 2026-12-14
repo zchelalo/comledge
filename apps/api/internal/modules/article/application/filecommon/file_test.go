@@ -10,6 +10,7 @@ import (
 
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 )
 
 type referenceFileStore struct {
@@ -192,6 +193,28 @@ func TestNormalizeMimeType(t *testing.T) {
 	for value, want := range cases {
 		if got := NormalizeMimeType(value); got != want {
 			t.Fatalf("NormalizeMimeType(%q) = %q, want %q", value, got, want)
+		}
+	}
+}
+
+func TestTranslateStorageFailure(t *testing.T) {
+	if got := TranslateStorageFailure("op", nil); got != nil {
+		t.Fatalf("nil error = %v", got)
+	}
+
+	cause := errors.New("s3 down")
+	err := TranslateStorageFailure("file.upload", cause)
+	if !errors.Is(err, ErrStorageUnavailable) || !errors.Is(err, cause) {
+		t.Fatalf("error = %v, want the typed unavailable error with its cause", err)
+	}
+	if mapped, ok := apperror.As(err); !ok || mapped.Op != "file.upload" {
+		t.Fatalf("error = %#v, want the operation", err)
+	}
+
+	for _, canceled := range []error{context.Canceled, context.DeadlineExceeded} {
+		got := TranslateStorageFailure("file.upload", canceled)
+		if !errors.Is(got, canceled) || errors.Is(got, ErrStorageUnavailable) {
+			t.Fatalf("error = %v, want the cancellation preserved", got)
 		}
 	}
 }

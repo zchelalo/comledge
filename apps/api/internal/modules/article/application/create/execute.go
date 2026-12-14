@@ -2,6 +2,7 @@ package create
 
 import (
 	"context"
+	"errors"
 	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
@@ -90,6 +91,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 					*cmd.IdempotencyKey,
 				)
 				if findErr != nil {
+					// The reservation exists but its row is unreadable: the original
+					// response cannot be replayed, so keep the key and report the
+					// same outcome as an attempt without a snapshot.
+					if errors.Is(findErr, ports.ErrCreationAttemptNotFound) {
+						return ErrIdempotencyResultUnavailable
+					}
 					return findErr
 				}
 				if existing.BodyHash != bodyHash {

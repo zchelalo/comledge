@@ -7,7 +7,6 @@ import (
 	"uuid"
 
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
-	"github.com/zchelalo/comledge/apps/api/pkg/pagination"
 )
 
 type articleCursor struct {
@@ -32,15 +31,4 @@ func decodeArticleCursor(s string) (articleCursor, error) {
 		return c, apperror.ErrInvalidCursor
 	}
 	return c, nil
-}
-
-func decodeID(s string) (*uuid.UUID, error) {
-	if s == "" {
-		return nil, nil
-	}
-	v, e := pagination.DecodeCursor(s)
-	if e != nil {
-		return nil, e
-	}
-	return &v, nil
 }

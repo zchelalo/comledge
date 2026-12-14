@@ -3,6 +3,17 @@ package ports
 import (
 	"context"
 	"uuid"
+
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
+)
+
+// ErrCreationAttemptNotFound reports that a reservation was acquired but the
+// stored attempt could not be read back. It is an internal inconsistency, not
+// a missing client resource.
+var ErrCreationAttemptNotFound = apperror.New(
+	apperror.Internal,
+	"creation_attempt_not_found",
+	"the reserved creation attempt could not be loaded",
 )
 
 type CreationAttempt struct {

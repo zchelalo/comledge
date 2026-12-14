@@ -2,7 +2,10 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"uuid"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/zchelalo/comledge/apps/api/internal/db/pgerrors"
 	articledb "github.com/zchelalo/comledge/apps/api/internal/db/sqlc/article"
@@ -88,6 +91,11 @@ func (r *CreationAttemptRepository) ByActorAndKey(
 		articledb.GetCreationAttemptParams{ActorID: actorID, IdempotencyKey: key},
 	)
 	if e != nil {
+		if errors.Is(e, pgx.ErrNoRows) {
+			return ports.CreationAttempt{}, ports.ErrCreationAttemptNotFound.
+				At("article.CreationAttemptRepository.ByActorAndKey").
+				Because(e)
+		}
 		return ports.CreationAttempt{}, pgerrors.Map(
 			"article.CreationAttemptRepository.ByActorAndKey",
 			e,

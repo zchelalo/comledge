@@ -104,6 +104,9 @@ type storage struct {
 	transactionActive   *bool
 	existsInTransaction *bool
 	deleteCalls         *int
+	presignDownloadErr  error
+	statErr             error
+	deleteErr           error
 }
 
 func (value storage) PresignUpload(context.Context, string, string, time.Duration, bool) (string, time.Time, error) {
@@ -111,6 +114,9 @@ func (value storage) PresignUpload(context.Context, string, string, time.Duratio
 }
 
 func (value storage) PresignDownload(context.Context, string, time.Duration, bool, string) (string, time.Time, error) {
+	if value.presignDownloadErr != nil {
+		return "", time.Time{}, value.presignDownloadErr
+	}
 	return "https://download", time.Now(), nil
 }
 
@@ -122,6 +128,9 @@ func (value storage) Exists(context.Context, string) (bool, error) {
 }
 
 func (value storage) Stat(context.Context, string) (sharedstorage.ObjectInfo, bool, error) {
+	if value.statErr != nil {
+		return sharedstorage.ObjectInfo{}, false, value.statErr
+	}
 	if value.transactionActive != nil && value.existsInTransaction != nil && *value.transactionActive {
 		*value.existsInTransaction = true
 	}
@@ -140,7 +149,7 @@ func (value storage) Delete(context.Context, string) error {
 	if value.deleteCalls != nil {
 		*value.deleteCalls++
 	}
-	return nil
+	return value.deleteErr
 }
 
 type auditAppender struct{ events []ports.AuditEvent }
@@ -533,4 +542,143 @@ func fixture(t *testing.T) (domain.Article, domain.ArticleType, domain.ArticleFi
 		now,
 	)
 	return article, articleType, file
+}
+
+func TestExecuteMapsDownloadSigningFailureToUnavailable(t *testing.T) {
+	article, articleType, file := fixture(t)
+	files := &fileStore{file: file}
+	audit := &auditAppender{}
+	cause := errors.New("s3 down")
+	useCase := New(
+		time.Minute,
+		100,
+		100,
+		articleStore{article: article},
+		files,
+		catalogStore{articleType: articleType},
+		authorize.NewChecker(
+			permissionReader{allowed: map[string]bool{permissions.ArticleView: true, permissions.ArticleEdit: true}},
+		),
+		storage{exists: true, size: 42, presignDownloadErr: cause},
+		audit,
+		transactionManager{},
+		fixedClock{now: time.Now()},
+	)
+
+	_, err := useCase.Execute(
+		context.Background(),
+		Command{
+			ActorID:   article.CreatedBy().UUID(),
+			ArticleID: article.ID().UUID(),
+			FileID:    file.ID().UUID(),
+			Status:    enums.ArticleFileStatusAvailable,
+		},
+	)
+	if !errors.Is(err, filecommon.ErrStorageUnavailable) || !errors.Is(err, cause) {
+		t.Fatalf("error = %v, want the typed unavailable error", err)
+	}
+	// The confirmation was already committed; a later retry must not repeat it.
+	if files.updates != 1 || len(audit.events) != 1 {
+		t.Fatalf("updates=%d events=%d", files.updates, len(audit.events))
+	}
+}
+
+func TestExecutePreservesCancellationDuringDownloadSigning(t *testing.T) {
+	article, articleType, file := fixture(t)
+	files := &fileStore{file: file}
+	useCase := New(
+		time.Minute,
+		100,
+		100,
+		articleStore{article: article},
+		files,
+		catalogStore{articleType: articleType},
+		authorize.NewChecker(
+			permissionReader{allowed: map[string]bool{permissions.ArticleView: true, permissions.ArticleEdit: true}},
+		),
+		storage{exists: true, size: 42, presignDownloadErr: context.Canceled},
+		&auditAppender{},
+		transactionManager{},
+		fixedClock{now: time.Now()},
+	)
+
+	_, err := useCase.Execute(
+		context.Background(),
+		Command{
+			ActorID:   article.CreatedBy().UUID(),
+			ArticleID: article.ID().UUID(),
+			FileID:    file.ID().UUID(),
+			Status:    enums.ArticleFileStatusAvailable,
+		},
+	)
+	if !errors.Is(err, context.Canceled) || errors.Is(err, filecommon.ErrStorageUnavailable) {
+		t.Fatalf("error = %v, want the cancellation preserved", err)
+	}
+}
+
+type failOnceDownloadStorage struct {
+	storage
+	presignCalls int
+	presignErr   error
+}
+
+func (value *failOnceDownloadStorage) PresignDownload(context.Context, string, time.Duration, bool, string) (string, time.Time, error) {
+	value.presignCalls++
+	if value.presignCalls == 1 && value.presignErr != nil {
+		return "", time.Time{}, value.presignErr
+	}
+	return "https://download", time.Now(), nil
+}
+
+func TestExecuteRetryAfterDownloadSigningFailureReusesConfirmedFile(t *testing.T) {
+	article, articleType, file := fixture(t)
+	files := &fileStore{file: file}
+	audit := &auditAppender{}
+	storage := &failOnceDownloadStorage{
+		storage:    storage{exists: true, size: 42},
+		presignErr: errors.New("s3 down"),
+	}
+	useCase := New(
+		time.Minute,
+		100,
+		100,
+		articleStore{article: article},
+		files,
+		catalogStore{articleType: articleType},
+		authorize.NewChecker(
+			permissionReader{allowed: map[string]bool{permissions.ArticleView: true, permissions.ArticleEdit: true}},
+		),
+		storage,
+		audit,
+		transactionManager{},
+		fixedClock{now: time.Now()},
+	)
+	command := Command{
+		ActorID:   article.CreatedBy().UUID(),
+		ArticleID: article.ID().UUID(),
+		FileID:    file.ID().UUID(),
+		Status:    enums.ArticleFileStatusAvailable,
+	}
+
+	if _, err := useCase.Execute(context.Background(), command); !errors.Is(err, filecommon.ErrStorageUnavailable) {
+		t.Fatalf("first confirmation error = %v, want ErrStorageUnavailable", err)
+	}
+	result, err := useCase.Execute(context.Background(), command)
+	if err != nil {
+		t.Fatalf("retry error = %v, want nil", err)
+	}
+	if result.DownloadURL != "https://download" {
+		t.Fatalf("download URL = %q, want the signed URL", result.DownloadURL)
+	}
+	if result.File.Status() != enums.ArticleFileStatusAvailable {
+		t.Fatalf("file status = %v, want available", result.File.Status())
+	}
+	if files.updates != 1 || len(audit.events) != 1 || storage.presignCalls != 2 {
+		t.Fatalf(
+			"updates=%d events=%d presignCalls=%d, want 1/1/2",
+			files.updates,
+			len(audit.events),
+			storage.presignCalls,
+		)
+	}
 }
