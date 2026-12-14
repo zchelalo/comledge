@@ -198,6 +198,9 @@ func (storage *Storage) Get(ctx context.Context, key string, maxBytes int64) (sh
 		Key:    aws.String(key),
 	})
 	if err != nil {
+		if isNotFound(err) {
+			return sharedstorage.Object{}, sharedstorage.ErrObjectNotFound
+		}
 		return sharedstorage.Object{}, fmt.Errorf("get object: %w", err)
 	}
 	defer result.Body.Close()

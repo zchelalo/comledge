@@ -304,20 +304,24 @@ func (q *Queries) ListArticleFilesByIDs(ctx context.Context, arg ListArticleFile
 	return items, nil
 }
 
-const listArticleFilesByIDsForArticle = `-- name: ListArticleFilesByIDsForArticle :many
+const listAvailableArticleFilesByIDsForArticle = `-- name: ListAvailableArticleFilesByIDsForArticle :many
 SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image, storage_delete_after, storage_deleted_at
 FROM article_files
 WHERE article_id = $1
   AND id = ANY($2::uuid[])
+  AND status = 'available'
+  AND deleted_at IS NULL
 `
 
-type ListArticleFilesByIDsForArticleParams struct {
+type ListAvailableArticleFilesByIDsForArticleParams struct {
 	ArticleID uuid.UUID   `json:"article_id"`
 	FileIds   []uuid.UUID `json:"file_ids"`
 }
 
-func (q *Queries) ListArticleFilesByIDsForArticle(ctx context.Context, arg ListArticleFilesByIDsForArticleParams) ([]ArticleFile, error) {
-	rows, err := q.db.Query(ctx, listArticleFilesByIDsForArticle, arg.ArticleID, arg.FileIds)
+// Export embeds images from this list, so it only returns files that may be
+// read: attachments pending confirmation, errored, or deleted are excluded.
+func (q *Queries) ListAvailableArticleFilesByIDsForArticle(ctx context.Context, arg ListAvailableArticleFilesByIDsForArticleParams) ([]ArticleFile, error) {
+	rows, err := q.db.Query(ctx, listAvailableArticleFilesByIDsForArticle, arg.ArticleID, arg.FileIds)
 	if err != nil {
 		return nil, err
 	}

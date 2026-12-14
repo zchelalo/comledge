@@ -8,6 +8,10 @@ import (
 
 var ErrObjectTooLarge = errors.New("storage object exceeds maximum size")
 
+// ErrObjectNotFound lets a caller tell a missing object, which may degrade to a
+// placeholder, from a transport or permission failure, which must surface.
+var ErrObjectNotFound = errors.New("storage object not found")
+
 type ObjectInfo struct {
 	Size        int64
 	ContentType string

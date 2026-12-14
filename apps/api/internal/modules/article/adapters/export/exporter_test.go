@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -26,14 +27,18 @@ type fileStoreStub struct {
 	files       []domain.ArticleFile
 	batchCalls  int
 	singleCalls int
+	err         error
 }
 
-func (stub *fileStoreStub) ByIDsForArticle(
+func (stub *fileStoreStub) AvailableByIDsForArticle(
 	context.Context,
 	domain.ArticleID,
 	[]domain.ArticleFileID,
 ) ([]domain.ArticleFile, error) {
 	stub.batchCalls++
+	if stub.err != nil {
+		return nil, stub.err
+	}
 	return stub.files, nil
 }
 
@@ -46,10 +51,14 @@ type storageStub struct {
 	sharedstorage.Storage
 	getCalls int
 	data     []byte
+	err      error
 }
 
 func (stub *storageStub) Get(context.Context, string, int64) (sharedstorage.Object, error) {
 	stub.getCalls++
+	if stub.err != nil {
+		return sharedstorage.Object{}, stub.err
+	}
 	return sharedstorage.Object{Data: stub.data}, nil
 }
 
@@ -145,7 +154,9 @@ func TestLoadImagesBatchesAndCachesRepeatedReferences(t *testing.T) {
 		{Kind: sharedpdf.BlockImage, FileID: fileID.String()},
 	}
 
-	exporter.loadImages(context.Background(), articleID, blocks)
+	if err := exporter.loadImages(context.Background(), articleID, blocks); err != nil {
+		t.Fatal(err)
+	}
 
 	if files.batchCalls != 1 || files.singleCalls != 0 {
 		t.Fatalf("batch=%d single=%d, want 1 and 0", files.batchCalls, files.singleCalls)
@@ -307,4 +318,83 @@ func exportFixtureWithContent(
 		t.Fatal(err)
 	}
 	return article, version
+}
+
+func exportImageFixture(t *testing.T) (domain.ArticleID, domain.ArticleFile, []sharedpdf.Block, []byte) {
+	t.Helper()
+	paletted := image.NewPaletted(image.Rect(0, 0, 1, 1), color.Palette{color.Black, color.White})
+	paletted.SetColorIndex(0, 0, 1)
+	var pngData bytes.Buffer
+	if err := png.Encode(&pngData, paletted); err != nil {
+		t.Fatal(err)
+	}
+	articleID, _ := domain.NewArticleID(uuid.NewV7())
+	fileID, _ := domain.NewArticleFileID(uuid.NewV7())
+	uploader, _ := domain.NewUserID(uuid.NewV7())
+	now := time.Now()
+	file := domain.RehydrateArticleFile(
+		fileID,
+		articleID,
+		"image.png",
+		"articles/2026/01/01/image.png",
+		"image/png",
+		int64(pngData.Len()),
+		enums.ArticleFileStatusAvailable,
+		"s3",
+		uploader,
+		&now,
+		now,
+		now,
+		nil,
+		false,
+		nil,
+		nil,
+	)
+	blocks := []sharedpdf.Block{{Kind: sharedpdf.BlockImage, FileID: fileID.String()}}
+	return articleID, file, blocks, pngData.Bytes()
+}
+
+func TestLoadImagesPropagatesStoreFailure(t *testing.T) {
+	articleID, _, blocks, pngData := exportImageFixture(t)
+	failure := errors.New("persistence down")
+	exporter := &Exporter{
+		files:   &fileStoreStub{err: failure},
+		storage: &storageStub{data: pngData},
+	}
+
+	err := exporter.loadImages(context.Background(), articleID, blocks)
+	if !errors.Is(err, failure) {
+		t.Fatalf("err = %v, want the store failure", err)
+	}
+}
+
+func TestLoadImagesRejectsUnexpectedStorageFailure(t *testing.T) {
+	articleID, file, blocks, pngData := exportImageFixture(t)
+	exporter := &Exporter{
+		files:   &fileStoreStub{files: []domain.ArticleFile{file}},
+		storage: &storageStub{data: pngData, err: errors.New("access denied")},
+	}
+
+	err := exporter.loadImages(context.Background(), articleID, blocks)
+	if !errors.Is(err, ErrExportUnavailable) {
+		t.Fatalf("err = %v, want ErrExportUnavailable", err)
+	}
+	if errors.Is(err, sharedstorage.ErrObjectNotFound) {
+		t.Fatal("a storage failure must not be reported as a missing object")
+	}
+}
+
+func TestLoadImagesDegradesMissingObjectToPlaceholder(t *testing.T) {
+	articleID, file, blocks, _ := exportImageFixture(t)
+	exporter := &Exporter{
+		files:   &fileStoreStub{files: []domain.ArticleFile{file}},
+		storage: &storageStub{err: sharedstorage.ErrObjectNotFound},
+	}
+
+	if err := exporter.loadImages(context.Background(), articleID, blocks); err != nil {
+		t.Fatalf("a missing object must degrade to a placeholder: %v", err)
+	}
+	if len(blocks[0].ImageData) != 0 {
+		t.Fatal("the missing object must not be attached to the block")
+	}
 }

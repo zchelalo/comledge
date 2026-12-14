@@ -3,7 +3,7 @@ package exportadapter
 import (
 	"bytes"
 	"context"
-	"fmt"
+	"errors"
 	"image"
 	"image/gif"
 	"image/png"
@@ -17,7 +17,6 @@ import (
 	sharedpdf "github.com/zchelalo/comledge/apps/api/internal/shared/pdf"
 	sharedstorage "github.com/zchelalo/comledge/apps/api/internal/shared/storage"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
-	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"golang.org/x/image/webp"
 )
 
@@ -25,6 +24,20 @@ var ErrInvalidContentJSON = apperror.New(
 	apperror.InvalidArgument,
 	"invalid_content_json",
 	"content_json is not a valid TipTap document",
+)
+
+// ErrExportUnavailable keeps an unexpected storage failure from being reported
+// as a successful export while hiding infrastructure details from the client.
+var ErrExportUnavailable = apperror.New(
+	apperror.Unavailable,
+	"export_unavailable",
+	"the article could not be exported",
+)
+
+var ErrExportRender = apperror.New(
+	apperror.Internal,
+	"export_failed",
+	"the article could not be rendered",
 )
 
 type Exporter struct {
@@ -93,10 +106,15 @@ func (exporter *Exporter) Export(
 				Value: strings.Join(options.Contributors, ", "),
 			})
 		}
-		exporter.loadImages(ctx, article.ID(), blocks)
+		if err := exporter.loadImages(ctx, article.ID(), blocks); err != nil {
+			return ports.ExportedFile{}, err
+		}
 		data, err := exporter.pdf.Render(ctx, document)
 		if err != nil {
-			return ports.ExportedFile{}, fmt.Errorf("render article PDF: %w", err)
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return ports.ExportedFile{}, err
+			}
+			return ports.ExportedFile{}, ErrExportRender.At("article.Exporter.Export").Because(err)
 		}
 		return ports.ExportedFile{Data: data, Filename: filename + ".pdf", ContentType: "application/pdf"}, nil
 	default:
@@ -165,23 +183,24 @@ type loadedImage struct {
 	kind string
 }
 
-func (exporter *Exporter) loadImages(ctx context.Context, articleID domain.ArticleID, blocks []sharedpdf.Block) {
+// loadImages resolves the referenced attachments into renderable image data.
+// A file that cannot be read as an image degrades to a placeholder, but a
+// persistence or storage failure aborts the export instead of returning a
+// silently incomplete document.
+func (exporter *Exporter) loadImages(ctx context.Context, articleID domain.ArticleID, blocks []sharedpdf.Block) error {
 	if exporter.files == nil || exporter.storage == nil {
-		return
+		return nil
 	}
 	fileIDs := referencedFileIDs(blocks)
 	if len(fileIDs) == 0 {
-		return
+		return nil
 	}
-	files, err := exporter.files.ByIDsForArticle(ctx, articleID, fileIDs)
+	files, err := exporter.files.AvailableByIDsForArticle(ctx, articleID, fileIDs)
 	if err != nil {
-		return
+		return err
 	}
 	available := make(map[domain.ArticleFileID]domain.ArticleFile, len(files))
 	for _, file := range files {
-		if file.Status() != enums.ArticleFileStatusAvailable || file.DeletedAt() != nil {
-			continue
-		}
 		available[file.ID()] = file
 	}
 	cache := make(map[domain.ArticleFileID]loadedImage, len(available))
@@ -205,14 +224,19 @@ func (exporter *Exporter) loadImages(ctx context.Context, articleID domain.Artic
 		}
 		object, err := exporter.storage.Get(ctx, file.StoragePath(), exporter.maxBytes)
 		if err != nil {
-			cache[fileID] = loadedImage{}
-			continue
+			if errors.Is(err, sharedstorage.ErrObjectNotFound) ||
+				errors.Is(err, sharedstorage.ErrObjectTooLarge) {
+				cache[fileID] = loadedImage{}
+				continue
+			}
+			return ErrExportUnavailable.At("article.Exporter.loadImages").Because(err)
 		}
 		image := loadedImage{}
 		image.data, image.kind = imageForPDF(file.MimeType(), object.Data)
 		cache[fileID] = image
 		block.ImageData, block.ImageType = image.data, image.kind
 	}
+	return nil
 }
 
 func referencedFileIDs(blocks []sharedpdf.Block) []domain.ArticleFileID {
