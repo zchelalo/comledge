@@ -265,6 +265,11 @@ export function useCatalogPermissionMutation(kind: CatalogKind, id: string) {
         // Catalog ACLs decide which types and levels the create flow may offer,
         // so the create option catalogs must be recomputed as well.
         queryClient.invalidateQueries({ queryKey: articleOptionsQueryKey }),
+        // An article ACL change can change the actor's capabilities on that
+        // article, so its cached list and detail entries are stale too.
+        kind === 'articles'
+          ? queryClient.invalidateQueries({ queryKey: articlesQueryKey })
+          : Promise.resolve(),
       ])
     },
   })

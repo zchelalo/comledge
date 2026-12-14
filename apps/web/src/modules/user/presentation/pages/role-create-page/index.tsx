@@ -7,8 +7,8 @@ import { Title } from '@/components/atoms/title'
 import { PageHeader } from '@/components/molecules/page-header'
 import { Namespace } from '@/i18n/namespace'
 import {
-  setRolePermissions,
   useCreateRoleMutation,
+  useSetRolePermissionsMutation,
 } from '@/modules/user/application/roles'
 import type { PermissionEffect, RoleInput } from '@/modules/user/domain/types'
 import { RoleForm } from '@/modules/user/presentation/components/role-form'
@@ -21,6 +21,7 @@ export function RoleCreatePage() {
   const { t } = useTranslation(Namespace.User)
   const navigate = useNavigate()
   const create = useCreateRoleMutation()
+  const setRolePermissions = useSetRolePermissionsMutation()
   const [effects, setEffects] = useState<
     Record<string, PermissionEffect | undefined>
   >({})
@@ -42,7 +43,7 @@ export function RoleCreatePage() {
           Boolean(entry[1]),
         )
         .map(([permissionId, effect]) => ({ permissionId, effect }))
-      await setRolePermissions(role.id, grants)
+      await setRolePermissions.mutateAsync({ grants, roleId: role.id })
       void navigate({
         params: { roleKey: role.key },
         replace: true,

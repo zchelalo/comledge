@@ -1,5 +1,5 @@
 import { Check, Copy } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
@@ -18,6 +18,18 @@ export function GeneratedPasswordDialog({
   const { t } = useTranslation(Namespace.User)
   const [copied, setCopied] = useState(false)
 
+  // A new password must not keep the "copied" confirmation of the previous one.
+  useEffect(() => setCopied(false), [])
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(password ?? '')
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
   return (
     <Dialog
       open={Boolean(password)}
@@ -33,13 +45,7 @@ export function GeneratedPasswordDialog({
             readOnly
             aria-label={t('password.label')}
           />
-          <Button
-            appearance='outlined'
-            onClick={async () => {
-              await navigator.clipboard.writeText(password ?? '')
-              setCopied(true)
-            }}
-          >
+          <Button appearance='outlined' onClick={() => void copy()}>
             {copied ? <Check /> : <Copy />}
             {t(copied ? 'password.copied' : 'password.copy')}
           </Button>

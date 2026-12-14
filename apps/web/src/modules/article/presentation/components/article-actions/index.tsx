@@ -129,6 +129,7 @@ export function ArticleActions({
           {canRename ? (
             <button
               type='button'
+              role='menuitem'
               disabled={busy || Boolean(renameDisabledReason)}
               title={renameDisabledReason}
               onClick={onRename}
@@ -137,12 +138,22 @@ export function ArticleActions({
             </button>
           ) : null}
           {canAttachFile ? (
-            <button type='button' disabled={busy} onClick={onAttachFile}>
+            <button
+              type='button'
+              role='menuitem'
+              disabled={busy}
+              onClick={onAttachFile}
+            >
               <Paperclip /> {t('articles.actions.attachFile')}
             </button>
           ) : null}
           {canAttachLink ? (
-            <button type='button' disabled={busy} onClick={onAttachLink}>
+            <button
+              type='button'
+              role='menuitem'
+              disabled={busy}
+              onClick={onAttachLink}
+            >
               <Link2 /> {t('articles.actions.attachLink')}
             </button>
           ) : null}
@@ -150,6 +161,7 @@ export function ArticleActions({
             <>
               <button
                 type='button'
+                role='menuitem'
                 disabled={pendingExport}
                 onClick={() => downloadMarkdownArticle(slug, title, markdown)}
               >
@@ -157,6 +169,7 @@ export function ArticleActions({
               </button>
               <button
                 type='button'
+                role='menuitem'
                 disabled={pendingExport}
                 onClick={() => void exportServer('plain_text')}
               >
@@ -164,6 +177,7 @@ export function ArticleActions({
               </button>
               <button
                 type='button'
+                role='menuitem'
                 disabled={pendingExport}
                 onClick={() => void exportServer('pdf')}
               >
@@ -174,6 +188,7 @@ export function ArticleActions({
           {can.publish ? (
             <button
               type='button'
+              role='menuitem'
               disabled={busy}
               onClick={() => void onPublish()}
             >
@@ -181,13 +196,19 @@ export function ArticleActions({
             </button>
           ) : null}
           {onImport ? (
-            <button type='button' disabled={busy} onClick={onImport}>
+            <button
+              type='button'
+              role='menuitem'
+              disabled={busy}
+              onClick={onImport}
+            >
               <FileUp /> {t('articles.import.action')}
             </button>
           ) : null}
           {can.archive ? (
             <button
               type='button'
+              role='menuitem'
               disabled={busy}
               onClick={() => setConfirm('archive')}
             >
@@ -198,6 +219,7 @@ export function ArticleActions({
             <button
               className={styles.dangerAction}
               type='button'
+              role='menuitem'
               disabled={busy}
               onClick={() => setConfirm('delete')}
             >
@@ -207,6 +229,7 @@ export function ArticleActions({
           {can.reassign ? (
             <button
               type='button'
+              role='menuitem'
               disabled={busy}
               onClick={() => setOwnerOpen(true)}
             >
