@@ -168,20 +168,22 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		}
 		article = domain.NewArticle(id, slug, typeID, levelID, section, actor, actor, now)
 		if err = uc.articles.Create(ctx, article); err != nil {
-			log.Error(
+			middleware.LogFailure(
+				log,
+				err,
 				"failed to create article",
 				zap.String("stage", "create_article"),
 				zap.String("actor_id", actor.String()),
-				zap.Error(err),
 			)
 			return err
 		}
 		if err = uc.versions.Create(ctx, version); err != nil {
-			log.Error(
+			middleware.LogFailure(
+				log,
+				err,
 				"failed to create article version",
 				zap.String("stage", "create_version"),
 				zap.String("article_id", article.ID().String()),
-				zap.Error(err),
 			)
 			return err
 		}
