@@ -13,7 +13,7 @@
   justify-content: space-between;
 }
 .eyebrow {
-  color: var(--color-accent);
+  color: var(--color-primary);
   display: block;
   letter-spacing: 0.08em;
   margin-bottom: var(--spacing-3);
@@ -35,7 +35,7 @@
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   margin-top: var(--spacing-8);
 }
-.subsections button {
+.subsections a {
   align-items: center;
   background: transparent;
   border: 1px solid var(--color-border);
@@ -49,8 +49,8 @@
   padding: var(--spacing-3) var(--spacing-4);
   text-align: start;
 }
-.subsections button:hover,
-.subsections button:focus-visible {
+.subsections a:hover,
+.subsections a:focus-visible {
   border-color: var(--color-primary);
   color: var(--color-primary);
 }
@@ -74,10 +74,10 @@
 }
 .article:hover h2,
 .article:focus-visible h2 {
-  color: var(--color-accent);
+  color: var(--color-primary);
 }
 .article:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-ring);
   outline-offset: 4px;
 }
 .article > svg {

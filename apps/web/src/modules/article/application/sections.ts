@@ -5,10 +5,12 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { articleApi } from '@/modules/article/adapters/http'
+import type { SectionListOptions } from '@/modules/article/adapters/http/types'
 import {
-  articleApi,
-  type SectionListOptions,
-} from '@/modules/article/adapters/http'
+  articleOptionsQueryKey,
+  articlesQueryKey,
+} from '@/modules/article/application/articles'
 import type { Section, SectionInput } from '@/modules/article/domain/types'
 import { useSelectOptions } from '@/shared/ui/use-select-options'
 
@@ -26,7 +28,7 @@ export function useSectionSelectOptions() {
         { cursor, limit, scope: 'all', search },
         signal,
       )
-      return { items: page.sections, nextCursor: page.meta.next_cursor }
+      return { items: page.sections, nextCursor: page.meta.nextCursor }
     },
     queryKey: [...sectionsQueryKey, 'select'] as const,
     toOption: toSectionOption,
@@ -59,8 +61,15 @@ export function useSectionDetailQuery(slugOrId: string) {
 
 function useInvalidateSections() {
   const queryClient = useQueryClient()
-  return async () =>
-    queryClient.invalidateQueries({ queryKey: sectionsQueryKey })
+  return async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: sectionsQueryKey }),
+      // Section labels feed the article option catalogs, breadcrumbs, and the
+      // article list filters, so they must not keep the previous label.
+      queryClient.invalidateQueries({ queryKey: articleOptionsQueryKey }),
+      queryClient.invalidateQueries({ queryKey: articlesQueryKey }),
+    ])
+  }
 }
 
 export function useCreateSectionMutation() {

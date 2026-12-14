@@ -5,6 +5,7 @@
   "theme": "Theme",
   "language": "Language",
   "signOut": "Sign out",
+  "signOutFailed": "Sign out failed. Try again.",
   "profile": "Profile",
   "home": "Home",
   "articles": "Articles",

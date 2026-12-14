@@ -24,7 +24,7 @@ import { Namespace } from '@/i18n/namespace'
 import {
   useDeleteRoleMutation,
   useRoleAdminQuery,
-} from '@/modules/user/application/users'
+} from '@/modules/user/application/roles'
 import type { Role } from '@/modules/user/domain/types'
 import { roleErrorMessageKey } from '@/modules/user/presentation/utils/role-errors'
 import { toast } from '@/shared/utils/toast'
@@ -91,7 +91,7 @@ export function RolesPage() {
         header: t('roles.table.key'),
       },
       {
-        accessorKey: 'created_at',
+        accessorKey: 'createdAt',
         cell: ({ getValue }) => (
           <Text className={styles.muted}>
             {format(new Date(String(getValue())), 'PP', {
@@ -229,12 +229,12 @@ export function RolesPage() {
             <Button
               appearance='outlined'
               aria-label={t('roles.actions.previous')}
-              disabled={!roles.data?.meta.prev_cursor}
+              disabled={!roles.data?.meta.prevCursor}
               onClick={() =>
                 void navigate({
                   to: '/roles',
                   search: {
-                    cursor: roles.data?.meta.prev_cursor,
+                    cursor: roles.data?.meta.prevCursor,
                     limit,
                     q: params.q,
                   },
@@ -246,12 +246,12 @@ export function RolesPage() {
             <Button
               appearance='outlined'
               aria-label={t('roles.actions.next')}
-              disabled={!roles.data?.meta.next_cursor}
+              disabled={!roles.data?.meta.nextCursor}
               onClick={() =>
                 void navigate({
                   to: '/roles',
                   search: {
-                    cursor: roles.data?.meta.next_cursor,
+                    cursor: roles.data?.meta.nextCursor,
                     limit,
                     q: params.q,
                   },
@@ -264,6 +264,7 @@ export function RolesPage() {
         </footer>
       </section>
       <Dialog
+        dismissible={!remove.isPending}
         open={Boolean(pending)}
         onClose={() => setPending(undefined)}
         title={t('roles.confirm.delete.title')}
@@ -272,7 +273,11 @@ export function RolesPage() {
         })}
       >
         <div className={styles.dialogActions}>
-          <Button appearance='outlined' onClick={() => setPending(undefined)}>
+          <Button
+            appearance='outlined'
+            disabled={remove.isPending}
+            onClick={() => setPending(undefined)}
+          >
             {t('roles.actions.cancel')}
           </Button>
           <Button

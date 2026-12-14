@@ -21,6 +21,10 @@ export function articleErrorMessageKey(error: unknown) {
     case 'draft_not_confirmed':
     case 'publish_not_confirmed':
       return 'articles.feedback.notConfirmed'
+    case 'unresolved_images':
+      return 'articles.feedback.unresolvedImages'
+    case 'upload_failed':
+      return 'articles.resources.files.storageUploadFailed'
     case 'article_not_found':
     case 'article_level_not_found':
     case 'article_type_not_found':

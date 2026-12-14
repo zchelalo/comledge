@@ -94,6 +94,8 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		}
 	}
 	now := uc.clock.Now()
+	mutated := false
+
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		var user domain.User
 		if self {
@@ -146,6 +148,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if err := uc.users.Update(ctx, user); err != nil {
 			return err
 		}
+		mutated = true
 		after, err := json.Marshal(profileSnapshot(user))
 		if err != nil {
 			return err
@@ -165,14 +168,30 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to update user",
 			zap.String("stage", "update_user"),
 			zap.String("user_id", target.String()),
-			zap.Error(err),
 		)
+		return err
 	}
-	return err
+	if !mutated {
+		log.Debug(
+			"user update was a no-op",
+			zap.String("stage", "update_user_noop"),
+			zap.String("user_id", target.String()),
+		)
+		return nil
+	}
+	log.Info(
+		"user updated",
+		zap.String("stage", "update_user_complete"),
+		zap.String("actor_id", actor.String()),
+		zap.String("user_id", target.String()),
+	)
+	return nil
 }
 
 func profileSnapshot(user domain.User) map[string]string {

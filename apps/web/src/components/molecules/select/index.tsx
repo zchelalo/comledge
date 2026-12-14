@@ -1,27 +1,23 @@
 import clsx from 'clsx'
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { ChevronsUpDown } from 'lucide-react'
 import {
   type CSSProperties,
   type KeyboardEvent,
   type UIEvent,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { InputText } from '@/components/atoms/input-text'
 import styles from '@/components/molecules/select/select.module.css'
+import { SelectPanel } from '@/components/molecules/select/select-panel'
 import type {
   SelectOption,
   SelectProps,
 } from '@/components/molecules/select/types'
+import { useSelectPosition } from '@/components/molecules/select/use-select-position'
 
-const viewportPadding = 8
-const menuGap = 4
-const minPreferredHeight = 160
-const maxMenuHeight = 240
 const loadMoreThreshold = 24
 
 export function Select({
@@ -71,69 +67,118 @@ export function Select({
     if (searchValueRef.current) onSearchChangeRef.current?.('')
   }, [])
 
-  useLayoutEffect(() => {
-    if (!open) return
+  const optionElements = useCallback(() => {
+    const element = list.current
+    if (!element) return []
+    return Array.from(
+      element.querySelectorAll<HTMLButtonElement>(
+        '[role="option"]:not(:disabled)',
+      ),
+    )
+  }, [])
 
-    const updatePosition = () => {
-      const triggerRect = trigger.current?.getBoundingClientRect()
-      const panelRect = panel.current?.getBoundingClientRect()
-      if (!triggerRect || !panelRect) return
-
-      const below =
-        window.innerHeight - triggerRect.bottom - menuGap - viewportPadding
-      const above = triggerRect.top - menuGap - viewportPadding
-      const positionBelow = below >= minPreferredHeight || below >= above
-      const availableHeight = Math.max(
-        0,
-        Math.min(maxMenuHeight, positionBelow ? below : above),
-      )
-
-      setStyle({
-        bottom: positionBelow
-          ? undefined
-          : window.innerHeight - triggerRect.top + menuGap,
-        left: triggerRect.left,
-        maxHeight: availableHeight,
-        top: positionBelow ? triggerRect.bottom + menuGap : undefined,
-        visibility: 'visible',
-        width: triggerRect.width,
-      })
-    }
-
-    const closeOutside = (event: Event) => {
-      const target = event.target as Node
-      if (!root.current?.contains(target) && !panel.current?.contains(target)) {
-        resetSearch()
-        setOpen(false)
-      }
-    }
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      // Runs in the capture phase so an open overlay (dialog, menu) does not
-      // dismiss itself before this select handles the key.
-      event.stopPropagation()
-      resetSearch()
-      setOpen(false)
-      trigger.current?.focus()
-    }
-
-    updatePosition()
-    window.addEventListener('resize', updatePosition)
-    document.addEventListener('scroll', updatePosition, true)
-    document.addEventListener('pointerdown', closeOutside)
-    document.addEventListener('keydown', closeOnEscape, true)
-    return () => {
-      window.removeEventListener('resize', updatePosition)
-      document.removeEventListener('scroll', updatePosition, true)
-      document.removeEventListener('pointerdown', closeOutside)
-      document.removeEventListener('keydown', closeOnEscape, true)
-    }
-  }, [open, resetSearch])
+  useSelectPosition({
+    open,
+    panel,
+    resetSearch,
+    root,
+    setOpen,
+    setStyle,
+    trigger,
+  })
 
   useEffect(() => {
-    if (!open || !searchable) return
-    search.current?.querySelector('input')?.focus()
-  }, [open, searchable])
+    if (!open) return
+    // The panel starts hidden until its position is measured, and a hidden
+    // element cannot take focus. Defer past that commit so the visible style is
+    // applied before moving focus.
+    const timer = window.setTimeout(() => {
+      if (searchable) {
+        search.current?.querySelector('input')?.focus()
+        return
+      }
+      const options = optionElements()
+      const selectedOption = options.find(
+        (option) => option.getAttribute('aria-selected') === 'true',
+      )
+      ;(selectedOption ?? options[0])?.focus()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [open, searchable, optionElements])
+
+  // Roving focus keeps the listbox usable from the keyboard: the focused option
+  // is also the one Enter activates, so no extra aria-activedescendant tracking
+  // is needed.
+  const moveOptionFocus = (current: HTMLElement | null, delta: number) => {
+    const options = optionElements()
+    if (options.length === 0) return
+    const index = current ? options.indexOf(current as HTMLButtonElement) : -1
+    if (index === -1) {
+      options[delta > 0 ? 0 : options.length - 1]?.focus()
+      return
+    }
+    const next = Math.min(options.length - 1, Math.max(0, index + delta))
+    options[next]?.focus()
+  }
+
+  const handlePanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target
+    const current =
+      target instanceof HTMLElement
+        ? target.closest<HTMLButtonElement>('[role="option"]')
+        : null
+    // Inside the search field, Home/End must move the caret instead of jumping
+    // the focus to the first or last option.
+    const inSearchInput = target instanceof HTMLInputElement
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      moveOptionFocus(current, 1)
+      return
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      moveOptionFocus(current, -1)
+      return
+    }
+    if (inSearchInput) return
+    if (event.key === 'Home') {
+      event.preventDefault()
+      moveOptionFocus(null, 1)
+      return
+    }
+    if (event.key === 'End') {
+      event.preventDefault()
+      moveOptionFocus(null, -1)
+    }
+  }
+
+  const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (open) {
+        // The panel is already laid out; only move the focus so an open select
+        // never becomes invisible again.
+        moveOptionFocus(null, -1)
+        return
+      }
+      setStyle({ visibility: 'hidden' })
+      setOpen(true)
+      return
+    }
+    if (
+      event.key === 'ArrowDown' ||
+      event.key === 'Enter' ||
+      event.key === ' '
+    ) {
+      event.preventDefault()
+      if (open) {
+        moveOptionFocus(null, 1)
+        return
+      }
+      setStyle({ visibility: 'hidden' })
+      setOpen(true)
+    }
+  }
 
   const bounded = typeof style.maxHeight === 'number'
   useEffect(() => {
@@ -169,78 +214,32 @@ export function Select({
     if (remaining <= loadMoreThreshold) onLoadMore?.()
   }
 
-  const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (
-      event.key === 'ArrowDown' ||
-      event.key === 'Enter' ||
-      event.key === ' '
-    ) {
-      event.preventDefault()
-      setStyle({ visibility: 'hidden' })
-      setOpen(true)
-    }
-  }
-
   const panelContent = open ? (
-    <div
-      ref={panel}
-      className={styles.panel}
-      data-select-layer='true'
+    <SelectPanel
+      ariaLabel={ariaLabel}
+      emptyLabel={emptyLabel}
+      errorLabel={errorLabel}
+      hasRemoteResults={hasRemoteResults}
+      isError={isError}
+      isLoading={isLoading}
+      isLoadingMore={isLoadingMore}
+      listRef={list}
+      loadingLabel={loadingLabel}
+      onKeyDown={handlePanelKeyDown}
+      onRetry={onRetry}
+      onScroll={handleScroll}
+      onSearchChange={onSearchChange}
+      onSelect={selectOption}
+      options={options}
+      panelRef={panel}
+      retryLabel={retryLabel}
+      searchPlaceholder={searchPlaceholder}
+      searchRef={search}
+      searchValue={searchValue}
+      searchable={searchable}
       style={style}
-    >
-      {searchable ? (
-        <div ref={search} className={styles.search}>
-          <InputText
-            aria-label={searchPlaceholder ?? ariaLabel}
-            placeholder={searchPlaceholder}
-            type='search'
-            value={searchValue ?? ''}
-            onChange={(event) => onSearchChange?.(event.target.value)}
-          />
-        </div>
-      ) : null}
-      <div
-        ref={list}
-        className={styles.options}
-        role='listbox'
-        aria-label={ariaLabel}
-        onScroll={handleScroll}
-      >
-        {isLoading ? <div className={styles.status}>{loadingLabel}</div> : null}
-        {!isLoading && isError ? (
-          <div className={styles.status} role='alert'>
-            <span>{errorLabel}</span>
-            {onRetry ? (
-              <button type='button' className={styles.retry} onClick={onRetry}>
-                {retryLabel}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-        {!isLoading && !isError && !hasRemoteResults ? (
-          <div className={styles.status}>{emptyLabel}</div>
-        ) : null}
-        {options.map((option) => (
-          <button
-            key={option.value}
-            type='button'
-            role='option'
-            aria-selected={option.value === value}
-            className={clsx(
-              styles.option,
-              option.value === value && styles.optionSelected,
-            )}
-            onClick={() => selectOption(option)}
-          >
-            <span>{option.label}</span>
-            {option.value === value ? <Check aria-hidden='true' /> : null}
-          </button>
-        ))}
-        {isLoadingMore ? (
-          <div className={styles.status}>{loadingLabel}</div>
-        ) : null}
-      </div>
-    </div>
+      value={value}
+    />
   ) : null
 
   return (

@@ -42,10 +42,9 @@ export function ArticleTypeEditPage() {
             key: query.data.key,
             name: query.data.name,
             description: query.data.description,
-            owner_can_edit: query.data.owner_can_edit,
-            owner_can_manage_permissions:
-              query.data.owner_can_manage_permissions,
-            requires_publication: query.data.requires_publication,
+            ownerCanEdit: query.data.ownerCanEdit,
+            ownerCanManagePermissions: query.data.ownerCanManagePermissions,
+            requiresPublication: query.data.requiresPublication,
           }
         : undefined,
     [query.data],
@@ -147,6 +146,7 @@ export function ArticleTypeEditPage() {
         </section>
       </div>
       <Dialog
+        dismissible={!remove.isPending}
         open={confirm}
         onClose={() => {
           setConfirm(false)
@@ -169,6 +169,7 @@ export function ArticleTypeEditPage() {
         <div className={styles.dialogActions}>
           <Button
             appearance='outlined'
+            disabled={remove.isPending}
             onClick={() => {
               setConfirm(false)
               setConfirmationName('')

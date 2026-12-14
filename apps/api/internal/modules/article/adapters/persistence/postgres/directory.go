@@ -43,6 +43,9 @@ func (repository *DirectoryRepository) Users(
 	search, cursor string,
 	limit int32,
 ) (ports.DirectoryPage[ports.DirectoryUser], error) {
+	if limit <= 0 {
+		return ports.DirectoryPage[ports.DirectoryUser]{}, apperror.ErrInvalidLimit
+	}
 	rows, direction, err := directoryRowsUsers(ctx, repository.queries, search, cursor, limit+1)
 	if err != nil {
 		return ports.DirectoryPage[ports.DirectoryUser]{}, mapDirectoryError("article.DirectoryRepository.Users", err)
@@ -73,6 +76,9 @@ func (repository *DirectoryRepository) Roles(
 	search, cursor string,
 	limit int32,
 ) (ports.DirectoryPage[ports.DirectoryRole], error) {
+	if limit <= 0 {
+		return ports.DirectoryPage[ports.DirectoryRole]{}, apperror.ErrInvalidLimit
+	}
 	rows, direction, err := directoryRowsRoles(ctx, repository.queries, search, cursor, limit+1)
 	if err != nil {
 		return ports.DirectoryPage[ports.DirectoryRole]{}, mapDirectoryError("article.DirectoryRepository.Roles", err)
@@ -109,6 +115,9 @@ func (repository *DirectoryRepository) Permissions(
 	search, cursor string,
 	limit int32,
 ) (ports.DirectoryPage[ports.DirectoryPermission], error) {
+	if limit <= 0 {
+		return ports.DirectoryPage[ports.DirectoryPermission]{}, apperror.ErrInvalidLimit
+	}
 	rows, direction, err := directoryRowsPermissions(ctx, repository.queries, search, cursor, limit+1)
 	if err != nil {
 		return ports.DirectoryPage[ports.DirectoryPermission]{}, mapDirectoryError("article.DirectoryRepository.Permissions", err)

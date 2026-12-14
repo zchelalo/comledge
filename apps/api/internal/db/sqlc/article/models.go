@@ -190,20 +190,22 @@ type ArticleExternalLink struct {
 }
 
 type ArticleFile struct {
-	ID              uuid.UUID               `json:"id"`
-	ArticleID       uuid.UUID               `json:"article_id"`
-	OriginalName    string                  `json:"original_name"`
-	StoragePath     string                  `json:"storage_path"`
-	MimeType        string                  `json:"mime_type"`
-	SizeBytes       int64                   `json:"size_bytes"`
-	Status          enums.ArticleFileStatus `json:"status"`
-	StorageProvider string                  `json:"storage_provider"`
-	UploadedBy      uuid.UUID               `json:"uploaded_by"`
-	UploadedAt      pgtype.Timestamptz      `json:"uploaded_at"`
-	CreatedAt       pgtype.Timestamptz      `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz      `json:"updated_at"`
-	DeletedAt       pgtype.Timestamptz      `json:"deleted_at"`
-	InlineImage     bool                    `json:"inline_image"`
+	ID                 uuid.UUID               `json:"id"`
+	ArticleID          uuid.UUID               `json:"article_id"`
+	OriginalName       string                  `json:"original_name"`
+	StoragePath        string                  `json:"storage_path"`
+	MimeType           string                  `json:"mime_type"`
+	SizeBytes          int64                   `json:"size_bytes"`
+	Status             enums.ArticleFileStatus `json:"status"`
+	StorageProvider    string                  `json:"storage_provider"`
+	UploadedBy         uuid.UUID               `json:"uploaded_by"`
+	UploadedAt         pgtype.Timestamptz      `json:"uploaded_at"`
+	CreatedAt          pgtype.Timestamptz      `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz      `json:"updated_at"`
+	DeletedAt          pgtype.Timestamptz      `json:"deleted_at"`
+	InlineImage        bool                    `json:"inline_image"`
+	StorageDeleteAfter pgtype.Timestamptz      `json:"storage_delete_after"`
+	StorageDeletedAt   pgtype.Timestamptz      `json:"storage_deleted_at"`
 }
 
 type ArticleLevel struct {

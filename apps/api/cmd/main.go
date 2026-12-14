@@ -44,5 +44,7 @@ func main() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_ = app.Cleanup(ctx)
+	if err := app.Cleanup(ctx); err != nil {
+		log.Error("application cleanup failed", zap.Error(err))
+	}
 }

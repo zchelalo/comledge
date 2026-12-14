@@ -18,7 +18,7 @@
 }
 
 .explore {
-  color: var(--color-accent);
+  color: var(--color-primary);
   display: inline-block;
   font-weight: 600;
   margin-top: var(--spacing-4);
@@ -98,7 +98,7 @@
 
 .articleList a:hover,
 .articleList a:focus-visible {
-  color: var(--color-accent);
+  color: var(--color-primary);
 }
 
 .articleList .viewAll {

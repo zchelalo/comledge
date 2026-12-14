@@ -1,0 +1,96 @@
+.desktop {
+  background: color-mix(
+    in srgb,
+    var(--color-background) 94%,
+    var(--color-canvas)
+  );
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  height: 100%;
+  max-height: 100dvh;
+  min-height: 0;
+  overflow: visible;
+  padding: var(--spacing-4) var(--spacing-3);
+  position: relative;
+  transition: width var(--transition-base);
+  width: 15.5rem;
+  z-index: var(--z-index-first);
+}
+
+.desktop[data-sidebar-collapsed] {
+  width: 4.75rem;
+}
+
+.header {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-3);
+  min-height: 3.25rem;
+  overflow: hidden;
+  padding: 0 var(--spacing-3);
+  white-space: nowrap;
+}
+
+[data-sidebar-collapsed] .header {
+  gap: 0;
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.collapseButton {
+  align-items: center;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-full);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-muted);
+  cursor: pointer;
+  display: flex;
+  height: 1.9rem;
+  justify-content: center;
+  position: absolute;
+  right: -0.95rem;
+  top: 4.85rem;
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
+  width: 1.9rem;
+  z-index: 1;
+}
+
+.collapseButton:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-foreground);
+  transform: scale(1.05);
+}
+
+.collapseButton:active {
+  transform: scale(0.96);
+}
+
+.collapseButton svg {
+  height: 0.9rem;
+  stroke-width: 1.75;
+  width: 0.9rem;
+}
+
+@media (max-width: 768px) {
+  .desktop {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop,
+  .collapseButton {
+    transition: none;
+  }
+
+  .collapseButton:hover,
+  .collapseButton:active {
+    transform: none;
+  }
+}

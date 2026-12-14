@@ -1,3 +1,5 @@
+//go:build integration
+
 package postgres
 
 import (
@@ -74,6 +76,7 @@ func TestInlineImageReferenceNormalizationIntegration(t *testing.T) {
 		for _, statement := range []string{
 			`DELETE FROM article_files WHERE article_id = $1`,
 			`DELETE FROM article_versions WHERE id = $1`,
+			`DELETE FROM article_slug_routes WHERE article_id = $1`,
 			`DELETE FROM articles WHERE id = $1`,
 			`DELETE FROM article_levels WHERE id = $1`,
 			`DELETE FROM article_types WHERE id = $1`,

@@ -74,7 +74,7 @@ export function buildSectionColumns({
             className={styles.treeCell}
             style={{ '--tree-depth': Math.min(item.depth, 6) } as CSSProperties}
           >
-            {searching || !item.section.has_children || isKnownEmpty ? (
+            {searching || !item.section.hasChildren || isKnownEmpty ? (
               <span className={styles.disclosureSpacer} />
             ) : (
               <button
@@ -132,21 +132,19 @@ export function buildSectionColumns({
       header: t('sections.table.slug'),
     },
     {
-      id: 'sort_order',
+      id: 'sortOrder',
       cell: ({ row }) =>
         row.original.kind === 'section' ? (
-          <Text className={styles.muted}>
-            {row.original.section.sort_order}
-          </Text>
+          <Text className={styles.muted}>{row.original.section.sortOrder}</Text>
         ) : null,
       header: t('sections.table.sortOrder'),
     },
     {
-      id: 'created_at',
+      id: 'createdAt',
       cell: ({ row }) =>
         row.original.kind === 'section' ? (
           <Text className={styles.muted}>
-            {format(new Date(row.original.section.created_at), 'PP', {
+            {format(new Date(row.original.section.createdAt), 'PP', {
               locale: language.startsWith('es') ? es : enUS,
             })}
           </Text>

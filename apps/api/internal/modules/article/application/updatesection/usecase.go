@@ -130,11 +130,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to update section",
 			zap.String("stage", "update_section"),
 			zap.String("section_id", sectionID.String()),
-			zap.Error(err),
 		)
 		return err
 	}

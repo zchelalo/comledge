@@ -1,20 +1,29 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
-	"github.com/zchelalo/comledge/apps/api/internal/modules/auth/ports"
+	"uuid"
+
 	"go.uber.org/zap"
 )
+
+// AccessVerifier verifies an access token and returns the subject it belongs to.
+// It is declared here so shared HTTP middleware does not depend on a business
+// module; the composition root adapts the auth module implementation.
+type AccessVerifier interface {
+	VerifyAccess(ctx context.Context, token string) (uuid.UUID, error)
+}
 
 type Middleware struct {
 	Log            *zap.Logger
 	allowedOrigins map[string]struct{}
-	verifier       ports.TokenVerifier
+	verifier       AccessVerifier
 }
 
-func New(log *zap.Logger, allowedOrigins string, verifiers ...ports.TokenVerifier) *Middleware {
+func New(log *zap.Logger, allowedOrigins string, verifiers ...AccessVerifier) *Middleware {
 	if log == nil {
 		log = zap.NewNop()
 	}
@@ -27,7 +36,7 @@ func New(log *zap.Logger, allowedOrigins string, verifiers ...ports.TokenVerifie
 		}
 	}
 
-	var verifier ports.TokenVerifier
+	var verifier AccessVerifier
 	if len(verifiers) > 0 {
 		verifier = verifiers[0]
 	}

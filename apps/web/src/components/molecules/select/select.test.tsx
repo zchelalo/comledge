@@ -18,6 +18,11 @@ async function flush() {
   })
 }
 
+// Initial focus is deferred one macrotask so the panel is visible first.
+async function nextFrame() {
+  await flush()
+}
+
 async function click(element: Element) {
   await act(async () => {
     element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -101,6 +106,7 @@ describe('Select', () => {
       />,
     )
     await click(trigger())
+    await nextFrame()
     const input = document.querySelector('input') as HTMLInputElement
     expect(document.activeElement).toBe(input)
     await setInputValue(input, 'be')
@@ -282,6 +288,9 @@ describe('Select', () => {
       'button[aria-label="Remote"]',
     ) as HTMLButtonElement
     await click(selectTrigger)
+    // Wait for the deferred initial focus before handing focus back to the
+    // dialog, so the assertion cannot be satisfied by that timer instead.
+    await nextFrame()
     const dialogButtons = Array.from(container.querySelectorAll('button'))
     const lastDialog = dialogButtons[dialogButtons.length - 1] as HTMLElement
     expect(lastDialog).toBe(selectTrigger)
@@ -314,6 +323,9 @@ describe('Select', () => {
       'button[aria-label="Remote"]',
     ) as HTMLButtonElement
     await click(selectTrigger)
+    // Wait for the deferred initial focus before moving it, or that timer can
+    // steal the focus back from the trigger during the assertion.
+    await nextFrame()
     const layerInput = document.querySelector(
       '[data-select-layer] input',
     ) as HTMLInputElement
@@ -381,5 +393,91 @@ describe('Select', () => {
     )
     await click(retry as Element)
     expect(onRetry).toHaveBeenCalled()
+  })
+})
+
+describe('Select keyboard navigation', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    ;(
+      globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+    for (const layer of document.querySelectorAll('[data-select-layer]')) {
+      layer.remove()
+    }
+  })
+
+  async function render(element: ReactElement) {
+    await act(async () => {
+      root.render(element)
+    })
+    await flush()
+  }
+
+  function trigger() {
+    return container.querySelector('button') as HTMLButtonElement
+  }
+
+  function panel() {
+    return document.querySelector('[data-select-layer]') as HTMLElement | null
+  }
+
+  it('keeps an open panel visible when ArrowUp is pressed on the trigger', async () => {
+    await render(<Select aria-label='plain' options={options} />)
+    await click(trigger())
+    // Let the deferred initial focus run before ArrowUp moves it.
+    await nextFrame()
+    expect(panel()).not.toBeNull()
+
+    trigger().focus()
+    await act(async () => {
+      trigger().dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowUp' }),
+      )
+    })
+
+    expect(trigger().getAttribute('aria-expanded')).toBe('true')
+    expect(panel()?.style.visibility).not.toBe('hidden')
+    expect(document.activeElement?.textContent).toContain('Gamma')
+  })
+
+  it('leaves Home and End to the search field but moves down into the list', async () => {
+    await render(
+      <Select
+        aria-label='remote'
+        options={options}
+        searchable
+        searchValue=''
+        onSearchChange={() => {}}
+      />,
+    )
+    await click(trigger())
+    await nextFrame()
+    const input = document.querySelector('input') as HTMLInputElement
+    expect(document.activeElement).toBe(input)
+
+    await act(async () => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, key: 'Home' }),
+      )
+    })
+    expect(document.activeElement).toBe(input)
+
+    await act(async () => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }),
+      )
+    })
+    expect(document.activeElement?.textContent).toContain('Alpha')
   })
 })

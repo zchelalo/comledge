@@ -66,7 +66,7 @@ export function useSectionTree({
       current.nextCursor =
         query.isError || query.isLoading
           ? undefined
-          : query.data?.meta.next_cursor
+          : query.data?.meta.nextCursor
       if (query.isError) {
         const previousRefetch = current.refetch
         current.refetch = async () => {

@@ -72,3 +72,19 @@ func As(err error) (*Error, bool) {
 	}
 	return target, true
 }
+
+// IsExpected reports whether the error describes an expected client-facing
+// condition: invalid input, a denied authorization, a missing resource, or a
+// conflict. Unexpected and infrastructure failures return false.
+func IsExpected(err error) bool {
+	target, ok := As(err)
+	if !ok {
+		return false
+	}
+	switch target.Kind {
+	case InvalidArgument, Forbidden, NotFound, Conflict:
+		return true
+	default:
+		return false
+	}
+}

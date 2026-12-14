@@ -13,6 +13,64 @@ import (
 	"uuid"
 )
 
+const claimArticleFileStorageDeletion = `-- name: ClaimArticleFileStorageDeletion :execrows
+UPDATE article_files
+SET storage_delete_after = $1, updated_at = $2
+WHERE id = $3
+  AND storage_deleted_at IS NULL
+  AND storage_delete_after = $4
+`
+
+type ClaimArticleFileStorageDeletionParams struct {
+	ClaimedUntil pgtype.Timestamptz `json:"claimed_until"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ID           uuid.UUID          `json:"id"`
+	AttemptedAt  pgtype.Timestamptz `json:"attempted_at"`
+}
+
+// The previous attempt timestamp acts as the claim token: only one worker can
+// move the row from that value to its new claim deadline.
+func (q *Queries) ClaimArticleFileStorageDeletion(ctx context.Context, arg ClaimArticleFileStorageDeletionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimArticleFileStorageDeletion,
+		arg.ClaimedUntil,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.AttemptedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const completeArticleFileStorageDeletion = `-- name: CompleteArticleFileStorageDeletion :execrows
+UPDATE article_files
+SET storage_delete_after = NULL, storage_deleted_at = $1, updated_at = $2
+WHERE id = $3
+  AND storage_deleted_at IS NULL
+  AND storage_delete_after = $4
+`
+
+type CompleteArticleFileStorageDeletionParams struct {
+	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	ID          uuid.UUID          `json:"id"`
+	AttemptedAt pgtype.Timestamptz `json:"attempted_at"`
+}
+
+func (q *Queries) CompleteArticleFileStorageDeletion(ctx context.Context, arg CompleteArticleFileStorageDeletionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, completeArticleFileStorageDeletion,
+		arg.DeletedAt,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.AttemptedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createArticleFile = `-- name: CreateArticleFile :exec
 INSERT INTO article_files (id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
@@ -55,8 +113,36 @@ func (q *Queries) CreateArticleFile(ctx context.Context, arg CreateArticleFilePa
 	return err
 }
 
+const deferArticleFileStorageDeletion = `-- name: DeferArticleFileStorageDeletion :execrows
+UPDATE article_files
+SET storage_delete_after = $1, updated_at = $2
+WHERE id = $3
+  AND storage_deleted_at IS NULL
+  AND storage_delete_after = $4
+`
+
+type DeferArticleFileStorageDeletionParams struct {
+	RetryAt     pgtype.Timestamptz `json:"retry_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	ID          uuid.UUID          `json:"id"`
+	AttemptedAt pgtype.Timestamptz `json:"attempted_at"`
+}
+
+func (q *Queries) DeferArticleFileStorageDeletion(ctx context.Context, arg DeferArticleFileStorageDeletionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deferArticleFileStorageDeletion,
+		arg.RetryAt,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.AttemptedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getArticleFileByID = `-- name: GetArticleFileByID :one
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image, storage_delete_after, storage_deleted_at
 FROM article_files WHERE id = $1
 `
 
@@ -78,12 +164,14 @@ func (q *Queries) GetArticleFileByID(ctx context.Context, id uuid.UUID) (Article
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.InlineImage,
+		&i.StorageDeleteAfter,
+		&i.StorageDeletedAt,
 	)
 	return i, err
 }
 
 const getArticleFileByIDForUpdate = `-- name: GetArticleFileByIDForUpdate :one
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image, storage_delete_after, storage_deleted_at
 FROM article_files WHERE id = $1 FOR UPDATE
 `
 
@@ -105,12 +193,14 @@ func (q *Queries) GetArticleFileByIDForUpdate(ctx context.Context, id uuid.UUID)
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.InlineImage,
+		&i.StorageDeleteAfter,
+		&i.StorageDeletedAt,
 	)
 	return i, err
 }
 
 const listArticleAttachments = `-- name: ListArticleAttachments :many
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image, storage_delete_after, storage_deleted_at
 FROM article_files
 WHERE article_id = $1
   AND status = 'available'
@@ -153,6 +243,8 @@ func (q *Queries) ListArticleAttachments(ctx context.Context, arg ListArticleAtt
 			&i.UpdatedAt,
 			&i.DeletedAt,
 			&i.InlineImage,
+			&i.StorageDeleteAfter,
+			&i.StorageDeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -165,7 +257,7 @@ func (q *Queries) ListArticleAttachments(ctx context.Context, arg ListArticleAtt
 }
 
 const listArticleFilesByIDs = `-- name: ListArticleFilesByIDs :many
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image, storage_delete_after, storage_deleted_at
 FROM article_files
 WHERE article_id = $1 AND id = ANY($2::uuid[]) AND deleted_at IS NULL
 `
@@ -199,6 +291,8 @@ func (q *Queries) ListArticleFilesByIDs(ctx context.Context, arg ListArticleFile
 			&i.UpdatedAt,
 			&i.DeletedAt,
 			&i.InlineImage,
+			&i.StorageDeleteAfter,
+			&i.StorageDeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -211,7 +305,7 @@ func (q *Queries) ListArticleFilesByIDs(ctx context.Context, arg ListArticleFile
 }
 
 const listArticleFilesByIDsForArticle = `-- name: ListArticleFilesByIDsForArticle :many
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image, storage_delete_after, storage_deleted_at
 FROM article_files
 WHERE article_id = $1
   AND id = ANY($2::uuid[])
@@ -246,6 +340,8 @@ func (q *Queries) ListArticleFilesByIDsForArticle(ctx context.Context, arg ListA
 			&i.UpdatedAt,
 			&i.DeletedAt,
 			&i.InlineImage,
+			&i.StorageDeleteAfter,
+			&i.StorageDeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -257,8 +353,51 @@ func (q *Queries) ListArticleFilesByIDsForArticle(ctx context.Context, arg ListA
 	return items, nil
 }
 
+const listDueArticleFileStorageDeletions = `-- name: ListDueArticleFileStorageDeletions :many
+SELECT id, storage_path, storage_delete_after
+FROM article_files
+WHERE storage_delete_after IS NOT NULL
+  AND storage_deleted_at IS NULL
+  AND storage_delete_after <= $1
+ORDER BY storage_delete_after, id
+LIMIT $2::int
+`
+
+type ListDueArticleFileStorageDeletionsParams struct {
+	DueBefore  pgtype.Timestamptz `json:"due_before"`
+	LimitCount int32              `json:"limit_count"`
+}
+
+type ListDueArticleFileStorageDeletionsRow struct {
+	ID                 uuid.UUID          `json:"id"`
+	StoragePath        string             `json:"storage_path"`
+	StorageDeleteAfter pgtype.Timestamptz `json:"storage_delete_after"`
+}
+
+// Pending object deletions are ordered by their next attempt so a permanently
+// failing object is retried without starving the rest of the queue.
+func (q *Queries) ListDueArticleFileStorageDeletions(ctx context.Context, arg ListDueArticleFileStorageDeletionsParams) ([]ListDueArticleFileStorageDeletionsRow, error) {
+	rows, err := q.db.Query(ctx, listDueArticleFileStorageDeletions, arg.DueBefore, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDueArticleFileStorageDeletionsRow{}
+	for rows.Next() {
+		var i ListDueArticleFileStorageDeletionsRow
+		if err := rows.Scan(&i.ID, &i.StoragePath, &i.StorageDeleteAfter); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStaleArticleFilesForCleanup = `-- name: ListStaleArticleFilesForCleanup :many
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image, storage_delete_after, storage_deleted_at
 FROM article_files
 WHERE status IN ('uploading', 'error')
   AND deleted_at IS NULL
@@ -302,6 +441,8 @@ func (q *Queries) ListStaleArticleFilesForCleanup(ctx context.Context, arg ListS
 			&i.UpdatedAt,
 			&i.DeletedAt,
 			&i.InlineImage,
+			&i.StorageDeleteAfter,
+			&i.StorageDeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -314,7 +455,7 @@ func (q *Queries) ListStaleArticleFilesForCleanup(ctx context.Context, arg ListS
 }
 
 const listStaleInlineImagesForCleanup = `-- name: ListStaleInlineImagesForCleanup :many
-SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image
+SELECT id, article_id, original_name, storage_path, mime_type, size_bytes, status, storage_provider, uploaded_by, uploaded_at, created_at, updated_at, deleted_at, inline_image, storage_delete_after, storage_deleted_at
 FROM article_files
 WHERE article_files.inline_image
   AND article_files.status = 'available'
@@ -365,6 +506,8 @@ func (q *Queries) ListStaleInlineImagesForCleanup(ctx context.Context, arg ListS
 			&i.UpdatedAt,
 			&i.DeletedAt,
 			&i.InlineImage,
+			&i.StorageDeleteAfter,
+			&i.StorageDeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -378,17 +521,19 @@ func (q *Queries) ListStaleInlineImagesForCleanup(ctx context.Context, arg ListS
 
 const updateArticleFile = `-- name: UpdateArticleFile :execrows
 UPDATE article_files
-SET size_bytes = $2, status = $3, uploaded_at = $4, updated_at = $5, deleted_at = $6
+SET size_bytes = $2, status = $3, uploaded_at = $4, updated_at = $5, deleted_at = $6, storage_delete_after = $7, storage_deleted_at = $8
 WHERE id = $1
 `
 
 type UpdateArticleFileParams struct {
-	ID         uuid.UUID               `json:"id"`
-	SizeBytes  int64                   `json:"size_bytes"`
-	Status     enums.ArticleFileStatus `json:"status"`
-	UploadedAt pgtype.Timestamptz      `json:"uploaded_at"`
-	UpdatedAt  pgtype.Timestamptz      `json:"updated_at"`
-	DeletedAt  pgtype.Timestamptz      `json:"deleted_at"`
+	ID                 uuid.UUID               `json:"id"`
+	SizeBytes          int64                   `json:"size_bytes"`
+	Status             enums.ArticleFileStatus `json:"status"`
+	UploadedAt         pgtype.Timestamptz      `json:"uploaded_at"`
+	UpdatedAt          pgtype.Timestamptz      `json:"updated_at"`
+	DeletedAt          pgtype.Timestamptz      `json:"deleted_at"`
+	StorageDeleteAfter pgtype.Timestamptz      `json:"storage_delete_after"`
+	StorageDeletedAt   pgtype.Timestamptz      `json:"storage_deleted_at"`
 }
 
 func (q *Queries) UpdateArticleFile(ctx context.Context, arg UpdateArticleFileParams) (int64, error) {
@@ -399,6 +544,8 @@ func (q *Queries) UpdateArticleFile(ctx context.Context, arg UpdateArticleFilePa
 		arg.UploadedAt,
 		arg.UpdatedAt,
 		arg.DeletedAt,
+		arg.StorageDeleteAfter,
+		arg.StorageDeletedAt,
 	)
 	if err != nil {
 		return 0, err

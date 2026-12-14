@@ -16,12 +16,12 @@ import { InputText } from '@/components/atoms/input-text'
 import { Dialog } from '@/components/molecules/dialog'
 import { RowActionsMenu } from '@/components/molecules/row-actions-menu'
 import { Namespace } from '@/i18n/namespace'
+import { ArticleOwnerEditor } from '@/modules/article/presentation/components/article-owner-editor'
+import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
 import {
   downloadArticle,
   downloadMarkdownArticle,
-} from '@/modules/article/application/articles'
-import { ArticleOwnerEditor } from '@/modules/article/presentation/components/article-owner-editor'
-import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
+} from '@/modules/article/presentation/utils/download'
 import { toast } from '@/shared/utils/toast'
 import styles from './article-actions.module.css'
 
@@ -55,6 +55,7 @@ export function ArticleActions({
   onOwnerUpdated,
   onPublish,
   onRename,
+  pending = false,
   renameDisabledReason,
 }: {
   articleId: string
@@ -73,6 +74,7 @@ export function ArticleActions({
   onOwnerUpdated: () => Promise<unknown>
   onPublish: () => Promise<void>
   onRename?: () => void
+  pending?: boolean
   renameDisabledReason?: string
 }) {
   const { t } = useTranslation(Namespace.Article)
@@ -80,6 +82,24 @@ export function ArticleActions({
   const [ownerOpen, setOwnerOpen] = useState(false)
   const [name, setName] = useState('')
   const [pendingExport, setPendingExport] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  // An in-flight deletion or archive must block a second submission and the
+  // dialog dismissal; the page may also be busy saving or publishing.
+  const busy = pending || confirming
+  const closeConfirm = () => {
+    if (busy) return
+    setConfirm(undefined)
+    setName('')
+  }
+  const runConfirm = async () => {
+    if (busy) return
+    setConfirming(true)
+    try {
+      await (confirm === 'delete' ? onDelete() : onArchive())
+    } finally {
+      setConfirming(false)
+    }
+  }
   const can = articleActionVisibility(capabilities, hasDraft)
   const canAttachFile =
     capabilities.includes('article.edit') && Boolean(onAttachFile)
@@ -151,7 +171,11 @@ export function ArticleActions({
             </>
           ) : null}
           {can.publish ? (
-            <button type='button' onClick={() => void onPublish()}>
+            <button
+              type='button'
+              disabled={busy}
+              onClick={() => void onPublish()}
+            >
               <Send /> {t('articles.actions.publish')}
             </button>
           ) : null}
@@ -183,10 +207,8 @@ export function ArticleActions({
       ) : null}
       <Dialog
         open={Boolean(confirm)}
-        onClose={() => {
-          setConfirm(undefined)
-          setName('')
-        }}
+        dismissible={!busy}
+        onClose={closeConfirm}
         title={t(`articles.confirm.${confirm ?? 'archive'}.title`)}
         description={t(`articles.confirm.${confirm ?? 'archive'}.description`, {
           title,
@@ -201,15 +223,13 @@ export function ArticleActions({
           />
         ) : null}
         <div className={styles.dialogActions}>
-          <Button appearance='outlined' onClick={() => setConfirm(undefined)}>
+          <Button appearance='outlined' disabled={busy} onClick={closeConfirm}>
             {t('articles.actions.cancel')}
           </Button>
           <Button
             variant='danger'
-            disabled={confirm === 'delete' && name !== title}
-            onClick={() =>
-              void (confirm === 'delete' ? onDelete() : onArchive())
-            }
+            disabled={busy || (confirm === 'delete' && name !== title)}
+            onClick={() => void runConfirm()}
           >
             {t(`articles.actions.${confirm ?? 'archive'}`)}
           </Button>

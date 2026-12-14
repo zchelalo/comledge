@@ -1,7 +1,10 @@
 import { MoreHorizontal } from 'lucide-react'
 import {
   type CSSProperties,
+  type KeyboardEvent,
   type ReactNode,
+  useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -21,6 +24,26 @@ export function RowActionsMenu({
   const menu = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const [menuStyle, setMenuStyle] = useState<CSSProperties>()
+
+  const menuItems = useCallback(() => {
+    const element = menu.current
+    if (!element) return []
+    return Array.from(
+      element.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+    )
+  }, [])
+
+  const moveFocus = (current: HTMLElement | null, delta: number) => {
+    const items = menuItems()
+    if (items.length === 0) return
+    const index = current ? items.indexOf(current as HTMLButtonElement) : -1
+    if (index === -1) {
+      items[delta > 0 ? 0 : items.length - 1]?.focus()
+      return
+    }
+    const next = Math.min(items.length - 1, Math.max(0, index + delta))
+    items[next]?.focus()
+  }
 
   useLayoutEffect(() => {
     if (!open) return
@@ -43,8 +66,10 @@ export function RowActionsMenu({
         setOpen(false)
       }
     }
-    const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+    const key = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      trigger.current?.focus()
     }
     updatePosition()
     window.addEventListener('resize', updatePosition)
@@ -59,6 +84,42 @@ export function RowActionsMenu({
     }
   }, [open])
 
+  useEffect(() => {
+    if (!open) return
+    // The panel starts hidden until its position is measured, and a hidden
+    // element cannot take focus. Defer past that commit so the visible style is
+    // applied before moving focus.
+    const timer = window.setTimeout(() => menuItems()[0]?.focus(), 0)
+    return () => window.clearTimeout(timer)
+  }, [menuItems, open])
+
+  const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target
+    const current =
+      target instanceof HTMLElement
+        ? target.closest<HTMLButtonElement>('button')
+        : null
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      moveFocus(current, 1)
+      return
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      moveFocus(current, -1)
+      return
+    }
+    if (event.key === 'Home') {
+      event.preventDefault()
+      moveFocus(null, 1)
+      return
+    }
+    if (event.key === 'End') {
+      event.preventDefault()
+      moveFocus(null, -1)
+    }
+  }
+
   return (
     <div ref={root} className={styles.root}>
       <button
@@ -68,6 +129,12 @@ export function RowActionsMenu({
         onClick={() => {
           if (!open) setMenuStyle({ visibility: 'hidden' })
           setOpen((value) => !value)
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+          event.preventDefault()
+          if (!open) setMenuStyle({ visibility: 'hidden' })
+          setOpen(true)
         }}
         aria-label={label}
         aria-expanded={open}
@@ -83,9 +150,7 @@ export function RowActionsMenu({
               role='menu'
               style={menuStyle}
               onClick={() => setOpen(false)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') setOpen(false)
-              }}
+              onKeyDown={handleMenuKeyDown}
             >
               {children}
             </div>,

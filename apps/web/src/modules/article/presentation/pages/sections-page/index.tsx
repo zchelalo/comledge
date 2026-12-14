@@ -213,13 +213,13 @@ export function SectionsPage() {
             <Button
               appearance='outlined'
               aria-label={t('sections.actions.previous')}
-              disabled={!sections.data?.meta.prev_cursor}
+              disabled={!sections.data?.meta.prevCursor}
               onClick={() => {
                 collapseAll()
                 void navigate({
                   to: '/sections',
                   search: {
-                    cursor: sections.data?.meta.prev_cursor,
+                    cursor: sections.data?.meta.prevCursor,
                     limit,
                     q: params.q,
                   },
@@ -231,13 +231,13 @@ export function SectionsPage() {
             <Button
               appearance='outlined'
               aria-label={t('sections.actions.next')}
-              disabled={!sections.data?.meta.next_cursor}
+              disabled={!sections.data?.meta.nextCursor}
               onClick={() => {
                 collapseAll()
                 void navigate({
                   to: '/sections',
                   search: {
-                    cursor: sections.data?.meta.next_cursor,
+                    cursor: sections.data?.meta.nextCursor,
                     limit,
                     q: params.q,
                   },
@@ -250,6 +250,7 @@ export function SectionsPage() {
         </footer>
       </section>
       <Dialog
+        dismissible={!remove.isPending}
         open={Boolean(pending)}
         onClose={() => setPending(undefined)}
         title={t('sections.confirm.delete.title')}
@@ -258,7 +259,11 @@ export function SectionsPage() {
         })}
       >
         <div className={styles.dialogActions}>
-          <Button appearance='outlined' onClick={() => setPending(undefined)}>
+          <Button
+            appearance='outlined'
+            disabled={remove.isPending}
+            onClick={() => setPending(undefined)}
+          >
             {t('sections.actions.cancel')}
           </Button>
           <Button

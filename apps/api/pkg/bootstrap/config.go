@@ -227,21 +227,25 @@ func LoadConfig(dotenvPath string) (Config, error) {
 		accessPrivateKeyPath := k.String("JWT_ACCESS_PRIVATE_KEY_PATH")
 		if _, err := os.Stat(accessPrivateKeyPath); err != nil {
 			loadErr = fmt.Errorf("JWT_ACCESS_PRIVATE_KEY_PATH invalid: %w", err)
+			return
 		}
 
 		accessPublicKeyPath := k.String("JWT_ACCESS_PUBLIC_KEY_PATH")
 		if _, err := os.Stat(accessPublicKeyPath); err != nil {
 			loadErr = fmt.Errorf("JWT_ACCESS_PUBLIC_KEY_PATH invalid: %w", err)
+			return
 		}
 
 		refreshPrivateKeyPath := k.String("JWT_REFRESH_PRIVATE_KEY_PATH")
 		if _, err := os.Stat(refreshPrivateKeyPath); err != nil {
 			loadErr = fmt.Errorf("JWT_REFRESH_PRIVATE_KEY_PATH invalid: %w", err)
+			return
 		}
 
 		refreshPublicKeyPath := k.String("JWT_REFRESH_PUBLIC_KEY_PATH")
 		if _, err := os.Stat(refreshPublicKeyPath); err != nil {
 			loadErr = fmt.Errorf("JWT_REFRESH_PUBLIC_KEY_PATH invalid: %w", err)
+			return
 		}
 
 		config = Config{

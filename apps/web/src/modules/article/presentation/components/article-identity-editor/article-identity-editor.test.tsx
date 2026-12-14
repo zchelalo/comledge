@@ -85,9 +85,9 @@ describe('ArticleIdentityEditor', () => {
     await act(async () => save?.click())
 
     expect(mutation.mutateAsync).toHaveBeenCalledWith({
-      base_metadata_revision: 3,
-      base_revision: 4,
-      base_version_id: 'draft',
+      baseMetadataRevision: 3,
+      baseRevision: 4,
+      baseVersionId: 'draft',
       slug: 'new-slug',
       title: 'New title',
     })

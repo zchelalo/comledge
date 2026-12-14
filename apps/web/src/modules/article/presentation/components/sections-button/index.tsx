@@ -1,7 +1,7 @@
 import { PanelRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
-import { useShellOverlay } from '@/components/templates/dashboard-layout/shell-overlay'
+import { useShellOverlay } from '@/components/templates/dashboard-layout/overlay-context'
 import { Namespace } from '@/i18n/namespace'
 import styles from './sections-button.module.css'
 

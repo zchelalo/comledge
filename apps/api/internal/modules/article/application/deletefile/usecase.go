@@ -3,13 +3,13 @@ package deletefile
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/filecommon"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
-	sharedstorage "github.com/zchelalo/comledge/apps/api/internal/shared/storage"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
@@ -23,15 +23,15 @@ var ErrFileReferenced = apperror.New(
 )
 
 type UseCase struct {
-	articles     ports.ArticleStore
-	files        ports.FileStore
-	catalog      ports.CatalogStore
-	authorizer   *authorize.Checker
-	storage      sharedstorage.Storage
-	audit        ports.AuditAppender
-	references   ports.VersionReferenceStore
-	transactions tx.Manager
-	clock        clock.Clock
+	articles      ports.ArticleStore
+	files         ports.FileStore
+	catalog       ports.CatalogStore
+	authorizer    *authorize.Checker
+	audit         ports.AuditAppender
+	references    ports.VersionReferenceStore
+	transactions  tx.Manager
+	clock         clock.Clock
+	deletionDelay time.Duration
 }
 
 func New(
@@ -39,22 +39,22 @@ func New(
 	files ports.FileStore,
 	catalog ports.CatalogStore,
 	authorizer *authorize.Checker,
-	storage sharedstorage.Storage,
 	audit ports.AuditAppender,
 	references ports.VersionReferenceStore,
 	transactions tx.Manager,
 	clock clock.Clock,
+	deletionDelay time.Duration,
 ) *UseCase {
 	return &UseCase{
-		articles:     articles,
-		files:        files,
-		catalog:      catalog,
-		authorizer:   authorizer,
-		storage:      storage,
-		audit:        audit,
-		references:   references,
-		transactions: transactions,
-		clock:        clock,
+		articles:      articles,
+		files:         files,
+		catalog:       catalog,
+		authorizer:    authorizer,
+		audit:         audit,
+		references:    references,
+		transactions:  transactions,
+		clock:         clock,
+		deletionDelay: deletionDelay,
 	}
 }
 
@@ -66,7 +66,6 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) error {
 	}
 	now := useCase.clock.Now().UTC()
 	changed := false
-	storagePath := ""
 	err = useCase.transactions.Within(ctx, func(ctx context.Context) error {
 		_, authorizationErr := filecommon.AuthorizeArticle(
 			ctx,
@@ -95,10 +94,16 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) error {
 		if referenced {
 			return ErrFileReferenced
 		}
-		storagePath = file.StoragePath()
 		if !file.SoftDelete(now) {
+			log.Debug(
+				"article file deletion skipped",
+				zap.String("stage", "delete_file_noop"),
+				zap.String("article_id", articleID.String()),
+				zap.String("file_id", fileID.String()),
+			)
 			return nil
 		}
+		file.ScheduleStorageDeletion(now.Add(useCase.deletionDelay), now)
 		changed = true
 		if err = useCase.files.Update(ctx, file); err != nil {
 			return err
@@ -118,22 +123,13 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) error {
 		)
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to delete article file",
 			zap.String("stage", "delete_file"),
 			zap.String("article_id", articleID.String()),
 			zap.String("file_id", fileID.String()),
-			zap.Error(err),
-		)
-		return err
-	}
-	if err = useCase.storage.Delete(ctx, storagePath); err != nil {
-		log.Error(
-			"failed to delete article file object",
-			zap.String("stage", "delete_file_object"),
-			zap.String("article_id", articleID.String()),
-			zap.String("file_id", fileID.String()),
-			zap.Error(err),
 		)
 		return err
 	}

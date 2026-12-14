@@ -5,10 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import {
-  articleApi,
-  type CatalogListOptions,
-} from '@/modules/article/adapters/http'
+import { articleApi } from '@/modules/article/adapters/http'
 import type {
   ArticleContentBase,
   ArticleContentInput,
@@ -17,32 +14,12 @@ import type {
   ArticleFile,
   ArticleIdentityInput,
   ArticleInput,
-  ArticleLevel,
   ArticleListOptions,
-  ArticleType,
-  Section,
   ServerArticleExportFormat,
 } from '@/modules/article/domain/types'
-import { ApiError } from '@/shared/http/api-error'
-import { useSelectOptions } from '@/shared/ui/use-select-options'
 
 export const articlesQueryKey = ['article', 'articles'] as const
 export const articleOptionsQueryKey = ['article', 'options'] as const
-
-const toArticleTypeOption = (item: ArticleType) => ({
-  label: item.name,
-  value: item.id,
-})
-
-const toArticleLevelOption = (item: ArticleLevel) => ({
-  label: item.name,
-  value: item.id,
-})
-
-const toSectionOption = (item: Section) => ({
-  label: item.name,
-  value: item.id,
-})
 
 export function articleListQueryOptions(options: ArticleListOptions) {
   return queryOptions({
@@ -51,84 +28,34 @@ export function articleListQueryOptions(options: ArticleListOptions) {
   })
 }
 
-export async function downloadArticle(
+// Read-through helpers for flows that verify a mutation outside TanStack Query
+// (for example the resumable create attempt). Presentation never calls the HTTP
+// adapter directly.
+
+export async function readArticle(slugOrId: string, signal?: AbortSignal) {
+  return articleApi.getArticle(slugOrId, signal)
+}
+
+// The export endpoint answers with a binary body and its download name; the
+// presentation layer only turns the result into a browser download.
+export async function readArticleExport(
   id: string,
   format: ServerArticleExportFormat,
-) {
+): Promise<{ blob: Blob; filename: string }> {
   const response = await articleApi.exportArticle(id, format)
   const disposition = response.headers.get('Content-Disposition') ?? ''
   const filename =
     disposition.match(/filename="?([^";]+)"?/i)?.[1] ??
     `article.${format === 'plain_text' ? 'txt' : 'pdf'}`
-  const url = URL.createObjectURL(await response.blob())
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.click()
-  URL.revokeObjectURL(url)
+  return { blob: await response.blob(), filename }
 }
 
-export function downloadMarkdownArticle(
-  slug: string,
-  title: string,
-  markdown: string,
+export async function saveArticleContent(
+  id: string,
+  input: ArticleContentInput,
+  base?: ArticleContentBase,
 ) {
-  const content = `# ${title}\n\n${markdown}`.trimEnd()
-  const url = URL.createObjectURL(
-    new Blob([content], { type: 'text/markdown;charset=utf-8' }),
-  )
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = `${slug}.md`
-  anchor.click()
-  URL.revokeObjectURL(url)
-}
-
-export async function uploadArticleImage(articleId: string, file: File) {
-  const upload = await articleApi.requestArticleFileUpload(articleId, {
-    inline_image: true,
-    mime_type: file.type,
-    original_name: file.name,
-    size_bytes: file.size,
-  })
-  const response = await fetch(upload.upload_url, {
-    body: file,
-    headers: { 'Content-Type': file.type },
-    method: 'PUT',
-  })
-  if (!response.ok) {
-    throw new ApiError({
-      code: 'upload_failed',
-      message: 'image upload failed',
-      status: response.status,
-    })
-  }
-  const confirmed = await articleApi.confirmArticleFileUpload(
-    articleId,
-    upload.id,
-  )
-  return { fileId: confirmed.id, url: confirmed.download_url ?? '' }
-}
-
-export async function resolveArticleImageUrl(
-  articleId: string,
-  fileId: string,
-) {
-  const file = await articleApi.getArticleFile(articleId, fileId)
-  if (!file.download_url) throw new Error('image unavailable')
-  return file.download_url
-}
-
-export async function downloadArticleAttachment(
-  articleId: string,
-  fileId: string,
-) {
-  const file = await articleApi.getArticleFile(articleId, fileId)
-  if (!file.download_url) throw new Error('attachment unavailable')
-  const anchor = document.createElement('a')
-  anchor.href = file.download_url
-  anchor.rel = 'noopener noreferrer'
-  anchor.click()
+  return articleApi.updateArticle(id, input, base)
 }
 
 export function articleAttachmentsQueryKey(articleId: string) {
@@ -150,7 +77,7 @@ export function useArticleAttachmentsQuery(articleId: string) {
         { cursor: pageParam as string | undefined, limit: 10 },
         signal,
       )
-      return { items: page.files, nextCursor: page.meta.next_cursor }
+      return { items: page.files, nextCursor: page.meta.nextCursor }
     },
     queryKey: articleAttachmentsQueryKey(articleId),
   })
@@ -170,7 +97,7 @@ export function useArticleExternalLinksQuery(articleId: string) {
         { cursor: pageParam as string | undefined, limit: 10 },
         signal,
       )
-      return { items: page.links, nextCursor: page.meta.next_cursor }
+      return { items: page.links, nextCursor: page.meta.nextCursor }
     },
     queryKey: articleExternalLinksQueryKey(articleId),
   })
@@ -212,95 +139,19 @@ export function useArticleQuery(slugOrId: string) {
   })
 }
 
-export function useCreatableArticleTypeSelectOptions() {
-  return useSelectOptions({
-    queryFn: async ({ cursor, limit, search, signal }) => {
-      const page = await articleApi.articleTypeOptionsPage(
-        { cursor, intent: 'create', limit, search },
-        signal,
-      )
-      return { items: page.articleTypes, nextCursor: page.meta.next_cursor }
-    },
-    queryKey: [...articleOptionsQueryKey, 'create', 'types'] as const,
-    toOption: toArticleTypeOption,
-  })
-}
-
-export function useCreatableArticleLevelSelectOptions(articleTypeId?: string) {
-  return useSelectOptions({
-    enabled: Boolean(articleTypeId),
-    queryFn: async ({ cursor, limit, search, signal }) => {
-      const page = await articleApi.articleLevelOptionsPage(
-        { articleTypeId, cursor, intent: 'create', limit, search },
-        signal,
-      )
-      return { items: page.articleLevels, nextCursor: page.meta.next_cursor }
-    },
-    queryKey: [
-      ...articleOptionsQueryKey,
-      'create',
-      'levels',
-      articleTypeId,
-    ] as const,
-    toOption: toArticleLevelOption,
-  })
-}
-
-export function useArticleTypeSelectOptions() {
-  return useSelectOptions({
-    queryFn: async ({ cursor, limit, search, signal }) => {
-      const page = await articleApi.articleTypeOptionsPage(
-        { cursor, limit, search },
-        signal,
-      )
-      return { items: page.articleTypes, nextCursor: page.meta.next_cursor }
-    },
-    queryKey: [...articleOptionsQueryKey, 'select', 'types'] as const,
-    toOption: toArticleTypeOption,
-  })
-}
-
-export function useArticleLevelSelectOptions() {
-  return useSelectOptions({
-    queryFn: async ({ cursor, limit, search, signal }) => {
-      const page = await articleApi.articleLevelOptionsPage(
-        { cursor, limit, search },
-        signal,
-      )
-      return { items: page.articleLevels, nextCursor: page.meta.next_cursor }
-    },
-    queryKey: [...articleOptionsQueryKey, 'select', 'levels'] as const,
-    toOption: toArticleLevelOption,
-  })
-}
-
-export function useArticleSectionSelectOptions() {
-  return useSelectOptions({
-    queryFn: async ({ cursor, limit, search, signal }) => {
-      const page = await articleApi.articleSectionOptionsPage(
-        { cursor, limit, search },
-        signal,
-      )
-      return { items: page.sections, nextCursor: page.meta.next_cursor }
-    },
-    queryKey: [...articleOptionsQueryKey, 'select', 'sections'] as const,
-    toOption: toSectionOption,
-  })
-}
-
-export function useArticleSectionOptions(
-  options: CatalogListOptions = { limit: 100 },
-) {
-  return useQuery({
-    queryFn: ({ signal }) => articleApi.articleOptionSections(options, signal),
-    queryKey: [...articleOptionsQueryKey, 'sections', options] as const,
-  })
-}
-
 function useInvalidateArticles() {
   const client = useQueryClient()
   return () =>
-    client.invalidateQueries({ queryKey: [...articlesQueryKey, 'list'] })
+    Promise.all([
+      client.invalidateQueries({ queryKey: [...articlesQueryKey, 'list'] }),
+      // Detail views are invalidated without an immediate refetch: the article
+      // page verifies the mutation with its own read, so an eager refetch here
+      // would duplicate that request.
+      client.invalidateQueries({
+        queryKey: [...articlesQueryKey, 'detail'],
+        refetchType: 'none',
+      }),
+    ])
 }
 
 export function useCreateArticleMutation() {

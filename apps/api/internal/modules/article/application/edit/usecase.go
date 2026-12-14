@@ -189,11 +189,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		return nil
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to edit article",
 			zap.String("stage", "edit_article"),
 			zap.String("article_id", articleID.String()),
-			zap.Error(err),
 		)
 		return Result{}, err
 	}

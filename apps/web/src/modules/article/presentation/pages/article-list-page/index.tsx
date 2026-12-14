@@ -1,4 +1,4 @@
-import { useNavigate, useRouterState } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { enUS, es } from 'date-fns/locale'
 import { ArrowRight, ChevronLeft, ChevronRight, FileText } from 'lucide-react'
@@ -7,10 +7,8 @@ import { Button } from '@/components/atoms/button'
 import { Text } from '@/components/atoms/text'
 import { Title } from '@/components/atoms/title'
 import { Namespace } from '@/i18n/namespace'
-import {
-  useArticleSectionOptions,
-  useArticlesQuery,
-} from '@/modules/article/application/articles'
+import { useArticleSectionOptions } from '@/modules/article/application/article-options'
+import { useArticlesQuery } from '@/modules/article/application/articles'
 import { SectionsButton } from '@/modules/article/presentation/components/sections-button'
 import styles from './article-list-page.module.css'
 
@@ -51,7 +49,7 @@ export function ArticleListPage() {
   const subsections =
     params.sectionId && params.sectionId !== 'none'
       ? (sectionsQuery.data?.sections ?? []).filter(
-          (item) => item.parent_id === params.sectionId,
+          (item) => item.parentId === params.sectionId,
         )
       : []
   const heading = params.q
@@ -93,21 +91,21 @@ export function ArticleListPage() {
           aria-label={t('articles.workspace.subsections')}
         >
           {subsections.map((subsection) => (
-            <button
+            <Link
               key={subsection.id}
-              type='button'
-              onClick={() =>
-                void navigate({
-                  to: '/articles',
-                  search: routeSearch(undefined, subsection.id),
-                })
-              }
+              to='/articles'
+              search={routeSearch(undefined, subsection.id)}
             >
               <span>{subsection.name}</span>
               <ArrowRight aria-hidden='true' />
-            </button>
+            </Link>
           ))}
         </nav>
+      ) : null}
+      {query.isLoading ? (
+        <div className={styles.feedback} role='status'>
+          <Text>{t('articles.feedback.loading')}</Text>
+        </div>
       ) : null}
       {query.isError ? (
         <div className={styles.feedback} role='alert'>
@@ -131,46 +129,41 @@ export function ArticleListPage() {
       {query.data?.articles.length ? (
         <div className={styles.articleList} aria-busy={query.isLoading}>
           {query.data.articles.map((article) => (
-            <button
+            <Link
               key={article.id}
               className={styles.article}
-              type='button'
-              onClick={() =>
-                void navigate({
-                  to: '/articles/$articleSlug',
-                  params: { articleSlug: article.slug },
-                })
-              }
+              to='/articles/$articleSlug'
+              params={{ articleSlug: article.slug }}
             >
               <span className={styles.articleCopy}>
                 <Title variant='h2' typographySize='large'>
                   {article.title}
                 </Title>
                 <Text typographySize='small' className={styles.meta}>
-                  {article.article_type.name} ·{' '}
-                  {article.article_level.name || '—'} ·{' '}
-                  {format(new Date(article.updated_at), 'PP', {
+                  {article.articleType.name} ·{' '}
+                  {article.articleLevel.name || '—'} ·{' '}
+                  {format(new Date(article.updatedAt), 'PP', {
                     locale: i18n.language.startsWith('es') ? es : enUS,
                   })}
                 </Text>
               </span>
               <ArrowRight aria-hidden='true' />
-            </button>
+            </Link>
           ))}
         </div>
       ) : null}
-      {query.data?.meta.prev_cursor || query.data?.meta.next_cursor ? (
+      {query.data?.meta.prevCursor || query.data?.meta.nextCursor ? (
         <nav
           className={styles.pagination}
           aria-label={t('articles.workspace.pagination')}
         >
           <Button
             appearance='outlined'
-            disabled={!query.data?.meta.prev_cursor}
+            disabled={!query.data?.meta.prevCursor}
             onClick={() =>
               void navigate({
                 to: '/articles',
-                search: routeSearch(query.data?.meta.prev_cursor),
+                search: routeSearch(query.data?.meta.prevCursor),
               })
             }
           >
@@ -178,11 +171,11 @@ export function ArticleListPage() {
           </Button>
           <Button
             appearance='outlined'
-            disabled={!query.data?.meta.next_cursor}
+            disabled={!query.data?.meta.nextCursor}
             onClick={() =>
               void navigate({
                 to: '/articles',
-                search: routeSearch(query.data?.meta.next_cursor),
+                search: routeSearch(query.data?.meta.nextCursor),
               })
             }
           >

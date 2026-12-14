@@ -70,7 +70,9 @@ describe('article attachments', () => {
   })
 
   it('formats bytes in a readable unit', () => {
-    expect(formatFileSize(1024, 'en')).toBe('1 KB')
+    expect(formatFileSize(1024, 'en')).toBe('1 kB')
     expect(formatFileSize(25 * 1024 * 1024, 'en')).toBe('25 MB')
+    expect(formatFileSize(25 * 1024 * 1024, 'es')).toBe('25 MB')
+    expect(formatFileSize(12, 'en')).toBe('12 byte')
   })
 })

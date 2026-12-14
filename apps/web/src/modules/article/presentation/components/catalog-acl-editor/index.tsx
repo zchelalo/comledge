@@ -1,12 +1,7 @@
-import clsx from 'clsx'
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/atoms/button'
-import { InputText } from '@/components/atoms/input-text'
 import { Text } from '@/components/atoms/text'
 import { Title } from '@/components/atoms/title'
-import { Select } from '@/components/molecules/select'
 import { Namespace } from '@/i18n/namespace'
 import {
   useCatalogACLQuery,
@@ -16,13 +11,14 @@ import {
   useCatalogUsersQuery,
 } from '@/modules/article/application/catalogs'
 import type { PermissionEffect } from '@/modules/article/domain/types'
-import { permissionLabel } from '@/shared/i18n/permission-label'
 import {
   catalogLimit,
   useCatalogMinHeight,
 } from '@/shared/ui/catalog-min-height'
 import { toast } from '@/shared/utils/toast'
 import styles from './catalog-acl-editor.module.css'
+import { PermissionSection } from './permission-section'
+import { PrincipalSection } from './principal-section'
 
 type PrincipalKind = 'users' | 'roles'
 type CatalogKind = 'article-types' | 'article-levels' | 'articles'
@@ -133,9 +129,9 @@ export function CatalogACLEditor({
   const userPrincipals = useMemo(() => {
     const current = (acl.data?.users ?? []).map((user) => ({
       detail: user.email,
-      id: user.user_id,
+      id: user.userId,
       inactive: user.inactive,
-      name: user.display_name,
+      name: user.displayName,
     }))
     for (const user of users.data?.users ?? []) {
       if (!current.some((item) => item.id === user.id)) {
@@ -143,7 +139,7 @@ export function CatalogACLEditor({
           detail: user.email,
           id: user.id,
           inactive: false,
-          name: user.display_name,
+          name: user.displayName,
         })
       }
     }
@@ -152,7 +148,7 @@ export function CatalogACLEditor({
   const rolePrincipals = useMemo(() => {
     const current = (acl.data?.roles ?? []).map((role) => ({
       detail: role.key,
-      id: role.role_id,
+      id: role.roleId,
       inactive: role.inactive,
       name: role.name,
     }))
@@ -178,10 +174,10 @@ export function CatalogACLEditor({
     if (overrides) return overrides
     const principal =
       principalKind === 'users'
-        ? acl.data?.users.find((item) => item.user_id === principalId)
-        : acl.data?.roles.find((item) => item.role_id === principalId)
+        ? acl.data?.users.find((item) => item.userId === principalId)
+        : acl.data?.roles.find((item) => item.roleId === principalId)
     return principal?.grants.find(
-      (grant) => grant.permission_id === permissionId,
+      (grant) => grant.permissionId === permissionId,
     )?.effect
   }
 
@@ -217,96 +213,6 @@ export function CatalogACLEditor({
         permission.key !== 'system.admin' && permission.scopes.includes(scope),
     ) ?? []
 
-  const principalSection = (
-    principalKind: PrincipalKind,
-    input: string,
-    setInput: (value: string) => void,
-    principals: Array<{
-      detail: string
-      id: string
-      inactive: boolean
-      name: string
-    }>,
-    query: {
-      data?: { meta: { next_cursor?: string; prev_cursor?: string } }
-      isFetching: boolean
-    },
-    layout: ReturnType<typeof useCatalogMinHeight>,
-    setCursor: (cursor?: string) => void,
-  ) => (
-    <section className={styles.principalSection}>
-      <div className={styles.heading}>
-        <Title variant='h3' typographySize='large'>
-          {t(`catalogAcl.${principalKind}.title`)}
-        </Title>
-        <Text>{t(`catalogAcl.${principalKind}.description`)}</Text>
-      </div>
-      <InputText
-        iconStart={<Search />}
-        type='search'
-        value={input}
-        onChange={(event) => setInput(event.target.value)}
-        placeholder={t(`catalogAcl.${principalKind}.search`)}
-        aria-label={t(`catalogAcl.${principalKind}.search`)}
-      />
-      <div
-        ref={layout.listRef}
-        className={clsx(
-          styles.principals,
-          query.isFetching && styles.isFetching,
-        )}
-        style={{ minHeight: layout.minHeight }}
-      >
-        {principals.map((principal) => (
-          <button
-            key={principal.id}
-            type='button'
-            className={styles.principal}
-            aria-current={
-              selected?.kind === principalKind && selected.id === principal.id
-                ? 'true'
-                : undefined
-            }
-            onClick={() =>
-              setSelected({ id: principal.id, kind: principalKind })
-            }
-          >
-            <span>
-              <Text typographyWeight='medium'>{principal.name}</Text>
-              <Text typographySize='small' className={styles.muted}>
-                {principal.detail}
-              </Text>
-            </span>
-            {principal.inactive ? (
-              <Text typographySize='small'>{t('catalogAcl.inactive')}</Text>
-            ) : null}
-          </button>
-        ))}
-      </div>
-      <nav
-        className={styles.pagination}
-        aria-label={t('catalogAcl.pagination')}
-      >
-        <Button
-          appearance='outlined'
-          aria-label={t('catalogAcl.previous')}
-          disabled={!query.data?.meta.prev_cursor}
-          onClick={() => setCursor(query.data?.meta.prev_cursor)}
-        >
-          <ChevronLeft />
-        </Button>
-        <Button
-          appearance='outlined'
-          aria-label={t('catalogAcl.next')}
-          disabled={!query.data?.meta.next_cursor}
-          onClick={() => setCursor(query.data?.meta.next_cursor)}
-        >
-          <ChevronRight />
-        </Button>
-      </nav>
-    </section>
-  )
-
   return (
     <div className={styles.root}>
       <div className={styles.intro}>
@@ -316,122 +222,44 @@ export function CatalogACLEditor({
         <Text>{t('catalogAcl.description')}</Text>
       </div>
       <div className={styles.principalGrid}>
-        {principalSection(
-          'users',
-          userInput,
-          setUserInput,
-          userPrincipals,
-          users,
-          userLayout,
-          setUserCursor,
-        )}
-        {principalSection(
-          'roles',
-          roleInput,
-          setRoleInput,
-          rolePrincipals,
-          roles,
-          roleLayout,
-          setRoleCursor,
-        )}
+        <PrincipalSection
+          input={userInput}
+          layout={userLayout}
+          onCursor={setUserCursor}
+          onInput={setUserInput}
+          onSelect={setSelected}
+          principalKind='users'
+          principals={userPrincipals}
+          query={users}
+          selected={selected}
+          t={t}
+        />
+        <PrincipalSection
+          input={roleInput}
+          layout={roleLayout}
+          onCursor={setRoleCursor}
+          onInput={setRoleInput}
+          onSelect={setSelected}
+          principalKind='roles'
+          principals={rolePrincipals}
+          query={roles}
+          selected={selected}
+          t={t}
+        />
       </div>
-      <section className={styles.permissions}>
-        <div className={styles.heading}>
-          <Title variant='h3' typographySize='large'>
-            {t('catalogAcl.permissions.title')}
-          </Title>
-          <Text>
-            {selected
-              ? t('catalogAcl.permissions.description')
-              : t('catalogAcl.permissions.selectPrincipal')}
-          </Text>
-        </div>
-        {selected ? (
-          <>
-            <InputText
-              iconStart={<Search />}
-              type='search'
-              value={permissionInput}
-              onChange={(event) => setPermissionInput(event.target.value)}
-              placeholder={t('catalogAcl.permissions.search')}
-              aria-label={t('catalogAcl.permissions.search')}
-            />
-            {!permissions.isLoading &&
-            !permissions.isError &&
-            visiblePermissions.length === 0 ? (
-              <Text className={styles.empty}>
-                {t('catalogAcl.permissions.empty')}
-              </Text>
-            ) : (
-              <div className={styles.permissionList}>
-                {visiblePermissions.map((permission) => (
-                  <div key={permission.id} className={styles.permission}>
-                    {(() => {
-                      const label = permissionLabel(
-                        tCommon,
-                        permission.key,
-                        permission.description,
-                      )
-                      return (
-                        <>
-                          <Text typographyWeight='medium'>{label}</Text>
-                          <Select
-                            aria-label={label}
-                            disabled={mutation.isPending}
-                            options={[
-                              { label: t('catalogAcl.unset'), value: 'unset' },
-                              { label: t('catalogAcl.allow'), value: 'allow' },
-                              { label: t('catalogAcl.deny'), value: 'deny' },
-                            ]}
-                            value={
-                              existingEffect(
-                                selected.kind,
-                                selected.id,
-                                permission.id,
-                              ) ?? 'unset'
-                            }
-                            onChange={(value) =>
-                              void change(
-                                permission.id,
-                                value as PermissionEffect | 'unset',
-                              )
-                            }
-                          />
-                        </>
-                      )
-                    })()}
-                  </div>
-                ))}
-              </div>
-            )}
-            <nav
-              className={styles.pagination}
-              aria-label={t('catalogAcl.pagination')}
-            >
-              <Button
-                appearance='outlined'
-                aria-label={t('catalogAcl.previous')}
-                disabled={!permissions.data?.meta.prev_cursor}
-                onClick={() =>
-                  setPermissionCursor(permissions.data?.meta.prev_cursor)
-                }
-              >
-                <ChevronLeft />
-              </Button>
-              <Button
-                appearance='outlined'
-                aria-label={t('catalogAcl.next')}
-                disabled={!permissions.data?.meta.next_cursor}
-                onClick={() =>
-                  setPermissionCursor(permissions.data?.meta.next_cursor)
-                }
-              >
-                <ChevronRight />
-              </Button>
-            </nav>
-          </>
-        ) : null}
-      </section>
+      <PermissionSection
+        existingEffect={existingEffect}
+        onChange={(permissionId, effect) => void change(permissionId, effect)}
+        onCursor={setPermissionCursor}
+        onInput={setPermissionInput}
+        pending={mutation.isPending}
+        permissionInput={permissionInput}
+        permissions={permissions}
+        selected={selected}
+        t={t}
+        tCommon={tCommon}
+        visiblePermissions={visiblePermissions}
+      />
     </div>
   )
 }

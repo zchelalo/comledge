@@ -52,10 +52,17 @@ directory and outputs.
 
 | Project | Explicit targets |
 |---|---|
-| `api` | `env`, `keys`, `migrate`, `migrate-down`, `seed`, `serve`, `down`, `logs`, `build`, `sqlc`, `test`, `lint` |
+| `api` | `env`, `keys`, `migrate`, `migrate-down`, `seed`, `serve`, `down`, `logs`, `build`, `sqlc`, `test`, `test-integration`, `lint` |
 | `web` | `serve`, `build`, `test`, `lint`, `typecheck` |
 | `web-e2e` | `e2e` |
 | `infra` | `test`, `lint` |
+
+`api:lint` runs `gofmt` and `go vet`. `api:test` runs the unit suite and skips
+integration tests through the `integration` build tag. `api:test-integration`
+requires `COMLEDGE_TEST_DATABASE_URL`, runs with `-count=1`, and is never
+cached: a missing database must fail instead of passing a skipped suite.
+`infra:test` and `web-e2e:e2e` are also uncached because they depend on Docker,
+PostgreSQL, or a live Vite server.
 
 The plugins also infer targets. For `web`, the JavaScript plugin exposes the
 `dev`, `preview`, and `format` package scripts as Nx targets, and the Vite plugin
@@ -94,8 +101,10 @@ rule configured.
 
 `nx.json` enables the cache for `build`, `lint`, `typecheck`, and `test`. It
 disables it for `serve`, because a long-running server is not a reusable
-artifact. Targets without a cache setting, such as `migrate`, `seed`, `keys`,
-`down`, `logs`, `sqlc`, and `e2e`, are not cached.
+artifact. `infra:test`, `api:test-integration` and `web-e2e:e2e` also set
+`cache: false` because they depend on Docker, a database, or a live server.
+Targets without a cache setting, such as `migrate`, `seed`, `keys`, `down`,
+`logs`, and `sqlc`, are not cached.
 
 The cache is local to `.nx/cache`, which Git ignores. No remote cache or Nx Cloud
 is configured, so results are not shared between machines or CI runners.
@@ -104,11 +113,13 @@ A cache hit requires the same target, arguments, and inputs. Inputs are defined
 in `nx.json`:
 
 - `default`: every file under the project root plus `sharedGlobals`.
-- `sharedGlobals`: `pnpm-lock.yaml` and the root `.env.example`.
-- `production`: `default` without `*.spec.*` and `*.test.*`.
+- `sharedGlobals`: `pnpm-lock.yaml`, `biome.json`, `tsconfig.base.json`, `.nvmrc`
+  and the root `.env.example`.
+- `production`: `default` without `*.spec.*`, `*.test.*` and `*_test.go`.
 
-The `production` exclusion follows JavaScript test naming. It does not exclude
-Go `*_test.go` files, so changing an API test still invalidates API builds.
+`production` excludes test files for both toolchains, so changing an API test
+invalidates `lint` and `test` but not `build`. Tests still hash their own
+`default` inputs.
 
 Cached outputs include `api:build` (`apps/api/bin`), `api:sqlc`, and `web:build`
 (`apps/web/dist`). The cache can also store terminal output for tasks that do not

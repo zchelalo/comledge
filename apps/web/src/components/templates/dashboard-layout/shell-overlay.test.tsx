@@ -1,10 +1,8 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  ShellOverlayProvider,
-  useShellOverlay,
-} from '@/components/templates/dashboard-layout/shell-overlay'
+import { useShellOverlay } from '@/components/templates/dashboard-layout/overlay-context'
+import { ShellOverlayProvider } from '@/components/templates/dashboard-layout/shell-overlay'
 
 const mocks = vi.hoisted(() => {
   const listeners = new Map<string, Set<(event: unknown) => void>>()
@@ -23,6 +21,7 @@ const mocks = vi.hoisted(() => {
         listener(payload)
       })
     },
+    pathname: '/articles/start',
     router,
   }
 })
@@ -30,11 +29,11 @@ const mocks = vi.hoisted(() => {
 vi.mock('@tanstack/react-router', () => ({
   useRouter: () => mocks.router,
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ location: { pathname: '/articles/start' } }),
+    select({ location: { pathname: mocks.pathname } }),
 }))
 
 function Harness() {
-  const { closeForNavigation, open } = useShellOverlay()
+  const { close, closeForNavigation, open } = useShellOverlay()
   return (
     <>
       <button data-testid='open' onClick={() => open('app')} type='button'>
@@ -42,6 +41,9 @@ function Harness() {
       </button>
       <button data-testid='navigate' onClick={closeForNavigation} type='button'>
         navigate
+      </button>
+      <button data-testid='dismiss' onClick={close} type='button'>
+        dismiss
       </button>
       <button data-drawer-close='app' type='button'>
         close drawer
@@ -51,6 +53,20 @@ function Harness() {
       </section>
     </>
   )
+}
+
+function rect(width = 100, height = 20): DOMRect {
+  return {
+    bottom: height,
+    height,
+    left: 0,
+    right: width,
+    top: 0,
+    width,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  } as DOMRect
 }
 
 describe('ShellOverlayProvider navigation focus', () => {
@@ -69,6 +85,7 @@ describe('ShellOverlayProvider navigation focus', () => {
         'cancelAnimationFrame',
       ],
     })
+    mocks.pathname = '/articles/start'
     window.matchMedia = vi.fn().mockImplementation(() => ({
       addEventListener: () => {},
       matches: false,
@@ -77,13 +94,7 @@ describe('ShellOverlayProvider navigation focus', () => {
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
-    act(() => {
-      root.render(
-        <ShellOverlayProvider>
-          <Harness />
-        </ShellOverlayProvider>,
-      )
-    })
+    renderTree()
   })
 
   afterEach(() => {
@@ -91,6 +102,16 @@ describe('ShellOverlayProvider navigation focus', () => {
     container.remove()
     vi.useRealTimers()
   })
+
+  function renderTree() {
+    act(() => {
+      root.render(
+        <ShellOverlayProvider>
+          <Harness />
+        </ShellOverlayProvider>,
+      )
+    })
+  }
 
   function button(testId: string) {
     return container.querySelector(
@@ -119,18 +140,7 @@ describe('ShellOverlayProvider navigation focus', () => {
     const heading = container.querySelector('h1') as HTMLHeadingElement
     heading.textContent = 'New page'
     // jsdom has no layout, so give the heading a non-zero box.
-    heading.getBoundingClientRect = () =>
-      ({
-        bottom: 20,
-        height: 20,
-        left: 0,
-        right: 100,
-        top: 0,
-        width: 100,
-        x: 0,
-        y: 0,
-        toJSON: () => ({}),
-      }) as DOMRect
+    heading.getBoundingClientRect = () => rect()
     act(() => {
       mocks.emit('onRendered', {
         toLocation: { href: 'http://localhost/articles/next' },
@@ -139,5 +149,39 @@ describe('ShellOverlayProvider navigation focus', () => {
     })
 
     expect(document.activeElement).toBe(heading)
+  })
+
+  it('restores focus to the opener when the provider re-renders before the frame', () => {
+    const opener = button('open')
+    opener.getBoundingClientRect = () => rect()
+
+    act(() => {
+      opener.focus()
+      opener.click()
+    })
+    act(() => vi.advanceTimersByTime(20))
+    expect(document.activeElement?.getAttribute('data-drawer-close')).toBe(
+      'app',
+    )
+
+    act(() => button('dismiss').click())
+    // A route update re-renders the provider before the scheduled frame runs.
+    mocks.pathname = '/articles/other'
+    renderTree()
+    act(() => vi.advanceTimersByTime(20))
+
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('keeps the provisional route focus when the provider re-renders before the frame', () => {
+    act(() => button('open').click())
+    act(() => vi.advanceTimersByTime(20))
+
+    act(() => button('navigate').click())
+    mocks.pathname = '/articles/next'
+    renderTree()
+    act(() => vi.advanceTimersByTime(20))
+
+    expect(document.activeElement?.tagName).toBe('SECTION')
   })
 })

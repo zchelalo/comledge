@@ -120,16 +120,16 @@
 }
 
 .content :global(.tiptap:focus-visible) {
-  box-shadow: inset 3px 0 0 var(--color-accent);
+  box-shadow: inset 3px 0 0 var(--color-primary);
 }
 
 .content :global(h2) {
-  font-family: var(--font-display);
+  font-family: var(--font-family-display);
   margin-block: var(--spacing-8) var(--spacing-3);
 }
 
 .content :global(blockquote) {
-  border-inline-start: 2px solid var(--color-accent);
+  border-inline-start: 2px solid var(--color-primary);
   color: var(--color-muted);
   margin-inline: 0;
   padding-inline-start: var(--spacing-4);

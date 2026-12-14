@@ -1,300 +1,286 @@
-import { z } from 'zod'
-
-export const sectionSchema = z.object({
-  id: z.string(),
-  parent_id: z.string().nullable().optional(),
-  name: z.string(),
-  slug: z.string(),
-  description: z.string(),
-  sort_order: z.number().int(),
-  created_by: z.string(),
-  created_at: z.string(),
-  updated_at: z.string(),
-  has_children: z.boolean().optional().default(false),
-})
-
-export type Section = z.infer<typeof sectionSchema>
-
-export type SectionInput = {
-  parent_id: string | null
-  name: string
-  slug: string
-  description: string
-  sort_order: number
-}
-
-export const articleTypeSchema = z.object({
-  id: z.string(),
-  key: z.string(),
-  name: z.string(),
-  description: z.string(),
-  owner_can_edit: z.boolean(),
-  owner_can_manage_permissions: z.boolean(),
-  requires_publication: z.boolean(),
-  created_at: z.string(),
-  updated_at: z.string(),
-})
-
-export const articleLevelSchema = z.object({
-  id: z.string(),
-  key: z.string(),
-  name: z.string(),
-  description: z.string(),
-  sort_order: z.number().int(),
-  created_at: z.string(),
-  updated_at: z.string(),
-})
-
-export const catalogUserSchema = z.object({
-  id: z.string(),
-  email: z.string(),
-  display_name: z.string(),
-})
-
-export const catalogRoleSchema = z.object({
-  id: z.string(),
-  key: z.string(),
-  name: z.string(),
-  description: z.string(),
-  created_at: z.string(),
-  updated_at: z.string(),
-})
-
-export const catalogPermissionSchema = z.object({
-  id: z.string(),
-  key: z.string(),
-  description: z.string(),
-  scopes: z.array(z.string()),
-  created_at: z.string(),
-  updated_at: z.string(),
-})
-
-const aclGrantSchema = z.object({
-  permission_id: z.string(),
-  key: z.string(),
-  effect: z.enum(['allow', 'deny']),
-  granted_by: z.string().optional(),
-  created_at: z.string(),
-  updated_at: z.string(),
-})
-
-export const catalogACLSchema = z.object({
-  users: z.array(
-    z.object({
-      user_id: z.string(),
-      display_name: z.string(),
-      email: z.string(),
-      inactive: z.boolean(),
-      grants: z.array(aclGrantSchema),
-    }),
-  ),
-  roles: z.array(
-    z.object({
-      role_id: z.string(),
-      name: z.string(),
-      key: z.string(),
-      inactive: z.boolean(),
-      grants: z.array(aclGrantSchema),
-    }),
-  ),
-})
-
-export type ArticleType = z.infer<typeof articleTypeSchema>
-export type ArticleLevel = z.infer<typeof articleLevelSchema>
-export type CatalogUser = z.infer<typeof catalogUserSchema>
-export type CatalogRole = z.infer<typeof catalogRoleSchema>
-export type CatalogPermission = z.infer<typeof catalogPermissionSchema>
-export type CatalogACL = z.infer<typeof catalogACLSchema>
 export type PermissionEffect = 'allow' | 'deny'
 
-export type ArticleTypeInput = {
+export type ArticleOption = {
+  id: string
   key: string
   name: string
+}
+
+export type SectionOption = {
+  id: string
+  name: string
+  slug: string
+}
+
+export type Section = {
+  createdAt: string
+  createdBy: string
   description: string
-  owner_can_edit: boolean
-  owner_can_manage_permissions: boolean
-  requires_publication: boolean
+  hasChildren: boolean
+  id: string
+  name: string
+  parentId?: string | null
+  slug: string
+  sortOrder: number
+  updatedAt: string
+}
+
+export type SectionInput = {
+  description: string
+  name: string
+  parentId: string | null
+  slug: string
+  sortOrder: number
+}
+
+export type ArticleType = {
+  createdAt: string
+  description: string
+  id: string
+  key: string
+  name: string
+  ownerCanEdit: boolean
+  ownerCanManagePermissions: boolean
+  requiresPublication: boolean
+  updatedAt: string
+}
+
+export type ArticleLevel = {
+  createdAt: string
+  description: string
+  id: string
+  key: string
+  name: string
+  sortOrder: number
+  updatedAt: string
+}
+
+export type ArticleTypeInput = {
+  description: string
+  key: string
+  name: string
+  ownerCanEdit: boolean
+  ownerCanManagePermissions: boolean
+  requiresPublication: boolean
 }
 
 export type ArticleLevelInput = {
+  description: string
   key: string
   name: string
-  description: string
-  sort_order: number
+  sortOrder: number
 }
 
-const articleOptionSchema = z.object({
-  id: z.string(),
-  key: z.string(),
-  name: z.string(),
-})
+export type CatalogUser = {
+  displayName: string
+  email: string
+  id: string
+}
 
-const sectionOptionSchema = z.object({
-  id: z.string(),
-  slug: z.string(),
-  name: z.string(),
-})
+export type CatalogRole = {
+  createdAt: string
+  description: string
+  id: string
+  key: string
+  name: string
+  updatedAt: string
+}
 
-export const articleListItemSchema = z.object({
-  id: z.string(),
-  slug: z.string(),
-  title: z.string(),
-  article_type_id: z.string(),
-  article_level_id: z.string(),
-  section_id: z.string().nullable().optional(),
-  created_by: z.string(),
-  owner_id: z.string(),
-  published_version_id: z.string().nullable().optional(),
-  draft_version_id: z.string().nullable().optional(),
-  created_at: z.string(),
-  updated_at: z.string(),
-  article_type: articleOptionSchema,
-  article_level: articleOptionSchema,
-  section: sectionOptionSchema.nullable().optional(),
-})
+export type CatalogPermission = {
+  createdAt: string
+  description: string
+  id: string
+  key: string
+  scopes: string[]
+  updatedAt: string
+}
 
-export const articleSchema = z.object({
-  id: z.string(),
-  slug: z.string(),
-  article_type_id: z.string(),
-  article_level_id: z.string(),
-  section_id: z.string().nullable().optional(),
-  created_by: z.string(),
-  owner_id: z.string(),
-  published_version_id: z.string().nullable().optional(),
-  draft_version_id: z.string().nullable().optional(),
-  sort_order: z.number().int(),
-  metadata_revision: z.number().int().optional().default(0),
-  created_at: z.string(),
-  updated_at: z.string(),
-  archived_at: z.string().nullable().optional(),
-})
+export type CatalogACLGrant = {
+  createdAt: string
+  effect: PermissionEffect
+  grantedBy?: string
+  key: string
+  permissionId: string
+  updatedAt: string
+}
 
-export const articleVersionSchema = z.object({
-  id: z.string(),
-  article_id: z.string(),
-  version_number: z.number().int(),
-  revision: z.number().int(),
-  title: z.string(),
-  content_json: z.unknown(),
-  content_text: z.string(),
-  status: z.enum(['draft', 'published', 'archived']),
-  created_by: z.string(),
-  last_updated_by: z.string(),
-  created_at: z.string(),
-  updated_at: z.string(),
-  published_at: z.string().nullable().optional(),
-  archived_at: z.string().nullable().optional(),
-})
+export type CatalogACLEntry = {
+  grants: CatalogACLGrant[]
+}
 
-export const articleDetailSchema = z.object({
-  article: articleSchema,
-  version: articleVersionSchema,
-  article_type: articleTypeSchema,
-  article_level: articleLevelSchema,
-  section_path: z.array(sectionOptionSchema),
-  capabilities: z.array(z.string()),
-  attachment_max_bytes: z.number().int().optional(),
-  owner: z.object({ user_id: z.string(), display_name: z.string() }),
-  contributors: z.array(
-    z.object({
-      user_id: z.string(),
-      display_name: z.string(),
-      first_contributed_at: z.string(),
-      last_contributed_at: z.string(),
-    }),
-  ),
-})
+export type CatalogACLUser = CatalogACLEntry & {
+  displayName: string
+  email: string
+  inactive: boolean
+  userId: string
+}
 
-export type ArticleListItem = z.infer<typeof articleListItemSchema>
-export type ArticleDetail = z.infer<typeof articleDetailSchema>
-export type ArticleVersion = z.infer<typeof articleVersionSchema>
-export type ArticleMutationResult = {
-  article: z.infer<typeof articleSchema>
+export type CatalogACLRole = CatalogACLEntry & {
+  inactive: boolean
+  key: string
+  name: string
+  roleId: string
+}
+
+export type CatalogACL = {
+  roles: CatalogACLRole[]
+  users: CatalogACLUser[]
+}
+
+export type ArticleListItem = {
+  articleLevel: ArticleOption
+  articleLevelId: string
+  articleType: ArticleOption
+  articleTypeId: string
+  createdAt: string
+  createdBy: string
+  draftVersionId?: string | null
+  id: string
+  ownerId: string
+  publishedVersionId?: string | null
+  section?: SectionOption | null
+  sectionId?: string | null
+  slug: string
+  title: string
+  updatedAt: string
+}
+
+export type Article = {
+  archivedAt?: string | null
+  articleLevelId: string
+  articleTypeId: string
+  createdAt: string
+  createdBy: string
+  draftVersionId?: string | null
+  id: string
+  metadataRevision: number
+  ownerId: string
+  publishedVersionId?: string | null
+  sectionId?: string | null
+  slug: string
+  sortOrder: number
+  updatedAt: string
+}
+
+export type ArticleVersionStatus = 'draft' | 'published' | 'archived'
+
+export type ArticleVersion = {
+  archivedAt?: string | null
+  articleId: string
+  contentJson: unknown
+  contentText: string
+  createdAt: string
+  createdBy: string
+  id: string
+  lastUpdatedBy: string
+  publishedAt?: string | null
+  revision: number
+  status: ArticleVersionStatus
+  title: string
+  updatedAt: string
+  versionNumber: number
+}
+
+export type ArticleContributor = {
+  displayName: string
+  firstContributedAt: string
+  lastContributedAt: string
+  userId: string
+}
+
+export type ArticleDetail = {
+  article: Article
+  articleLevel: ArticleLevel
+  articleType: ArticleType
+  attachmentMaxBytes?: number
+  capabilities: string[]
+  contributors: ArticleContributor[]
+  owner: { displayName: string; userId: string }
+  sectionPath: SectionOption[]
   version: ArticleVersion
 }
+
+export type ArticleMutationResult = {
+  article: Article
+  version: ArticleVersion
+}
+
 export type ArticleContentInput = {
+  contentJson: unknown
+  contentText: string
   title: string
-  content_json: unknown
-  content_text: string
 }
 
 export type ArticleContentBase = {
-  versionId?: string
   revision?: number
+  versionId?: string
 }
 
 export type ArticleInput = ArticleContentInput & {
+  articleLevelId: string
+  articleTypeId: string
+  sectionId: string | null
   slug: string
-  article_type_id: string
-  article_level_id: string
-  section_id: string | null
 }
 
 export type ArticleIdentityInput = {
-  title: string
+  baseMetadataRevision: number
+  baseRevision: number
+  baseVersionId: string
   slug: string
-  base_version_id: string
-  base_revision: number
-  base_metadata_revision: number
+  title: string
 }
 
 export type ArticleListOptions = {
+  articleLevelId?: string
+  articleTypeId?: string
+  collection?: 'owned' | 'continue' | 'contributed'
   cursor?: string
+  inContent?: boolean
   limit: number
   search?: string
-  inContent?: boolean
   sectionId?: string
-  articleTypeId?: string
-  articleLevelId?: string
-  collection?: 'owned' | 'continue' | 'contributed'
   sort?: 'updated'
 }
 
 export type ArticleExportFormat = 'markdown' | 'pdf' | 'plain_text'
 export type ServerArticleExportFormat = Exclude<ArticleExportFormat, 'markdown'>
 
-export const articleFileSchema = z.object({
-  id: z.string(),
-  article_id: z.string(),
-  original_name: z.string(),
-  mime_type: z.string(),
-  size_bytes: z.number(),
-  status: z.enum(['uploading', 'available', 'error', 'deleted']),
-  uploaded_by: z.string(),
-  uploaded_at: z.string().nullable().optional(),
-  created_at: z.string(),
-  download_url: z.string().optional(),
-  expires_at: z.string().optional(),
-})
-
-export type ArticleFile = z.infer<typeof articleFileSchema>
-
-export const articleUploadSchema = z.object({
-  id: z.string(),
-  upload_url: z.string(),
-  expires_at: z.string(),
-})
-
-export type ArticleUpload = z.infer<typeof articleUploadSchema>
-
-export type ArticleFileUploadInput = {
-  original_name: string
-  mime_type: string
-  size_bytes: number
-  inline_image?: boolean
+export type ArticleFile = {
+  articleId: string
+  createdAt: string
+  downloadUrl?: string
+  expiresAt?: string
+  id: string
+  mimeType: string
+  originalName: string
+  sizeBytes: number
+  status: 'uploading' | 'available' | 'error' | 'deleted'
+  uploadedAt?: string | null
+  uploadedBy: string
 }
 
-export const articleExternalLinkSchema = z.object({
-  id: z.string(),
-  article_id: z.string(),
-  label: z.string(),
-  url: z.string(),
-  created_by: z.string(),
-  created_at: z.string(),
-})
+export type ArticleUpload = {
+  expiresAt: string
+  id: string
+  uploadUrl: string
+}
 
-export type ArticleExternalLink = z.infer<typeof articleExternalLinkSchema>
+export type ArticleFileUploadInput = {
+  inlineImage?: boolean
+  mimeType: string
+  originalName: string
+  sizeBytes: number
+}
+
+export type ArticleExternalLink = {
+  articleId: string
+  createdAt: string
+  createdBy: string
+  id: string
+  label: string
+  url: string
+}
 
 export type ArticleExternalLinkInput = {
   label: string

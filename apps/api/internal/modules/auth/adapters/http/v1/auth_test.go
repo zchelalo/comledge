@@ -21,8 +21,8 @@ var errPasswordMismatch = errors.New("password mismatch")
 
 type accessVerifier struct{ accountID domain.AccountID }
 
-func (verifier accessVerifier) VerifyAccess(context.Context, string) (ports.AccessClaims, error) {
-	return ports.AccessClaims{SubjectID: verifier.accountID}, nil
+func (verifier accessVerifier) VerifyAccess(context.Context, string) (uuid.UUID, error) {
+	return verifier.accountID.UUID(), nil
 }
 
 type passwordStoreFake struct {

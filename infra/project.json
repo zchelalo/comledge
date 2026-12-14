@@ -7,6 +7,7 @@
   "targets": {
     "test": {
       "executor": "nx:run-commands",
+      "cache": false,
       "options": {
         "command": "bash infra/lightsail/runtime/tests/restore_test.sh && bash infra/lightsail/runtime/tests/deploy_test.sh && bash infra/lightsail/runtime/tests/backup_test.sh && bash infra/lightsail/runtime/tests/real_schema_test.sh",
         "cwd": "."
@@ -20,5 +21,5 @@
       }
     }
   },
-  "tags": ["scope:infra"]
+  "tags": ["scope:infra", "type:infra"]
 }

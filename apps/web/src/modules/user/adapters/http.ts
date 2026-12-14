@@ -1,16 +1,26 @@
-import { capabilitiesSchema } from '@/modules/user/domain/capabilities'
 import {
-  assignedPermissionSchema,
-  assignedRoleSchema,
-  permissionSchema,
-  type RoleInput,
-  roleSchema,
-  type UserCreateInput,
-  type UserProfileInput,
-  userSchema,
+  assignedPermissionWireSchema,
+  assignedRoleWireSchema,
+  permissionWireSchema,
+  roleWireSchema,
+  toAssignedPermission,
+  toAssignedRole,
+  toGrantsWire,
+  toPermission,
+  toProfileWire,
+  toRole,
+  toUser,
+  userWireSchema,
+} from '@/modules/user/adapters/http/wire'
+import { capabilitiesSchema } from '@/modules/user/domain/capabilities'
+import type {
+  PermissionEffect,
+  RoleInput,
+  UserCreateInput,
+  UserProfileInput,
 } from '@/modules/user/domain/types'
 import { apiRequest } from '@/shared/http/client'
-import type { CursorMeta } from '@/shared/http/types'
+import { type CursorMetaWire, toCursorMeta } from '@/shared/http/types'
 
 export const userApi = {
   async me(signal?: AbortSignal) {
@@ -18,7 +28,7 @@ export const userApi = {
       path: '/api/v1/users/me',
       signal,
     })
-    return userSchema.parse(envelope.data?.user)
+    return toUser(userWireSchema.parse(envelope.data?.user))
   },
   async capabilities(signal?: AbortSignal) {
     const envelope = await apiRequest<{ capabilities: unknown }>({
@@ -42,13 +52,13 @@ export const userApi = {
     })
     if (options.cursor) search.set('cursor', options.cursor)
     if (options.search) search.set('search', options.search)
-    const envelope = await apiRequest<{ users: unknown }, CursorMeta>({
+    const envelope = await apiRequest<{ users: unknown }, CursorMetaWire>({
       path: `/api/v1/users?${search.toString()}`,
       signal,
     })
     return {
-      meta: envelope.meta ?? {},
-      users: userSchema.array().parse(envelope.data?.users),
+      meta: toCursorMeta(envelope.meta),
+      users: userWireSchema.array().parse(envelope.data?.users).map(toUser),
     }
   },
   async get(id: string, signal?: AbortSignal) {
@@ -56,21 +66,29 @@ export const userApi = {
       path: `/api/v1/users/${id}`,
       signal,
     })
-    return userSchema.parse(envelope.data?.user)
+    return toUser(userWireSchema.parse(envelope.data?.user))
   },
   async create(input: UserCreateInput) {
     const envelope = await apiRequest<{
       generated_password: unknown
       user: unknown
-    }>({ body: input, method: 'POST', path: '/api/v1/users' })
+    }>({
+      body: {
+        ...toProfileWire(input),
+        grants: toGrantsWire(input.grants),
+        role_ids: input.roleIds,
+      },
+      method: 'POST',
+      path: '/api/v1/users',
+    })
     return {
       generatedPassword: String(envelope.data?.generated_password ?? ''),
-      user: userSchema.parse(envelope.data?.user),
+      user: toUser(userWireSchema.parse(envelope.data?.user)),
     }
   },
   async update(id: string, input: UserProfileInput) {
     await apiRequest({
-      body: input,
+      body: toProfileWire(input),
       method: 'PATCH',
       path: `/api/v1/users/${id}`,
     })
@@ -95,13 +113,13 @@ export const userApi = {
     const search = new URLSearchParams({ limit: String(options.limit) })
     if (options.cursor) search.set('cursor', options.cursor)
     if (options.search) search.set('search', options.search)
-    const envelope = await apiRequest<{ roles: unknown }, CursorMeta>({
+    const envelope = await apiRequest<{ roles: unknown }, CursorMetaWire>({
       path: `/api/v1/roles?${search.toString()}`,
       signal,
     })
     return {
-      meta: envelope.meta ?? {},
-      roles: roleSchema.array().parse(envelope.data?.roles),
+      meta: toCursorMeta(envelope.meta),
+      roles: roleWireSchema.array().parse(envelope.data?.roles).map(toRole),
     }
   },
   async getRoleByKey(key: string, signal?: AbortSignal) {
@@ -109,7 +127,7 @@ export const userApi = {
       path: `/api/v1/roles/${encodeURIComponent(key)}`,
       signal,
     })
-    return roleSchema.parse(envelope.data?.role)
+    return toRole(roleWireSchema.parse(envelope.data?.role))
   },
   async createRole(input: RoleInput) {
     const envelope = await apiRequest<{ role: unknown }>({
@@ -117,7 +135,7 @@ export const userApi = {
       method: 'POST',
       path: '/api/v1/roles',
     })
-    return roleSchema.parse(envelope.data?.role)
+    return toRole(roleWireSchema.parse(envelope.data?.role))
   },
   async updateRole(id: string, input: RoleInput) {
     await apiRequest({
@@ -134,7 +152,10 @@ export const userApi = {
       path: `/api/v1/roles/${id}/permissions`,
       signal,
     })
-    return assignedPermissionSchema.array().parse(envelope.data?.permissions)
+    return assignedPermissionWireSchema
+      .array()
+      .parse(envelope.data?.permissions)
+      .map(toAssignedPermission)
   },
   async setRolePermission(
     id: string,
@@ -155,10 +176,10 @@ export const userApi = {
   },
   async setRolePermissions(
     id: string,
-    grants: Array<{ permission_id: string; effect: 'allow' | 'deny' }>,
+    grants: Array<{ effect: PermissionEffect; permissionId: string }>,
   ) {
     await apiRequest({
-      body: { grants },
+      body: { grants: toGrantsWire(grants) },
       method: 'PUT',
       path: `/api/v1/roles/${id}/permissions`,
     })
@@ -170,13 +191,18 @@ export const userApi = {
     const search = new URLSearchParams({ limit: String(options.limit) })
     if (options.cursor) search.set('cursor', options.cursor)
     if (options.search) search.set('search', options.search)
-    const envelope = await apiRequest<{ permissions: unknown }, CursorMeta>({
-      path: `/api/v1/permissions?${search.toString()}`,
-      signal,
-    })
+    const envelope = await apiRequest<{ permissions: unknown }, CursorMetaWire>(
+      {
+        path: `/api/v1/permissions?${search.toString()}`,
+        signal,
+      },
+    )
     return {
-      meta: envelope.meta ?? {},
-      permissions: permissionSchema.array().parse(envelope.data?.permissions),
+      meta: toCursorMeta(envelope.meta),
+      permissions: permissionWireSchema
+        .array()
+        .parse(envelope.data?.permissions)
+        .map(toPermission),
     }
   },
   async assignedRoles(id: string, signal?: AbortSignal) {
@@ -184,14 +210,20 @@ export const userApi = {
       path: `/api/v1/users/${id}/roles`,
       signal,
     })
-    return assignedRoleSchema.array().parse(envelope.data?.roles)
+    return assignedRoleWireSchema
+      .array()
+      .parse(envelope.data?.roles)
+      .map(toAssignedRole)
   },
   async assignedPermissions(id: string, signal?: AbortSignal) {
     const envelope = await apiRequest<{ permissions: unknown }>({
       path: `/api/v1/users/${id}/permissions`,
       signal,
     })
-    return assignedPermissionSchema.array().parse(envelope.data?.permissions)
+    return assignedPermissionWireSchema
+      .array()
+      .parse(envelope.data?.permissions)
+      .map(toAssignedPermission)
   },
   async assignRole(userId: string, roleId: string) {
     await apiRequest({

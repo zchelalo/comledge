@@ -5,6 +5,7 @@
   "theme": "Tema",
   "language": "Idioma",
   "signOut": "Cerrar sesión",
+  "signOutFailed": "No se pudo cerrar la sesión. Inténtalo de nuevo.",
   "profile": "Perfil",
   "home": "Inicio",
   "articles": "Artículos",

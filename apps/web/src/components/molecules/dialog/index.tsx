@@ -1,8 +1,10 @@
 import { X } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Text } from '@/components/atoms/text'
 import { Title } from '@/components/atoms/title'
 import styles from '@/components/molecules/dialog/dialog.module.css'
+import { Namespace } from '@/i18n/namespace'
 
 export function Dialog({
   children,
@@ -21,6 +23,7 @@ export function Dialog({
 }) {
   const titleId = useId()
   const descriptionId = useId()
+  const { t } = useTranslation(Namespace.Common)
   const closeRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLElement>(null)
   // Keep the latest callbacks without making the focus trap depend on them.
@@ -105,11 +108,13 @@ export function Dialog({
   return (
     <div className={styles.overlay}>
       {dismissible ? (
-        <button
-          type='button'
+        // Pointer-only dismissal: it stays out of the tab order so keyboard
+        // users reach the labelled close button inside the dialog.
+        <div
           className={styles.backdrop}
           onClick={onClose}
-          aria-label={title}
+          aria-hidden='true'
+          data-dialog-backdrop
         />
       ) : (
         <div className={styles.backdrop} aria-hidden='true' />
@@ -140,7 +145,7 @@ export function Dialog({
               type='button'
               className={styles.close}
               onClick={onClose}
-              aria-label={title}
+              aria-label={t('close')}
             >
               <X />
             </button>

@@ -27,11 +27,15 @@ vi.mock('@/modules/article/adapters/http', () => ({
     confirmArticleFileUpload: vi.fn(),
     deleteArticleFile: vi.fn(),
     requestArticleFileUpload: vi.fn(),
+    uploadToSignedUrl: vi.fn(),
   },
 }))
 
-vi.mock('@/modules/article/application/articles', () => ({
+vi.mock('@/modules/article/presentation/utils/download', () => ({
   downloadArticleAttachment: vi.fn(),
+}))
+
+vi.mock('@/modules/article/application/articles', () => ({
   useArticleAttachmentsQuery: () => query(state.files)(),
   useArticleExternalLinksQuery: () => query(state.links)(),
   useCreateArticleExternalLinkMutation: () => ({
@@ -80,20 +84,20 @@ describe('ArticleResources', () => {
     state.files = [
       {
         article_id: 'article',
-        created_at: '2026-09-28T17:00:00Z',
+        createdAt: '2026-09-28T17:00:00Z',
         id: 'file-1',
-        mime_type: 'application/pdf',
-        original_name: 'manual.pdf',
-        size_bytes: 2048,
+        mimeType: 'application/pdf',
+        originalName: 'manual.pdf',
+        sizeBytes: 2048,
         status: 'available',
-        uploaded_by: 'user',
+        uploadedBy: 'user',
       },
     ]
     state.links = [
       {
         article_id: 'article',
-        created_at: '2026-09-28T17:00:00Z',
-        created_by: 'user',
+        createdAt: '2026-09-28T17:00:00Z',
+        createdBy: 'user',
         id: 'link-1',
         label: 'Carpeta de Drive',
         url: 'https://drive.google.com/drive/folders/abc',
@@ -197,10 +201,10 @@ describe('ArticleResources', () => {
     expect(articleApi.requestArticleFileUpload).toHaveBeenCalledWith(
       'article',
       {
-        inline_image: false,
-        mime_type: 'application/octet-stream',
-        original_name: 'deploy.ps1',
-        size_bytes: 10,
+        inlineImage: false,
+        mimeType: 'application/octet-stream',
+        originalName: 'deploy.ps1',
+        sizeBytes: 10,
       },
     )
   })

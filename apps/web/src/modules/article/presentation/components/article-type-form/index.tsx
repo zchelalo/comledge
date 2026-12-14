@@ -22,18 +22,18 @@ const schema = z.object({
     .refine((value) => value.toLowerCase() !== 'new'),
   name: z.string().trim().min(1).max(100),
   description: z.string().trim(),
-  owner_can_edit: z.boolean(),
-  owner_can_manage_permissions: z.boolean(),
-  requires_publication: z.boolean(),
+  ownerCanEdit: z.boolean(),
+  ownerCanManagePermissions: z.boolean(),
+  requiresPublication: z.boolean(),
 })
 
 export const emptyArticleType: ArticleTypeInput = {
   key: '',
   name: '',
   description: '',
-  owner_can_edit: true,
-  owner_can_manage_permissions: true,
-  requires_publication: true,
+  ownerCanEdit: true,
+  ownerCanManagePermissions: true,
+  requiresPublication: true,
 }
 
 export function ArticleTypeForm({
@@ -99,19 +99,19 @@ export function ArticleTypeForm({
           id={`${formId}-owner-edit`}
           label={t('articleTypes.form.ownerCanEdit')}
           description={t('articleTypes.form.ownerCanEditHelp')}
-          {...form.register('owner_can_edit')}
+          {...form.register('ownerCanEdit')}
         />
         <CheckboxField
           id={`${formId}-owner-permissions`}
           label={t('articleTypes.form.ownerCanManagePermissions')}
           description={t('articleTypes.form.ownerCanManagePermissionsHelp')}
-          {...form.register('owner_can_manage_permissions')}
+          {...form.register('ownerCanManagePermissions')}
         />
         <CheckboxField
           id={`${formId}-requires-publication`}
           label={t('articleTypes.form.requiresPublication')}
           description={t('articleTypes.form.requiresPublicationHelp')}
-          {...form.register('requires_publication')}
+          {...form.register('requiresPublication')}
         />
       </fieldset>
       {Object.keys(form.formState.errors).length > 0 ? (

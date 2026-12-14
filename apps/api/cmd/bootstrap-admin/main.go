@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/zchelalo/comledge/apps/api/internal/db/connection"
-	"github.com/zchelalo/comledge/apps/api/internal/shared/crypto/password"
 	"github.com/zchelalo/comledge/apps/api/pkg/bootstrap"
 	"github.com/zchelalo/comledge/apps/api/pkg/firstadmin"
 )
@@ -63,7 +62,7 @@ func run() error {
 		return loadErr
 	}
 
-	result, err := firstadmin.Provision(ctx, pool, candidate, password.NewBcryptHasher(12))
+	result, err := bootstrap.NewFirstAdminProvisioner(pool).Provision(ctx, candidate)
 	if err != nil {
 		return err
 	}

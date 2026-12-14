@@ -370,7 +370,8 @@
       "ownerUpdated": "El propietario fue actualizado.",
       "conflict": "Ese slug ya pertenece a un artículo activo.",
       "invalid": "Los datos del artículo no son válidos.",
-      "forbidden": "No tienes permiso para realizar esta operación."
+      "forbidden": "No tienes permiso para realizar esta operación.",
+      "unresolvedImages": "No se pudieron resolver algunas imágenes. Vuelve a subirlas e inténtalo de nuevo."
     },
     "rename": {
       "title": "Editar título y slug",
@@ -409,7 +410,8 @@
         "invalidType": "Este tipo de archivo no está permitido.",
         "referenced": "El archivo se usa en una versión del artículo y no se puede eliminar.",
         "invalidSize": "El archivo no cumple el límite de tamaño permitido.",
-        "uploadFailed": "No se pudo completar la subida. Reintenta para verificar el mismo archivo."
+        "uploadFailed": "No se pudo completar la subida. Reintenta para verificar el mismo archivo.",
+        "storageUploadFailed": "No se pudo guardar el archivo. Inténtalo de nuevo."
       },
       "links": {
         "title": "Enlaces",

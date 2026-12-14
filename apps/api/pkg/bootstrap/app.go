@@ -2,7 +2,9 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
@@ -15,6 +17,10 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
 	"go.uber.org/zap"
 )
+
+// initTimeout bounds dependency initialization so an unreachable database or
+// object store cannot block startup forever.
+const initTimeout = 30 * time.Second
 
 type App struct {
 	Server  *server.Server
@@ -30,7 +36,10 @@ type dependencies struct {
 }
 
 func InitApp(log *zap.Logger, cfg Config) (*App, error) {
-	db, err := NewDB(context.Background(), cfg)
+	initCtx, cancelInit := context.WithTimeout(context.Background(), initTimeout)
+	defer cancelInit()
+
+	db, err := NewDB(initCtx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("initialize database: %w", err)
 	}
@@ -43,7 +52,7 @@ func InitApp(log *zap.Logger, cfg Config) (*App, error) {
 		db.Close()
 		return nil, fmt.Errorf("load jwt keys: %w", err)
 	}
-	storage, err := newStorage(context.Background(), cfg)
+	storage, err := newStorage(initCtx, cfg)
 	if err != nil {
 		db.Close()
 		return nil, fmt.Errorf("initialize storage: %w", err)
@@ -57,14 +66,14 @@ func InitApp(log *zap.Logger, cfg Config) (*App, error) {
 		storage:      storage,
 	}
 	authHandler, verifier := wireAuth(deps, keys, cfg)
-	mdw := middleware.New(log, cfg.AllowedOrigins, verifier)
+	mdw := middleware.New(log, cfg.AllowedOrigins, tokenSubjectVerifier{verifier: verifier})
 
-	userRouter, err := wireUser(context.Background(), deps, mdw, cfg)
+	userRouter, err := wireUser(initCtx, deps, mdw, cfg)
 	if err != nil {
 		db.Close()
 		return nil, fmt.Errorf("wire user module: %w", err)
 	}
-	articleRouter, abandonedUploads := wireArticle(deps, mdw, cfg)
+	articleRouter, abandonedUploads, storagePurge := wireArticle(deps, mdw, cfg)
 	auditRouter := wireAudit(deps, mdw, cfg)
 	authRouter := authhttp.NewRouter(authHandler, mdw)
 
@@ -81,13 +90,32 @@ func InitApp(log *zap.Logger, cfg Config) (*App, error) {
 		return nil, fmt.Errorf("create server: %w", err)
 	}
 
+	// The worker context is independent from the initialization timeout: it must
+	// live for the whole process and only stop through Cleanup.
 	workerContext, cancelWorkers := context.WithCancel(context.Background())
-	go runAbandonedUploadWorker(workerContext, log, cfg.AbandonedPollInterval, abandonedUploads)
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		runStorageCleanup(
+			workerContext,
+			log,
+			cfg.AbandonedPollInterval,
+			abandonedUploads,
+			storagePurge,
+		)
+	}()
 
 	return &App{Server: instance, Cleanup: func(ctx context.Context) error {
 		cancelWorkers()
-		err := instance.Shutdown(ctx)
+		shutdownErr := instance.Shutdown(ctx)
+		select {
+		case <-workerDone:
+		case <-ctx.Done():
+			// Closing the pool while the worker may still be using it would fail
+			// an in-flight cleanup, so the pool is left to the process exit.
+			return errors.Join(shutdownErr, fmt.Errorf("stop storage cleanup worker: %w", ctx.Err()))
+		}
 		db.Close()
-		return err
+		return shutdownErr
 	}}, nil
 }

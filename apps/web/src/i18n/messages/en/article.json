@@ -370,7 +370,8 @@
       "ownerUpdated": "The owner was updated.",
       "conflict": "That slug already belongs to an active article.",
       "invalid": "The article data is invalid.",
-      "forbidden": "You do not have permission to perform this operation."
+      "forbidden": "You do not have permission to perform this operation.",
+      "unresolvedImages": "Some images could not be resolved. Re-upload them and try again."
     },
     "rename": {
       "title": "Edit title and slug",
@@ -409,7 +410,8 @@
         "invalidType": "This file type is not allowed.",
         "referenced": "The file is used by an article version and cannot be deleted.",
         "invalidSize": "The file does not meet the allowed size limit.",
-        "uploadFailed": "The upload could not be completed. Retry to verify the same file."
+        "uploadFailed": "The upload could not be completed. Retry to verify the same file.",
+        "storageUploadFailed": "The file could not be stored. Try again."
       },
       "links": {
         "title": "Links",

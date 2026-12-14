@@ -134,6 +134,8 @@ func TestLoadImagesBatchesAndCachesRepeatedReferences(t *testing.T) {
 		now,
 		nil,
 		false,
+		nil,
+		nil,
 	)
 	files := &fileStoreStub{files: []domain.ArticleFile{file}}
 	storage := &storageStub{data: pngData.Bytes()}
@@ -216,6 +218,8 @@ func TestExporterPDFEmbedsImageWithNonBMPText(t *testing.T) {
 		now,
 		nil,
 		false,
+		nil,
+		nil,
 	)
 
 	exporter := NewWithFiles(

@@ -1,3 +1,5 @@
+//go:build integration
+
 package v1
 
 import (
@@ -22,8 +24,6 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listcreateoptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/listoptions"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
-	auissez "github.com/zchelalo/comledge/apps/api/internal/modules/auth/domain"
-	authports "github.com/zchelalo/comledge/apps/api/internal/modules/auth/ports"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
@@ -80,9 +80,15 @@ func TestCreateOptionsMatchRealAuthorization(t *testing.T) {
 	if len(types) != 1 || types[0] != fixture.type1 {
 		t.Fatalf("actor A create types = %v, want only %s", types, fixture.type1)
 	}
+	// A type-level allow expands to every active level unless a level rule
+	// denies it, so the catalog legitimately includes levels created by other
+	// tests. Assert this fixture's allow and deny instead of a global list.
 	levels := getCreateLevels(t, router, fixture.actorA, fixture.type1)
-	if len(levels) != 1 || levels[0] != fixture.level1 {
-		t.Fatalf("actor A levels for T1 = %v, want only %s", levels, fixture.level1)
+	if !containsID(levels, fixture.level1) {
+		t.Fatalf("actor A levels for T1 = %v, want to include %s", levels, fixture.level1)
+	}
+	if containsID(levels, fixture.level2) {
+		t.Fatalf("actor A levels for T1 = %v, must exclude denied %s", levels, fixture.level2)
 	}
 	if got := getCreateLevels(t, router, fixture.actorA, fixture.type2); len(got) != 0 {
 		t.Fatalf("actor A levels for T2 = %v, want empty", got)
@@ -177,6 +183,17 @@ func seedCreateOptionsFixture(
 			[]uuid.UUID{fixture.actorA, fixture.actorB},
 		); err != nil {
 			t.Errorf("cleanup integration versions: %v", err)
+		}
+		// Slug routes keep a foreign key to their article and are only removed by
+		// the soft-delete trigger, so a hard delete must clear them first.
+		if _, err := pool.Exec(
+			cleanupCtx,
+			`DELETE FROM article_slug_routes WHERE article_id IN (
+			   SELECT id FROM articles WHERE created_by = ANY($1)
+			 )`,
+			[]uuid.UUID{fixture.actorA, fixture.actorB},
+		); err != nil {
+			t.Errorf("cleanup integration slug routes: %v", err)
 		}
 		if _, err := pool.Exec(
 			cleanupCtx,
@@ -324,16 +341,8 @@ type actorTokenVerifier struct{}
 func (actorTokenVerifier) VerifyAccess(
 	_ context.Context,
 	token string,
-) (authports.AccessClaims, error) {
-	subject, err := uuid.Parse(token)
-	if err != nil {
-		return authports.AccessClaims{}, err
-	}
-	account, err := auissez.NewAccountID(subject)
-	if err != nil {
-		return authports.AccessClaims{}, err
-	}
-	return authports.AccessClaims{SubjectID: account}, nil
+) (uuid.UUID, error) {
+	return uuid.Parse(token)
 }
 
 type noopAudit struct{}

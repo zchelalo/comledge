@@ -8,6 +8,7 @@ import (
 )
 
 type UserStore interface {
+	CountAll(ctx context.Context) (int64, error)
 	ByID(ctx context.Context, id domain.UserID) (domain.User, error)
 	ByIDIncludingDeleted(ctx context.Context, id domain.UserID) (domain.User, error)
 	ByIDForUpdate(ctx context.Context, id domain.UserID) (domain.User, error)

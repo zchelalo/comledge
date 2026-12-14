@@ -42,21 +42,34 @@
     },
     "build": {
       "executor": "nx:run-commands",
+      "inputs": ["production", "^production", {"runtime": "go version"}],
       "options": {"command": "mkdir -p bin && go build -buildvcs=false -o bin/comledge-api ./cmd", "cwd": "apps/api"},
       "outputs": ["{projectRoot}/bin"]
     },
     "sqlc": {
       "executor": "nx:run-commands",
+      "inputs": ["default", {"runtime": "go version"}],
       "options": {"command": "go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate", "cwd": "apps/api"},
       "outputs": ["{projectRoot}/internal/db/sqlc"]
     },
     "test": {
       "executor": "nx:run-commands",
+      "inputs": ["default", "^production", {"runtime": "go version"}],
       "options": {"command": "CGO_ENABLED=1 go test -race ./...", "cwd": "apps/api"}
+    },
+    "test-integration": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": ["default", "^production", {"runtime": "go version"}],
+      "options": {
+        "command": "test -n \"$COMLEDGE_TEST_DATABASE_URL\" && CGO_ENABLED=1 go test -race -count=1 -tags integration ./...",
+        "cwd": "apps/api"
+      }
     },
     "lint": {
       "executor": "nx:run-commands",
-      "options": {"command": "test -z \"$(gofmt -l .)\"", "cwd": "apps/api"}
+      "inputs": ["default", "^production", {"runtime": "go version"}],
+      "options": {"command": "test -z \"$(gofmt -l .)\" && go vet ./...", "cwd": "apps/api"}
     }
   },
   "tags": ["scope:api", "type:app"]

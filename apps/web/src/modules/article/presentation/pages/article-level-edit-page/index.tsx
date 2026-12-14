@@ -44,7 +44,7 @@ export function ArticleLevelEditPage() {
             key: query.data.key,
             name: query.data.name,
             description: query.data.description,
-            sort_order: query.data.sort_order,
+            sortOrder: query.data.sortOrder,
           }
         : undefined,
     [query.data],
@@ -146,6 +146,7 @@ export function ArticleLevelEditPage() {
         </section>
       </div>
       <Dialog
+        dismissible={!remove.isPending}
         open={confirm}
         onClose={() => {
           setConfirm(false)
@@ -168,6 +169,7 @@ export function ArticleLevelEditPage() {
         <div className={styles.dialogActions}>
           <Button
             appearance='outlined'
+            disabled={remove.isPending}
             onClick={() => {
               setConfirm(false)
               setConfirmationName('')
