@@ -56,7 +56,7 @@ export function ProfilePage() {
   }
 
   const detail = user.data
-  const displayName = detail.display_name.trim() || detail.email
+  const displayName = detail.displayName.trim() || detail.email
 
   return (
     <main className={styles.root}>

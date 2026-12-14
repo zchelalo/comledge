@@ -1,20 +1,20 @@
 export type ContentSnapshot = {
   title: string
-  content_json: unknown
-  content_text: string
+  contentJson: unknown
+  contentText: string
 }
 
 export type VerifiableVersion = {
   id: string
   status: string
   title: string
-  content_json: unknown
-  content_text: string
+  contentJson: unknown
+  contentText: string
 }
 
 export type VerifiableArticleState = {
-  published_version_id?: string | null
-  draft_version_id?: string | null
+  publishedVersionId?: string | null
+  draftVersionId?: string | null
 }
 
 export type VerifiableDetail = {
@@ -52,8 +52,8 @@ export function matchesContent(
 ) {
   return (
     version.title === snapshot.title.trim() &&
-    version.content_text === snapshot.content_text &&
-    jsonEquals(version.content_json, snapshot.content_json)
+    version.contentText === snapshot.contentText &&
+    jsonEquals(version.contentJson, snapshot.contentJson)
   )
 }
 
@@ -73,7 +73,7 @@ export function isPublishConfirmed(
 ) {
   const published =
     result.version.status === 'published' &&
-    result.article.published_version_id === result.version.id
+    result.article.publishedVersionId === result.version.id
   if (!published) return false
   return snapshot ? matchesContent(result.version, snapshot) : true
 }
@@ -83,7 +83,7 @@ export function isDraftReadBack(
   snapshot: ContentSnapshot,
 ) {
   return (
-    detail.article.draft_version_id === detail.version.id &&
+    detail.article.draftVersionId === detail.version.id &&
     detail.version.status === 'draft' &&
     matchesContent(detail.version, snapshot)
   )
@@ -94,7 +94,7 @@ export function isPublishReadBack(
   snapshot?: ContentSnapshot,
 ) {
   const published =
-    detail.article.published_version_id === detail.version.id &&
+    detail.article.publishedVersionId === detail.version.id &&
     detail.version.status === 'published'
   if (!published) return false
   return snapshot ? matchesContent(detail.version, snapshot) : true

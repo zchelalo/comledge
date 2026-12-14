@@ -5,7 +5,7 @@ describe('getUserDisplayName', () => {
   it('uses the display name when present', () => {
     expect(
       getUserDisplayName({
-        display_name: 'Ada Lovelace',
+        displayName: 'Ada Lovelace',
         email: 'ada@example.com',
       }),
     ).toBe('Ada Lovelace')
@@ -14,7 +14,7 @@ describe('getUserDisplayName', () => {
   it('falls back to email when the display name is blank', () => {
     expect(
       getUserDisplayName({
-        display_name: '   ',
+        displayName: '   ',
         email: 'admin@example.com',
       }),
     ).toBe('admin@example.com')

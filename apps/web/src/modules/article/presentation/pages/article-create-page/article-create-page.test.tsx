@@ -21,13 +21,23 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => router.navigate,
 }))
 
-vi.mock('@/modules/article/application/articles', () => ({
+vi.mock('@/modules/article/application/files', () => ({
+  deleteArticleFile: vi.fn(),
+  getArticleFile: vi.fn(),
   uploadArticleImage: vi.fn(),
-  useArticleSectionSelectOptions: () => queryState.sections,
+}))
+
+vi.mock('@/modules/article/application/articles', () => ({
+  readArticle: vi.fn(),
+  saveArticleContent: vi.fn(),
   useCreateArticleMutation: () => ({
     isPending: false,
     mutateAsync: createState.mutateAsync,
   }),
+}))
+
+vi.mock('@/modules/article/application/article-options', () => ({
+  useArticleSectionSelectOptions: () => queryState.sections,
   useCreatableArticleLevelSelectOptions: () => queryState.levels,
   useCreatableArticleTypeSelectOptions: () => queryState.types,
 }))
@@ -81,6 +91,7 @@ function seedStoredAttempt() {
       version: 1,
       actorId: 'user-1',
       idempotencyKey: 'key-1',
+      // Version 1 records the request body exactly as it was sent to the API.
       input: {
         title: 'Recovered',
         slug: 'recovered',
@@ -170,6 +181,24 @@ describe('ArticleCreatePage draft retention', () => {
     expect(router.navigate).not.toHaveBeenCalled()
   })
 
+  it('keeps the persisted v1 body in the API property names', async () => {
+    seedStoredAttempt()
+    await act(async () => {
+      root.render(<ArticleCreatePage />)
+    })
+    await flush()
+
+    const raw = window.sessionStorage.getItem('article.create.attempt.user-1')
+    expect(raw).not.toBeNull()
+    const stored = JSON.parse(raw ?? '{}') as {
+      input: Record<string, unknown>
+    }
+    expect(stored.input.article_type_id).toBe('type-1')
+    expect(stored.input.article_level_id).toBe('level-1')
+    expect(stored.input.content_text).toBe('')
+    expect(stored.input).not.toHaveProperty('articleTypeId')
+  })
+
   it('recovers a stored creation attempt after a reload and locks the form', async () => {
     seedStoredAttempt()
     await act(async () => {
@@ -199,6 +228,57 @@ describe('ArticleCreatePage draft retention', () => {
     expect(
       window.sessionStorage.getItem('article.create.attempt.user-1'),
     ).not.toBeNull()
+  })
+
+  it('never starts the create request when the attempt cannot be persisted', async () => {
+    seedStoredAttempt()
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('quota exceeded')
+      })
+    try {
+      await act(async () => {
+        root.render(<ArticleCreatePage />)
+      })
+      await flush()
+
+      await click(retryButton(container) as Element)
+      await flush()
+
+      // A lost response could not be recovered without the stored key, so the
+      // request must not leave the browser at all.
+      expect(createState.mutateAsync).not.toHaveBeenCalled()
+      expect(container.textContent).toContain('No pudimos confirmar')
+    } finally {
+      setItem.mockRestore()
+    }
+  })
+
+  it('replays the stored key and body after an uncertain response', async () => {
+    seedStoredAttempt()
+    createState.mutateAsync.mockRejectedValue(new TypeError('network error'))
+    await act(async () => {
+      root.render(<ArticleCreatePage />)
+    })
+    await flush()
+
+    await click(retryButton(container) as Element)
+    await flush()
+    await click(retryButton(container) as Element)
+    await flush()
+
+    expect(createState.mutateAsync).toHaveBeenCalledTimes(2)
+    const first = createState.mutateAsync.mock.calls[0][0] as {
+      idempotencyKey: string
+      input: unknown
+    }
+    const second = createState.mutateAsync.mock.calls[1][0] as {
+      idempotencyKey: string
+      input: unknown
+    }
+    expect(second.idempotencyKey).toBe(first.idempotencyKey)
+    expect(second.input).toEqual(first.input)
   })
 
   it('clears the stored attempt only for a definite input rejection', async () => {

@@ -1,271 +1,24 @@
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import {
-  createContext,
   type ReactNode,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
-
-export type ShellDrawer = 'app' | 'sections'
-
-// A single drawer-close navigation. It is created when the drawer closes, then
-// matched against the router's before/rendered events so focus only moves after
-// the destination route is actually on screen.
-type NavigationFocusOp = {
-  fallback: number | null
-  id: number
-  sourceHref: string
-  started: boolean
-  targetHref: string
-}
-
-type ShellOverlayValue = {
-  active: ShellDrawer | null
-  close: () => void
-  closeForNavigation: () => void
-  open: (drawer: ShellDrawer) => void
-}
-
-// A no-op default keeps isolated component tests working; the dashboard shell
-// always supplies the real provider and its shared drawer state.
-const ShellOverlayContext = createContext<ShellOverlayValue>({
-  active: null,
-  close: () => {},
-  closeForNavigation: () => {},
-  open: () => {},
-})
-
-const mobileQuery = '(max-width: 768px)'
-const twoColumnQuery = '(min-width: 1100px)'
-const openEdgeZone = 28
-const swipeThreshold = 70
-const horizontalRatio = 1.5
-
-type SwipeIntent = 'app-close' | 'app-open' | 'sections-close' | 'sections-open'
-
-const interactiveSelector =
-  'a, button, input, select, textarea, [contenteditable]'
-const formSelector = 'input, select, textarea, [contenteditable]'
-
-export function useShellOverlay() {
-  return useContext(ShellOverlayContext)
-}
-
-function elementOf(target: EventTarget | null) {
-  if (target instanceof Element) return target
-  if (target instanceof Node) return target.parentElement
-  return null
-}
-
-function hasHorizontalScroller(element: Element | null) {
-  let node: Element | null = element
-  while (node) {
-    const overflowX = window.getComputedStyle(node).overflowX
-    if (
-      (overflowX === 'auto' || overflowX === 'scroll') &&
-      node.scrollWidth > node.clientWidth + 1
-    ) {
-      return true
-    }
-    node = node.parentElement
-  }
-  return false
-}
-
-// Complements the explicit buttons: edge-initiated drags open a drawer, and
-// drags that begin inside an open drawer close it. It never calls
-// preventDefault, so scrolling, text selection, and the system back gesture
-// keep working.
-function useEdgeSwipe({
-  active,
-  close,
-  open,
-  sectionsEnabled,
-}: {
-  active: ShellDrawer | null
-  close: () => void
-  open: (drawer: ShellDrawer) => void
-  sectionsEnabled: boolean
-}) {
-  useEffect(() => {
-    const media = window.matchMedia(mobileQuery)
-    let startX = 0
-    let startY = 0
-    let lastX = 0
-    let lastY = 0
-    let intent: SwipeIntent | null = null
-    let tracking = false
-    let trackedIdentifier: number | null = null
-
-    const reset = () => {
-      tracking = false
-      intent = null
-      trackedIdentifier = null
-    }
-
-    const resolveIntent = (
-      target: EventTarget | null,
-      clientX: number,
-    ): SwipeIntent | null => {
-      const element = elementOf(target)
-      if (active === 'app') {
-        if (
-          element?.closest('[data-shell-drawer="app"]') &&
-          !element.closest(formSelector) &&
-          !hasHorizontalScroller(element)
-        ) {
-          return 'app-close'
-        }
-        return null
-      }
-      if (active === 'sections') {
-        if (
-          element?.closest('[data-shell-drawer="sections"]') &&
-          !element.closest(formSelector) &&
-          !hasHorizontalScroller(element)
-        ) {
-          return 'sections-close'
-        }
-        return null
-      }
-      if (element?.closest(interactiveSelector)) return null
-      if (hasHorizontalScroller(element)) return null
-      if (clientX <= openEdgeZone) return 'app-open'
-      if (sectionsEnabled && clientX >= window.innerWidth - openEdgeZone) {
-        return 'sections-open'
-      }
-      return null
-    }
-
-    const onStart = (event: TouchEvent) => {
-      if (!media.matches) return
-      // A second finger cancels the gesture instead of starting or finishing it.
-      if (event.touches.length !== 1) {
-        reset()
-        return
-      }
-      const touch = event.touches[0]
-      startX = touch.clientX
-      startY = touch.clientY
-      lastX = startX
-      lastY = startY
-      trackedIdentifier = touch.identifier
-      tracking = true
-      intent = resolveIntent(event.target, startX)
-    }
-
-    // The outcome is decided on release, so a vertical scroll or a second
-    // finger cancels instead of flickering a drawer open mid-drag.
-    const onMove = (event: TouchEvent) => {
-      if (!tracking) return
-      if (event.touches.length !== 1) {
-        reset()
-        return
-      }
-      const touch = event.touches[0]
-      if (touch.identifier !== trackedIdentifier) {
-        reset()
-        return
-      }
-      lastX = touch.clientX
-      lastY = touch.clientY
-    }
-
-    const onEnd = (event: TouchEvent) => {
-      if (!tracking || !intent || event.touches.length !== 0) {
-        reset()
-        return
-      }
-      const changed = Array.from(event.changedTouches)
-      // Only the finger that started the gesture may finish it.
-      if (changed.length > 1) {
-        reset()
-        return
-      }
-      const touch = changed[0]
-      if (touch && touch.identifier !== trackedIdentifier) {
-        reset()
-        return
-      }
-      const endX = touch ? touch.clientX : lastX
-      const endY = touch ? touch.clientY : lastY
-      const deltaX = endX - startX
-      const deltaY = endY - startY
-      const horizontal = Math.abs(deltaX) >= horizontalRatio * Math.abs(deltaY)
-      if (horizontal && Math.abs(deltaX) >= swipeThreshold) {
-        if (intent === 'app-open' && deltaX > 0) {
-          open('app')
-        } else if (intent === 'sections-open' && deltaX < 0) {
-          open('sections')
-        } else if (intent === 'app-close' && deltaX < 0) {
-          close()
-        } else if (intent === 'sections-close' && deltaX > 0) {
-          close()
-        }
-      }
-      reset()
-    }
-
-    document.addEventListener('touchstart', onStart, { passive: true })
-    document.addEventListener('touchmove', onMove, { passive: true })
-    document.addEventListener('touchend', onEnd, { passive: true })
-    document.addEventListener('touchcancel', reset, { passive: true })
-    return () => {
-      document.removeEventListener('touchstart', onStart)
-      document.removeEventListener('touchmove', onMove)
-      document.removeEventListener('touchend', onEnd)
-      document.removeEventListener('touchcancel', reset)
-    }
-  }, [active, close, open, sectionsEnabled])
-}
-
-function isVisible(element: HTMLElement | null) {
-  if (!element?.isConnected) return false
-  const rect = element.getBoundingClientRect()
-  return rect.width > 0 || rect.height > 0
-}
-
-function isUsableOpener(element: HTMLElement | null) {
-  if (
-    !element ||
-    element === document.body ||
-    element === document.documentElement
-  ) {
-    return false
-  }
-  return isVisible(element)
-}
-
-function visibleTrigger(drawer: ShellDrawer) {
-  const triggers = Array.from(
-    document.querySelectorAll<HTMLElement>(`[data-shell-trigger="${drawer}"]`),
-  )
-  return triggers.find(isVisible) ?? null
-}
-
-function focusRouteRegion() {
-  document
-    .querySelector<HTMLElement>('[data-route-focus]')
-    ?.focus({ preventScroll: true })
-}
-
-function focusRouteHeading(): HTMLElement | null {
-  const route = document.querySelector<HTMLElement>('[data-route-focus]')
-  if (!route) return null
-  const heading = Array.from(route.querySelectorAll<HTMLElement>('h1')).find(
-    (element) => isVisible(element) && !element.closest('[inert]'),
-  )
-  const target = heading ?? route
-  if (heading && !heading.hasAttribute('tabindex')) {
-    heading.setAttribute('tabindex', '-1')
-  }
-  target.focus({ preventScroll: true })
-  return document.activeElement === target ? target : null
-}
+import {
+  mobileQuery,
+  twoColumnQuery,
+} from '@/components/templates/dashboard-layout/overlay-constants'
+import {
+  type ShellDrawer,
+  ShellOverlayContext,
+} from '@/components/templates/dashboard-layout/overlay-context'
+import { visibleTrigger } from '@/components/templates/dashboard-layout/overlay-focus'
+import { useDrawerFocusRestore } from '@/components/templates/dashboard-layout/use-drawer-focus-restore'
+import { useEdgeSwipe } from '@/components/templates/dashboard-layout/use-edge-swipe'
+import { useNavigationFocus } from '@/components/templates/dashboard-layout/use-navigation-focus'
 
 export function ShellOverlayProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<ShellDrawer | null>(null)
@@ -279,60 +32,16 @@ export function ShellOverlayProvider({ children }: { children: ReactNode }) {
   const activeRef = useRef<ShellDrawer | null>(active)
   activeRef.current = active
   const closeReasonRef = useRef<'dismiss' | 'navigation' | null>(null)
-  const navigationOpRef = useRef<NavigationFocusOp | null>(null)
-  const navigationOpCounterRef = useRef(0)
-  const navigationFrameRef = useRef(0)
   const pathnameRef = useRef(pathname)
   pathnameRef.current = pathname
   const previousPathnameRef = useRef(pathname)
 
-  const clearNavigationOp = useCallback(() => {
-    const op = navigationOpRef.current
-    if (!op) return
-    if (op.fallback !== null) window.clearTimeout(op.fallback)
-    cancelAnimationFrame(navigationFrameRef.current)
-    navigationOpRef.current = null
-  }, [])
-
-  const startNavigationOp = useCallback(
-    (sourceHref: string) => {
-      clearNavigationOp()
-      const op: NavigationFocusOp = {
-        fallback: null,
-        id: navigationOpCounterRef.current + 1,
-        sourceHref,
-        started: false,
-        targetHref: '',
-      }
-      navigationOpCounterRef.current = op.id
-      navigationOpRef.current = op
-      return op
-    },
-    [clearNavigationOp],
-  )
-
-  const finishNavigationOp = useCallback(() => {
-    const op = navigationOpRef.current
-    if (!op) return
-    if (op.fallback !== null) window.clearTimeout(op.fallback)
-    navigationOpRef.current = null
-    window.scrollTo(0, 0)
-    const content = document.querySelector<HTMLElement>(
-      '[data-dashboard-content]',
-    )
-    if (content) content.scrollTop = 0
-    focusRouteHeading()
-  }, [])
-
-  const scheduleNavigationFocus = useCallback(() => {
-    const op = navigationOpRef.current
-    if (!op) return
-    cancelAnimationFrame(navigationFrameRef.current)
-    navigationFrameRef.current = requestAnimationFrame(() => {
-      if (navigationOpRef.current?.id !== op.id) return
-      finishNavigationOp()
-    })
-  }, [finishNavigationOp])
+  const {
+    clearNavigationOp,
+    navigationOpRef,
+    scheduleNavigationFocus,
+    startNavigationOp,
+  } = useNavigationFocus()
 
   const open = useCallback(
     (drawer: ShellDrawer) => {
@@ -370,7 +79,7 @@ export function ShellOverlayProvider({ children }: { children: ReactNode }) {
       trigger?.focus({ preventScroll: true })
     }, 350)
     setActive(null)
-  }, [clearNavigationOp, router, startNavigationOp])
+  }, [clearNavigationOp, router, startNavigationOp, navigationOpRef])
 
   // A route change while a drawer is open is always a navigation close, even if
   // the caller forgot to mark it before navigating.
@@ -387,47 +96,20 @@ export function ShellOverlayProvider({ children }: { children: ReactNode }) {
       op.targetHref = window.location.href
       scheduleNavigationFocus()
     }
-  }, [active, pathname, scheduleNavigationFocus, startNavigationOp])
+  }, [
+    active,
+    pathname,
+    scheduleNavigationFocus,
+    startNavigationOp,
+    navigationOpRef,
+  ])
 
-  // Move focus into the drawer, or restore it to a predictable place on close.
-  const wasActiveRef = useRef(false)
-  useEffect(() => {
-    if (active) {
-      wasActiveRef.current = true
-      const frame = requestAnimationFrame(() => {
-        document
-          .querySelector<HTMLElement>(`[data-drawer-close="${active}"]`)
-          ?.focus({ preventScroll: true })
-      })
-      return () => cancelAnimationFrame(frame)
-    }
-    if (!wasActiveRef.current) return
-    wasActiveRef.current = false
-    const reason = closeReasonRef.current
-    const opener = openerRef.current
-    const drawer = lastDrawerRef.current
-    openerRef.current = null
-    closeReasonRef.current = null
-    const frame = requestAnimationFrame(() => {
-      if (reason === 'navigation') {
-        // Keep focus in the visible route while the destination renders; the
-        // router event moves it to the new heading once that page is present.
-        focusRouteRegion()
-        return
-      }
-      if (isUsableOpener(opener)) {
-        opener?.focus({ preventScroll: true })
-        return
-      }
-      const trigger = drawer ? visibleTrigger(drawer) : null
-      if (trigger) {
-        trigger.focus({ preventScroll: true })
-        return
-      }
-      focusRouteHeading()
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [active])
+  useDrawerFocusRestore({
+    active,
+    closeReasonRef,
+    lastDrawerRef,
+    openerRef,
+  })
 
   // Focus the destination only after the router has rendered the route the
   // drawer navigation opened; the previous page's heading must never be treated
@@ -468,7 +150,13 @@ export function ShellOverlayProvider({ children }: { children: ReactNode }) {
       unsubscribeRendered()
       clearNavigationOp()
     }
-  }, [clearNavigationOp, router, scheduleNavigationFocus, startNavigationOp])
+  }, [
+    clearNavigationOp,
+    router,
+    scheduleNavigationFocus,
+    startNavigationOp,
+    navigationOpRef,
+  ])
 
   // Escape closes; Tab stays inside the open drawer, including portaled selects.
   useEffect(() => {

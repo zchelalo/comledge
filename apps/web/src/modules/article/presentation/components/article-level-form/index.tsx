@@ -21,14 +21,14 @@ const schema = z.object({
     .refine((value) => value.toLowerCase() !== 'new'),
   name: z.string().trim().min(1).max(100),
   description: z.string().trim(),
-  sort_order: z.number().int(),
+  sortOrder: z.number().int(),
 })
 
 export const emptyArticleLevel: ArticleLevelInput = {
   key: '',
   name: '',
   description: '',
-  sort_order: 0,
+  sortOrder: 0,
 }
 
 export function ArticleLevelForm({
@@ -86,8 +86,8 @@ export function ArticleLevelForm({
         <InputText
           id={`${formId}-sort`}
           type='number'
-          error={Boolean(form.formState.errors.sort_order)}
-          {...form.register('sort_order', { valueAsNumber: true })}
+          error={Boolean(form.formState.errors.sortOrder)}
+          {...form.register('sortOrder', { valueAsNumber: true })}
         />
       </div>
       <div className={styles.fieldWide}>

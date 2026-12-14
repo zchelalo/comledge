@@ -9,9 +9,9 @@ import type { User } from '@/modules/user/domain/types'
 import styles from '@/modules/user/presentation/pages/home-page/home-page.module.css'
 
 export function getUserDisplayName(
-  user: Pick<User, 'display_name' | 'email'> | undefined,
+  user: Pick<User, 'displayName' | 'email'> | undefined,
 ) {
-  return user?.display_name.trim() || user?.email || ''
+  return user?.displayName.trim() || user?.email || ''
 }
 
 export function HomePage() {

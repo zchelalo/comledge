@@ -151,3 +151,21 @@ test('user administration list and create view are responsive', async ({ page })
     .click()
   await expect(page.getByText('Rol 6', { exact: true })).toBeVisible()
 })
+
+test('a row action runs from the keyboard', async ({ page }) => {
+  await mockUserApi(page)
+  await page.addInitScript(() => {
+    window.localStorage.setItem('comledge.web.language', 'es')
+  })
+  await page.goto('/users')
+
+  const trigger = page.getByRole('button', { name: /Abrir acciones/ }).first()
+  await trigger.focus()
+  await page.keyboard.press('ArrowDown')
+  const edit = page.getByRole('menu').getByRole('menuitem').first()
+  await expect(edit).toBeFocused()
+  await expect(edit).toContainText('Editar')
+
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(new RegExp(`/users/${admin.id}$`))
+})

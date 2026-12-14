@@ -22,11 +22,11 @@ export function SectionCreatePage() {
   const create = useCreateSectionMutation()
   const defaultValues = useMemo<SectionInput>(
     () => ({
-      parent_id: parent ?? null,
+      parentId: parent ?? null,
       name: '',
       slug: '',
       description: '',
-      sort_order: 0,
+      sortOrder: 0,
     }),
     [parent],
   )

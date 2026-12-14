@@ -16,35 +16,35 @@ const mutationState = vi.hoisted(() => ({
 function makeDetail(overrides: { revision?: number; title?: string } = {}) {
   return {
     article: {
-      article_level_id: 'level',
-      article_type_id: 'type',
-      created_at: '2026-09-28T17:00:00Z',
-      created_by: 'user',
-      draft_version_id: 'draft',
+      articleLevelId: 'level',
+      articleTypeId: 'type',
+      createdAt: '2026-09-28T17:00:00Z',
+      createdBy: 'user',
+      draftVersionId: 'draft',
       id: 'article',
-      owner_id: 'user',
-      published_version_id: 'published',
-      section_id: 'section',
+      ownerId: 'user',
+      publishedVersionId: 'published',
+      sectionId: 'section',
       slug: 'getting-started',
-      sort_order: 0,
-      updated_at: '2026-09-28T18:36:07Z',
+      sortOrder: 0,
+      updatedAt: '2026-09-28T18:36:07Z',
     },
-    article_level: { id: 'level', key: 'internal', name: 'Internal' },
-    article_type: {
+    articleLevel: { id: 'level', key: 'internal', name: 'Internal' },
+    articleType: {
       id: 'type',
       key: 'guide',
       name: 'Guide',
-      owner_can_edit: true,
-      owner_can_manage_permissions: true,
-      requires_publication: true,
+      ownerCanEdit: true,
+      ownerCanManagePermissions: true,
+      requiresPublication: true,
     },
     capabilities: ['article.edit'],
     contributors: [],
-    owner: { display_name: 'admin@example.com', user_id: 'user' },
-    section_path: [{ id: 'section', name: 'Engineering', slug: 'engineering' }],
+    owner: { displayName: 'admin@example.com', userId: 'user' },
+    sectionPath: [{ id: 'section', name: 'Engineering', slug: 'engineering' }],
     version: {
       article_id: 'article',
-      content_json: {
+      contentJson: {
         content: [
           {
             content: [{ text: 'test', type: 'text' }],
@@ -53,16 +53,16 @@ function makeDetail(overrides: { revision?: number; title?: string } = {}) {
         ],
         type: 'doc',
       },
-      content_text: 'test',
-      created_at: '2026-09-28T17:38:25Z',
-      created_by: 'user',
+      contentText: 'test',
+      createdAt: '2026-09-28T17:38:25Z',
+      createdBy: 'user',
       id: 'draft',
-      last_updated_by: 'user',
+      lastUpdatedBy: 'user',
       revision: overrides.revision ?? 1,
       status: 'draft',
       title: overrides.title ?? 'Updated',
-      updated_at: '2026-09-28T18:36:07Z',
-      version_number: 3,
+      updatedAt: '2026-09-28T18:36:07Z',
+      versionNumber: 3,
     },
   }
 }
@@ -72,6 +72,14 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
   useParams: () => ({ articleSlug: 'getting-started' }),
 }))
+
+vi.mock('@/modules/article/application/files', () => ({
+  getArticleFile: vi.fn(),
+  resolveArticleFileUrl: vi.fn(),
+  uploadArticleImage: vi.fn(),
+}))
+
+vi.mock('@/modules/article/presentation/utils/download', () => ({}))
 
 vi.mock('@/modules/article/application/articles', () => ({
   downloadArticleAttachment: vi.fn(),
@@ -219,10 +227,10 @@ describe('ArticleDetailPage', () => {
     queryState.detail = makeDetail({ revision: 2, title: 'First edit' })
     await act(async () => {
       resolveSave({
-        article: { draft_version_id: 'draft' },
+        article: { draftVersionId: 'draft' },
         version: {
-          content_json: makeDetail().version.content_json,
-          content_text: 'test',
+          contentJson: makeDetail().version.contentJson,
+          contentText: 'test',
           id: 'draft',
           revision: 2,
           status: 'draft',

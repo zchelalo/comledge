@@ -23,7 +23,7 @@ vi.mock('@tanstack/react-query', () => ({
 
 vi.mock('@/modules/user/application/current-user', () => ({
   useCurrentUserQuery: () => ({
-    data: { display_name: 'Ada Lovelace', email: 'ada@example.com' },
+    data: { displayName: 'Ada Lovelace', email: 'ada@example.com' },
     isError: false,
     isLoading: false,
   }),

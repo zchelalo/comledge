@@ -47,10 +47,10 @@
   padding: var(--spacing-1) var(--spacing-2);
 }
 .copy:hover {
-  color: var(--color-text);
+  color: var(--color-foreground);
 }
 .copy:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-ring);
   outline-offset: 2px;
 }
 .root .pre {

@@ -11,20 +11,23 @@ export function validateAttachment(
   return null
 }
 
+// Units are localized through Intl so the suffix follows the active language
+// instead of a hardcoded English abbreviation. The 1024 base is intentional.
 export function formatFileSize(bytes: number, locale: string) {
-  const megabytes = bytes / (1024 * 1024)
-  if (megabytes >= 1) {
-    return `${megabytes.toLocaleString(locale, {
-      maximumFractionDigits: 1,
-    })} MB`
-  }
-  const kilobytes = bytes / 1024
-  if (kilobytes >= 1) {
-    return `${kilobytes.toLocaleString(locale, {
-      maximumFractionDigits: 0,
-    })} KB`
-  }
-  return `${bytes.toLocaleString(locale)} B`
+  const units = [
+    { divisor: 1024 * 1024, unit: 'megabyte' as const, digits: 1 },
+    { divisor: 1024, unit: 'kilobyte' as const, digits: 0 },
+    { divisor: 1, unit: 'byte' as const, digits: 0 },
+  ]
+  const selected =
+    units.find((candidate) => bytes / candidate.divisor >= 1) ??
+    units[units.length - 1]
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: selected.digits,
+    style: 'unit',
+    unit: selected.unit,
+    unitDisplay: 'short',
+  }).format(bytes / selected.divisor)
 }
 
 export const ARTICLE_ATTACHMENT_MAX_LABEL = '25 MB'

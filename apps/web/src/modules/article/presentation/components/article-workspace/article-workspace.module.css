@@ -32,6 +32,13 @@
 .contextHint {
   color: var(--color-muted);
 }
+.status {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-2);
+  justify-content: space-between;
+  padding: var(--spacing-2) 0;
+}
 .closeButton {
   display: none;
 }
@@ -105,12 +112,12 @@
 .expandButton:focus-visible,
 .articleLink:focus-visible,
 .more:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-ring);
   outline-offset: -2px;
 }
 .sectionLink:hover,
 .expandButton:hover {
-  color: var(--color-accent);
+  color: var(--color-primary);
 }
 .children {
   border-left: 1px solid var(--color-border);
@@ -138,14 +145,14 @@
   white-space: nowrap;
 }
 .articleLink:hover {
-  color: var(--color-accent);
+  color: var(--color-primary);
 }
 .articleActive {
   color: var(--color-foreground);
   font-weight: 500;
 }
 .articleActive::before {
-  background: var(--color-accent);
+  background: var(--color-primary);
   content: "";
   inset-block: 0.45rem;
   left: calc(var(--spacing-2) * -1 - 1px);

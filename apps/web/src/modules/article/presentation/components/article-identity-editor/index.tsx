@@ -1,5 +1,8 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { z } from 'zod'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
 import { Label } from '@/components/atoms/label'
@@ -14,6 +17,20 @@ import styles from './article-identity-editor.module.css'
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const identitySchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .refine((value) => value.toLowerCase() !== 'new')
+    .refine((value) => !/[/?#]/.test(value))
+    .refine((value) => !uuidPattern.test(value)),
+  title: z.string().trim().min(1).max(200),
+})
+
+type IdentityInput = z.infer<typeof identitySchema>
 
 export function ArticleIdentityEditor({
   articleId,
@@ -40,42 +57,27 @@ export function ArticleIdentityEditor({
 }) {
   const { t } = useTranslation(Namespace.Article)
   const mutation = useRenameArticleMutation(articleId)
-  const [title, setTitle] = useState(currentTitle)
-  const [slug, setSlug] = useState(currentSlug)
   const [error, setError] = useState<string | null>(null)
+  const form = useForm<IdentityInput>({
+    defaultValues: { slug: currentSlug, title: currentTitle },
+    resolver: zodResolver(identitySchema),
+  })
 
   useEffect(() => {
     if (!open) return
-    setTitle(currentTitle)
-    setSlug(currentSlug)
+    form.reset({ slug: currentSlug, title: currentTitle })
     setError(null)
-  }, [currentSlug, currentTitle, open])
+  }, [currentSlug, currentTitle, form, open])
 
-  const save = async () => {
-    const nextTitle = title.trim()
-    const nextSlug = slug.trim()
-    if (!nextTitle || nextTitle.length > 200) {
-      setError(t('articles.rename.invalidTitle'))
-      return
-    }
-    if (
-      !nextSlug ||
-      nextSlug.length > 100 ||
-      nextSlug.toLowerCase() === 'new' ||
-      /[/?#]/.test(nextSlug) ||
-      uuidPattern.test(nextSlug)
-    ) {
-      setError(t('articles.rename.invalidSlug'))
-      return
-    }
+  const submit = async (values: IdentityInput) => {
     setError(null)
     try {
       const result = await mutation.mutateAsync({
-        base_metadata_revision: baseMetadataRevision,
-        base_revision: baseRevision,
-        base_version_id: baseVersionId,
-        slug: nextSlug,
-        title: nextTitle,
+        baseMetadataRevision: baseMetadataRevision,
+        baseRevision: baseRevision,
+        baseVersionId: baseVersionId,
+        slug: values.slug,
+        title: values.title,
       })
       await onSaved(result)
       toast.success(t('articles.rename.saved'))
@@ -83,6 +85,13 @@ export function ArticleIdentityEditor({
       setError(t(articleErrorMessageKey(saveError)))
     }
   }
+
+  const slug = form.watch('slug')
+  const fieldError = form.formState.errors.title
+    ? t('articles.rename.invalidTitle')
+    : form.formState.errors.slug
+      ? t('articles.rename.invalidSlug')
+      : null
 
   return (
     <Dialog
@@ -94,7 +103,11 @@ export function ArticleIdentityEditor({
       description={t('articles.rename.description')}
       dismissible={!mutation.isPending}
     >
-      <div className={styles.form}>
+      <form
+        className={styles.form}
+        onSubmit={form.handleSubmit(submit)}
+        noValidate
+      >
         <div className={styles.field}>
           <Label htmlFor='article-identity-title'>
             {t('articles.rename.titleLabel')}
@@ -102,9 +115,9 @@ export function ArticleIdentityEditor({
           <InputText
             id='article-identity-title'
             disabled={mutation.isPending || contentDirty}
+            error={Boolean(form.formState.errors.title)}
             maxLength={200}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            {...form.register('title')}
           />
         </div>
         <div className={styles.field}>
@@ -114,9 +127,9 @@ export function ArticleIdentityEditor({
           <InputText
             id='article-identity-slug'
             disabled={mutation.isPending || contentDirty}
+            error={Boolean(form.formState.errors.slug)}
             maxLength={100}
-            value={slug}
-            onChange={(event) => setSlug(event.target.value)}
+            {...form.register('slug')}
           />
           <Text className={styles.hint} typographySize='small'>
             {t('articles.rename.urlPreview', {
@@ -132,27 +145,29 @@ export function ArticleIdentityEditor({
             {t('articles.rename.saveContentFirst')}
           </Text>
         ) : null}
-        {error ? (
+        {(error ?? fieldError) ? (
           <Text className={styles.error} role='alert'>
-            {error}
+            {error ?? fieldError}
           </Text>
         ) : null}
-      </div>
-      <div className={styles.actions}>
-        <Button
-          appearance='outlined'
-          disabled={mutation.isPending}
-          onClick={onClose}
-        >
-          {t('articles.actions.cancel')}
-        </Button>
-        <Button
-          disabled={mutation.isPending || contentDirty}
-          onClick={() => void save()}
-        >
-          {t('articles.rename.save')}
-        </Button>
-      </div>
+        <div className={styles.actions}>
+          <Button
+            appearance='outlined'
+            type='button'
+            disabled={mutation.isPending}
+            onClick={onClose}
+          >
+            {t('articles.actions.cancel')}
+          </Button>
+          <Button
+            type='submit'
+            disabled={mutation.isPending || contentDirty}
+            variant='default'
+          >
+            {t('articles.rename.save')}
+          </Button>
+        </div>
+      </form>
     </Dialog>
   )
 }

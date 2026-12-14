@@ -42,6 +42,7 @@ export function ArticleOwnerEditor({
   }
   return (
     <Dialog
+      dismissible={!mutation.isPending}
       open={open}
       onClose={onClose}
       title={t('articles.owner.title')}
@@ -73,7 +74,11 @@ export function ArticleOwnerEditor({
         }}
       />
       <div className={styles.actions}>
-        <Button appearance='outlined' onClick={onClose}>
+        <Button
+          appearance='outlined'
+          disabled={mutation.isPending}
+          onClick={onClose}
+        >
           {t('articles.actions.cancel')}
         </Button>
         <Button

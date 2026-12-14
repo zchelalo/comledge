@@ -1,28 +1,13 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
 import clsx from 'clsx'
-import { format } from 'date-fns'
-import { enUS, es } from 'date-fns/locale'
-import {
-  ChevronLeft,
-  ChevronRight,
-  ListFilter,
-  Pencil,
-  Power,
-  PowerOff,
-  Search,
-  UserCheck,
-  UserPlus,
-  UserX,
-} from 'lucide-react'
+import { ListFilter, Search, UserCheck, UserPlus, UserX } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
 import { Text } from '@/components/atoms/text'
-import { Dialog } from '@/components/molecules/dialog'
 import { PageHeader } from '@/components/molecules/page-header'
-import { RowActionsMenu } from '@/components/molecules/row-actions-menu'
 import { DataTable } from '@/components/organisms/data-table'
 import { Namespace } from '@/i18n/namespace'
 import { useCurrentUserQuery } from '@/modules/user/application/current-user'
@@ -32,6 +17,9 @@ import {
   useUsersQuery,
 } from '@/modules/user/application/users'
 import type { User } from '@/modules/user/domain/types'
+import { buildUserColumns } from '@/modules/user/presentation/pages/users-page/user-columns'
+import { UserPageDialogs } from '@/modules/user/presentation/pages/users-page/user-dialogs'
+import { UserPagination } from '@/modules/user/presentation/pages/users-page/user-pagination'
 import styles from '@/modules/user/presentation/pages/users-page/users-page.module.css'
 import { userErrorMessageKey } from '@/modules/user/presentation/utils/user-errors'
 import { toast } from '@/shared/utils/toast'
@@ -90,89 +78,17 @@ export function UsersPage() {
   }, [limit, navigate, search, searchParams.q, status])
 
   const columns = useMemo<Array<ColumnDef<User, unknown>>>(
-    () => [
-      {
-        accessorKey: 'display_name',
-        cell: ({ row }) => (
-          <div className={styles.identity}>
-            <Text typographyWeight='medium'>
-              {row.original.display_name || row.original.email}
-            </Text>
-            <Text className={styles.mobileEmail} typographySize='small'>
-              {row.original.email}
-            </Text>
-          </div>
-        ),
-        header: t('table.name'),
-      },
-      {
-        accessorKey: 'email',
-        cell: ({ getValue }) => <Text>{String(getValue())}</Text>,
-        header: t('table.email'),
-      },
-      {
-        accessorKey: 'created_at',
-        cell: ({ getValue }) => (
-          <Text className={styles.muted}>
-            {format(new Date(String(getValue())), 'PP', {
-              locale: i18n.language.startsWith('es') ? es : enUS,
-            })}
-          </Text>
-        ),
-        header: t('table.created'),
-      },
-      {
-        id: 'status',
-        cell: () => (
-          <Text className={styles.muted}>{t(`state.${status}`)}</Text>
-        ),
-        header: t('table.status'),
-      },
-      {
-        id: 'actions',
-        cell: ({ row }) => (
-          <RowActionsMenu
-            label={t('actions.open', { name: row.original.display_name })}
-          >
-            <button
-              type='button'
-              role='menuitem'
-              onClick={() =>
-                void navigate({
-                  params: { userId: row.original.id },
-                  to: '/users/$userId',
-                })
-              }
-            >
-              <Pencil /> {t('actions.edit')}
-            </button>
-            {status === 'active' && row.original.id !== currentUser.data?.id ? (
-              <button
-                type='button'
-                role='menuitem'
-                onClick={() =>
-                  setPendingAction({ type: 'deactivate', user: row.original })
-                }
-              >
-                <PowerOff /> {t('actions.deactivate')}
-              </button>
-            ) : null}
-            {status === 'inactive' ? (
-              <button
-                type='button'
-                role='menuitem'
-                onClick={() =>
-                  setPendingAction({ type: 'restore', user: row.original })
-                }
-              >
-                <Power /> {t('actions.restore')}
-              </button>
-            ) : null}
-          </RowActionsMenu>
-        ),
-        header: '',
-      },
-    ],
+    () =>
+      buildUserColumns({
+        currentUserId: currentUser.data?.id,
+        language: i18n.language,
+        onDeactivate: (user) => setPendingAction({ type: 'deactivate', user }),
+        onEdit: (id) =>
+          void navigate({ params: { userId: id }, to: '/users/$userId' }),
+        onRestore: (user) => setPendingAction({ type: 'restore', user }),
+        status,
+        t,
+      }),
     [currentUser.data?.id, i18n.language, navigate, status, t],
   )
 
@@ -316,104 +232,49 @@ export function UsersPage() {
             />
           </div>
         )}
-        <footer className={styles.pagination}>
-          <div className={styles.pageSizeControl}>
-            <label htmlFor='users-page-limit'>{t('list.pageSizeLabel')}</label>
-            <InputText
-              id='users-page-limit'
-              type='number'
-              min={1}
-              max={100}
-              value={pageLimit}
-              onChange={(event) => setPageLimit(event.target.value)}
-              onBlur={applyPageLimit}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.currentTarget.blur()
-              }}
-              aria-label={t('list.pageSizeLabel')}
-            />
-          </div>
-          <div>
-            <Button
-              className={styles.paginationButton}
-              appearance='outlined'
-              disabled={!users.data?.meta.prev_cursor}
-              aria-label={t('actions.previous')}
-              onClick={() =>
-                void navigate({
-                  search: {
-                    cursor: users.data?.meta.prev_cursor,
-                    limit,
-                    q: searchParams.q,
-                    status,
-                  },
-                  to: '/users',
-                })
-              }
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              className={styles.paginationButton}
-              appearance='outlined'
-              disabled={!users.data?.meta.next_cursor}
-              aria-label={t('actions.next')}
-              onClick={() =>
-                void navigate({
-                  search: {
-                    cursor: users.data?.meta.next_cursor,
-                    limit,
-                    q: searchParams.q,
-                    status,
-                  },
-                  to: '/users',
-                })
-              }
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-        </footer>
+        <UserPagination
+          limit={limit}
+          nextCursor={users.data?.meta.nextCursor}
+          onApplyPageLimit={applyPageLimit}
+          onNext={() =>
+            void navigate({
+              search: {
+                cursor: users.data?.meta.nextCursor,
+                limit,
+                q: searchParams.q,
+                status,
+              },
+              to: '/users',
+            })
+          }
+          onPageLimitChange={setPageLimit}
+          onPrevious={() =>
+            void navigate({
+              search: {
+                cursor: users.data?.meta.prevCursor,
+                limit,
+                q: searchParams.q,
+                status,
+              },
+              to: '/users',
+            })
+          }
+          pageLimit={pageLimit}
+          previousCursor={users.data?.meta.prevCursor}
+          t={t}
+        />
       </section>
-      <Dialog
-        open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        title={t('list.filtersTitle')}
-        description={t(
-          status === 'active' ? 'list.showingActive' : 'list.showingInactive',
-        )}
-      >
-        <div className={styles.filterDialog}>{renderStatusSwitch()}</div>
-      </Dialog>
-      <Dialog
-        open={Boolean(pendingAction)}
-        onClose={() => setPendingAction(undefined)}
-        title={t(`confirm.${pendingAction?.type ?? 'deactivate'}.title`)}
-        description={t(
-          `confirm.${pendingAction?.type ?? 'deactivate'}.description`,
-          {
-            name: pendingAction?.user.display_name || pendingAction?.user.email,
-          },
-        )}
-      >
-        <div className={styles.dialogActions}>
-          <Button
-            appearance='outlined'
-            onClick={() => setPendingAction(undefined)}
-          >
-            {t('actions.cancel')}
-          </Button>
-          <Button
-            variant={
-              pendingAction?.type === 'deactivate' ? 'danger' : 'default'
-            }
-            disabled={deactivate.isPending || restore.isPending}
-            onClick={() => void confirmAction()}
-          >
-            {t(`actions.${pendingAction?.type ?? 'deactivate'}`)}
-          </Button>
-        </div>
-      </Dialog>
+      <UserPageDialogs
+        filtersOpen={filtersOpen}
+        onCloseConfirm={() => setPendingAction(undefined)}
+        onCloseFilters={() => setFiltersOpen(false)}
+        onConfirm={confirmAction}
+        pending={deactivate.isPending || restore.isPending}
+        pendingAction={pendingAction}
+        status={status}
+        statusSwitch={renderStatusSwitch()}
+        t={t}
+      />
     </main>
   )
 }

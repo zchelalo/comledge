@@ -17,7 +17,7 @@ import type { SectionInput } from '@/modules/article/domain/types'
 import styles from './section-form.module.css'
 
 const schema = z.object({
-  parent_id: z.string().nullable(),
+  parentId: z.string().nullable(),
   name: z.string().trim().min(1).max(100),
   slug: z
     .string()
@@ -27,15 +27,15 @@ const schema = z.object({
     .refine((value) => value.toLowerCase() !== 'new')
     .refine((value) => !/[/?#]/.test(value)),
   description: z.string().trim(),
-  sort_order: z.number().int(),
+  sortOrder: z.number().int(),
 })
 
 const empty: SectionInput = {
-  parent_id: null,
+  parentId: null,
   name: '',
   slug: '',
   description: '',
-  sort_order: 0,
+  sortOrder: 0,
 }
 
 export function SectionForm({
@@ -61,7 +61,7 @@ export function SectionForm({
     resolver: zodResolver(schema),
   })
   const sections = useSectionSelectOptions()
-  const currentParentId = defaultValues.parent_id ?? ''
+  const currentParentId = defaultValues.parentId ?? ''
   const currentParent = useSectionDetailQuery(currentParentId)
 
   useEffect(() => form.reset(defaultValues), [defaultValues, form])
@@ -93,7 +93,7 @@ export function SectionForm({
     t,
   ])
 
-  const parentId = form.watch('parent_id') ?? ''
+  const parentId = form.watch('parentId') ?? ''
   const selectedParentLabel =
     sections.labelFor(parentId) ??
     (parentId === currentParentId ? currentParent.data?.name : undefined) ??
@@ -134,8 +134,8 @@ export function SectionForm({
         <InputText
           id={`${formId}-sort-order`}
           type='number'
-          error={Boolean(form.formState.errors.sort_order)}
-          {...form.register('sort_order', { valueAsNumber: true })}
+          error={Boolean(form.formState.errors.sortOrder)}
+          {...form.register('sortOrder', { valueAsNumber: true })}
         />
       </div>
       <div className={styles.field}>
@@ -164,7 +164,7 @@ export function SectionForm({
           retryLabel={t('articles.select.retry')}
           value={parentId}
           onChange={(value) =>
-            form.setValue('parent_id', value || null, {
+            form.setValue('parentId', value || null, {
               shouldDirty: true,
               shouldValidate: true,
             })

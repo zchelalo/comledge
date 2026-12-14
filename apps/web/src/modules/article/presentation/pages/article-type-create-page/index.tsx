@@ -6,44 +6,26 @@ import { Button } from '@/components/atoms/button'
 import { Title } from '@/components/atoms/title'
 import { PageHeader } from '@/components/molecules/page-header'
 import { Namespace } from '@/i18n/namespace'
-import { articleApi } from '@/modules/article/adapters/http'
-import { useCreateArticleTypeMutation } from '@/modules/article/application/catalogs'
+import {
+  useCreateArticleTypeMutation,
+  useSaveCatalogACLPermissions,
+} from '@/modules/article/application/catalogs'
 import type { ArticleTypeInput } from '@/modules/article/domain/types'
 import { ArticleTypeForm } from '@/modules/article/presentation/components/article-type-form'
 import {
-  type CatalogACLDraft,
   CatalogACLEditor,
   emptyCatalogACLDraft,
 } from '@/modules/article/presentation/components/catalog-acl-editor'
+import { buildCatalogACLBatches } from '@/modules/article/presentation/utils/catalog-acl-save'
 import { catalogErrorMessageKey } from '@/modules/article/presentation/utils/catalog-errors'
 import { toast } from '@/shared/utils/toast'
 import styles from './article-type-create-page.module.css'
-
-async function saveDraft(id: string, draft: CatalogACLDraft) {
-  for (const principalKind of ['users', 'roles'] as const) {
-    for (const [principalId, effects] of Object.entries(draft[principalKind])) {
-      const grants = Object.entries(effects)
-        .filter((entry): entry is [string, 'allow' | 'deny'] =>
-          Boolean(entry[1]),
-        )
-        .map(([permission_id, effect]) => ({ permission_id, effect }))
-      for (let index = 0; index < grants.length; index += 32) {
-        await articleApi.setCatalogPermissions(
-          'article-types',
-          id,
-          principalKind,
-          principalId,
-          grants.slice(index, index + 32),
-        )
-      }
-    }
-  }
-}
 
 export function ArticleTypeCreatePage() {
   const { t } = useTranslation(Namespace.Article)
   const navigate = useNavigate()
   const create = useCreateArticleTypeMutation()
+  const saveACL = useSaveCatalogACLPermissions('article-types')
   const [draft, setDraft] = useState(emptyCatalogACLDraft)
   const [submitting, setSubmitting] = useState(false)
   const back = () =>
@@ -56,7 +38,10 @@ export function ArticleTypeCreatePage() {
     setSubmitting(true)
     try {
       created = await create.mutateAsync(input)
-      await saveDraft(created.id, draft)
+      const batches = buildCatalogACLBatches(draft)
+      if (batches.length > 0) {
+        await saveACL.mutateAsync({ batches, id: created.id })
+      }
       toast.success(t('articleTypes.feedback.created'))
       void navigate({
         params: { typeKey: created.key },

@@ -1,12 +1,10 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { ArrowLeft, KeyRound, Power, PowerOff } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
-import { InputText } from '@/components/atoms/input-text'
 import { Text } from '@/components/atoms/text'
 import { Title } from '@/components/atoms/title'
-import { Dialog } from '@/components/molecules/dialog'
 import { PageHeader } from '@/components/molecules/page-header'
 import { Namespace } from '@/i18n/namespace'
 import { useCapabilitiesQuery } from '@/modules/user/application/capabilities'
@@ -30,6 +28,7 @@ import { AccessEditor } from '@/modules/user/presentation/components/access-edit
 import { GeneratedPasswordDialog } from '@/modules/user/presentation/components/generated-password-dialog'
 import { UserProfileForm } from '@/modules/user/presentation/components/user-profile-form'
 import styles from '@/modules/user/presentation/pages/user-edit-page/user-edit-page.module.css'
+import { UserSecuritySection } from '@/modules/user/presentation/pages/user-edit-page/user-security-section'
 import { userErrorMessageKey } from '@/modules/user/presentation/utils/user-errors'
 import { toast } from '@/shared/utils/toast'
 
@@ -60,14 +59,14 @@ export function UserEditPage() {
   const [generatedPassword, setGeneratedPassword] = useState<string>()
 
   useEffect(() => {
-    setRoleIds(new Set(assignedRoles.data?.map((role) => role.role_id) ?? []))
+    setRoleIds(new Set(assignedRoles.data?.map((role) => role.roleId) ?? []))
   }, [assignedRoles.data])
 
   useEffect(() => {
     setPermissionEffects(
       Object.fromEntries(
         assignedPermissions.data?.map((permission) => [
-          permission.permission_id,
+          permission.permissionId,
           permission.effect,
         ]) ?? [],
       ),
@@ -78,10 +77,10 @@ export function UserEditPage() {
     if (!user.data) return undefined
     return {
       email: user.data.email,
-      first_last_name: user.data.first_last_name,
-      first_name: user.data.first_name,
-      second_last_name: user.data.second_last_name,
-      second_name: user.data.second_name,
+      firstLastName: user.data.firstLastName,
+      firstName: user.data.firstName,
+      secondLastName: user.data.secondLastName,
+      secondName: user.data.secondName,
     }
   }, [user.data])
 
@@ -183,7 +182,7 @@ export function UserEditPage() {
   }
 
   const detail = user.data
-  const inactive = Boolean(detail.deleted_at)
+  const inactive = Boolean(detail.deletedAt)
   const ownUser = currentUser.data?.id === userId
   const actionPending =
     deactivate.isPending || restore.isPending || rotate.isPending
@@ -208,7 +207,7 @@ export function UserEditPage() {
         <ArrowLeft /> {t('actions.backToUsers')}
       </button>
       <PageHeader
-        title={detail.display_name || detail.email}
+        title={detail.displayName || detail.email}
         description={t('edit.description', { email: detail.email })}
       />
       <div className={styles.sections}>
@@ -243,82 +242,23 @@ export function UserEditPage() {
             }
           />
         </section>
-        <section className={styles.dangerZone}>
-          <div className={styles.sectionHeading}>
-            <Title variant='h2' typographySize='large'>
-              {t('security.title')}
-            </Title>
-            <Text>{t('security.description')}</Text>
-          </div>
-          <div className={styles.securityActions}>
-            {!ownUser ? (
-              <Button
-                appearance='outlined'
-                onClick={() => setConfirmAction('rotate')}
-              >
-                <KeyRound /> {t('actions.rotatePassword')}
-              </Button>
-            ) : null}
-            {!ownUser ? (
-              <Button
-                variant={inactive ? 'success' : 'danger'}
-                appearance='outlined'
-                onClick={() =>
-                  setConfirmAction(inactive ? 'restore' : 'deactivate')
-                }
-              >
-                {inactive ? <Power /> : <PowerOff />}
-                {t(inactive ? 'actions.restore' : 'actions.deactivate')}
-              </Button>
-            ) : null}
-          </div>
-        </section>
+        <UserSecuritySection
+          actionPending={actionPending}
+          confirmAction={confirmAction}
+          confirmationEmail={confirmationEmail}
+          email={detail.email}
+          inactive={inactive}
+          name={detail.displayName}
+          ownUser={ownUser}
+          onCancel={() => {
+            setConfirmAction(undefined)
+            setConfirmationEmail('')
+          }}
+          onConfirm={runConfirmedAction}
+          onConfirmationEmailChange={setConfirmationEmail}
+          onRequestAction={setConfirmAction}
+        />
       </div>
-      <Dialog
-        open={Boolean(confirmAction)}
-        onClose={() => {
-          setConfirmAction(undefined)
-          setConfirmationEmail('')
-        }}
-        title={t(`confirm.${confirmAction ?? 'deactivate'}.title`)}
-        description={t(`confirm.${confirmAction ?? 'deactivate'}.description`, {
-          name: detail.display_name || detail.email,
-        })}
-      >
-        {confirmAction === 'rotate' ? (
-          <div className={styles.confirmEmail}>
-            <Text>{t('confirm.rotate.emailPrompt')}</Text>
-            <InputText
-              value={confirmationEmail}
-              onChange={(event) => setConfirmationEmail(event.target.value)}
-              placeholder={detail.email}
-              aria-label={t('confirm.rotate.emailLabel')}
-            />
-          </div>
-        ) : null}
-        <div className={styles.dialogActions}>
-          <Button
-            appearance='outlined'
-            onClick={() => setConfirmAction(undefined)}
-          >
-            {t('actions.cancel')}
-          </Button>
-          <Button
-            variant={confirmAction === 'deactivate' ? 'danger' : 'default'}
-            disabled={
-              actionPending ||
-              (confirmAction === 'rotate' && confirmationEmail !== detail.email)
-            }
-            onClick={() => void runConfirmedAction()}
-          >
-            {t(
-              confirmAction === 'rotate'
-                ? 'actions.rotatePassword'
-                : `actions.${confirmAction ?? 'deactivate'}`,
-            )}
-          </Button>
-        </div>
-      </Dialog>
       <GeneratedPasswordDialog
         password={generatedPassword}
         onClose={() => setGeneratedPassword(undefined)}

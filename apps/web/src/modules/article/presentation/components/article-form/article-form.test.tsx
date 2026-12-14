@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import type { SelectOption } from '@/components/molecules/select/types'
 import type { MarkdownParseResult } from '@/components/organisms/rich-text-editor'
+import { ArticleForm } from '@/modules/article/presentation/components/article-form'
 import {
-  ArticleForm,
-  type ArticleFormHandle,
   type ArticleSubmissionSnapshot,
   collectArticleFileIds,
   resolveArticleSubmission,
-} from '@/modules/article/presentation/components/article-form'
+} from '@/modules/article/presentation/components/article-form/document'
+import type { ArticleFormHandle } from '@/modules/article/presentation/components/article-form/types'
 import type { PreparedMarkdownImport } from '@/modules/article/presentation/utils/markdown-import'
 import type { SelectOptionsController } from '@/shared/ui/use-select-options'
 
@@ -48,7 +48,7 @@ const queryState = vi.hoisted(() => ({
   types: null as unknown as SelectOptionsController,
 }))
 
-vi.mock('@/modules/article/application/articles', () => ({
+vi.mock('@/modules/article/application/article-options', () => ({
   useArticleSectionSelectOptions: () => queryState.sections,
   useCreatableArticleLevelSelectOptions: () => queryState.levels,
   useCreatableArticleTypeSelectOptions: () => queryState.types,

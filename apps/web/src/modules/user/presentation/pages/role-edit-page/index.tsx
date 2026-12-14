@@ -15,7 +15,7 @@ import {
   useRolePermissionMutation,
   useRolePermissionsQuery,
   useUpdateRoleMutation,
-} from '@/modules/user/application/users'
+} from '@/modules/user/application/roles'
 import type { PermissionEffect, RoleInput } from '@/modules/user/domain/types'
 import { RoleForm } from '@/modules/user/presentation/components/role-form'
 import { RolePermissionEditor } from '@/modules/user/presentation/components/role-permission-editor'
@@ -43,7 +43,7 @@ export function RoleEditPage() {
     () =>
       setEffects(
         Object.fromEntries(
-          permissions.data?.map((item) => [item.permission_id, item.effect]) ??
+          permissions.data?.map((item) => [item.permissionId, item.effect]) ??
             [],
         ),
       ),
@@ -176,6 +176,7 @@ export function RoleEditPage() {
         </section>
       </div>
       <Dialog
+        dismissible={!remove.isPending}
         open={confirm}
         onClose={() => {
           setConfirm(false)
@@ -198,6 +199,7 @@ export function RoleEditPage() {
         <div className={styles.dialogActions}>
           <Button
             appearance='outlined'
+            disabled={remove.isPending}
             onClick={() => {
               setConfirm(false)
               setConfirmationName('')

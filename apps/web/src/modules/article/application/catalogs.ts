@@ -4,10 +4,12 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { articleApi } from '@/modules/article/adapters/http'
+import type { CatalogListOptions } from '@/modules/article/adapters/http/types'
 import {
-  articleApi,
-  type CatalogListOptions,
-} from '@/modules/article/adapters/http'
+  articleOptionsQueryKey,
+  articlesQueryKey,
+} from '@/modules/article/application/articles'
 import type {
   ArticleLevelInput,
   ArticleTypeInput,
@@ -57,7 +59,15 @@ export function useArticleLevelQuery(keyOrId: string) {
 
 function useInvalidateCatalog(queryKey: readonly string[]) {
   const queryClient = useQueryClient()
-  return async () => queryClient.invalidateQueries({ queryKey })
+  return async () =>
+    Promise.all([
+      // Type and level labels also appear in the option catalogs, in article
+      // rows, and in the create flow, so invalidating the catalog list alone
+      // would leave stale labels in the UI.
+      queryClient.invalidateQueries({ queryKey }),
+      queryClient.invalidateQueries({ queryKey: articleOptionsQueryKey }),
+      queryClient.invalidateQueries({ queryKey: articlesQueryKey }),
+    ])
 }
 
 export function useCreateArticleTypeMutation() {
@@ -113,7 +123,7 @@ export function useDeleteArticleLevelMutation() {
 }
 
 const toCatalogUserOption = (user: CatalogUser) => ({
-  label: `${user.display_name} · ${user.email}`,
+  label: `${user.displayName} · ${user.email}`,
   value: user.id,
 })
 
@@ -125,7 +135,7 @@ export function useCatalogUserSelectOptions(articleId?: string) {
         signal,
         articleId,
       )
-      return { items: page.users, nextCursor: page.meta.next_cursor }
+      return { items: page.users, nextCursor: page.meta.nextCursor }
     },
     queryKey: ['article', 'acl-users', 'select', articleId ?? 'all'] as const,
     toOption: toCatalogUserOption,
@@ -176,6 +186,47 @@ export function useCatalogACLQuery(kind: CatalogKind, id: string) {
   })
 }
 
+export type CatalogPermissionBatch = {
+  grants: Array<{ permissionId: string; effect: PermissionEffect }>
+  principalId: string
+  principalKind: 'users' | 'roles'
+}
+
+// Saving the initial access of a catalog that was just created writes several
+// batches. The invalidation runs once when the attempt settles, so a failed
+// batch does not leave the option catalogs on a stale snapshot.
+export function useSaveCatalogACLPermissions(
+  kind: 'article-types' | 'article-levels',
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (variables: {
+      batches: CatalogPermissionBatch[]
+      id: string
+    }) => {
+      for (const batch of variables.batches) {
+        for (let index = 0; index < batch.grants.length; index += 32) {
+          await articleApi.setCatalogPermissions(
+            kind,
+            variables.id,
+            batch.principalKind,
+            batch.principalId,
+            batch.grants.slice(index, index + 32),
+          )
+        }
+      }
+    },
+    onSettled: async (_data, _error, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: [...catalogACLQueryKey, kind, variables.id],
+        }),
+        queryClient.invalidateQueries({ queryKey: articleOptionsQueryKey }),
+      ])
+    },
+  })
+}
+
 export function useCatalogPermissionMutation(kind: CatalogKind, id: string) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -206,9 +257,15 @@ export function useCatalogPermissionMutation(kind: CatalogKind, id: string) {
             permissionId,
             effect,
           ),
-    onSuccess: async () =>
-      queryClient.invalidateQueries({
-        queryKey: [...catalogACLQueryKey, kind, id],
-      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: [...catalogACLQueryKey, kind, id],
+        }),
+        // Catalog ACLs decide which types and levels the create flow may offer,
+        // so the create option catalogs must be recomputed as well.
+        queryClient.invalidateQueries({ queryKey: articleOptionsQueryKey }),
+      ])
+    },
   })
 }

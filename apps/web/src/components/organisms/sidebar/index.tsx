@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import clsx from 'clsx'
 import type { LucideIcon } from 'lucide-react'
 import {
@@ -15,17 +15,21 @@ import {
 } from 'lucide-react'
 import { type MouseEvent, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isNavigationItemActive } from '@/app/navigation'
 import { Button } from '@/components/atoms/button'
 import { Text } from '@/components/atoms/text'
 import styles from '@/components/organisms/sidebar/sidebar.module.css'
-import { useShellOverlay } from '@/components/templates/dashboard-layout/shell-overlay'
+import stylesDesktop from '@/components/organisms/sidebar/sidebar-desktop.module.css'
+import stylesMobile from '@/components/organisms/sidebar/sidebar-mobile.module.css'
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
 import { useVisualViewport } from '@/hooks/use-visual-viewport'
 import { Namespace } from '@/i18n/namespace'
-import { useSignOutMutation } from '@/modules/auth/application/session'
 
-export type SidebarNavItem = { icon?: LucideIcon; label: string; to: string }
+export type SidebarNavItem = {
+  active?: boolean
+  icon?: LucideIcon
+  label: string
+  to: string
+}
 export type SidebarNavGroup = {
   items: readonly SidebarNavItem[]
   label: string
@@ -33,43 +37,41 @@ export type SidebarNavGroup = {
 
 type Props = {
   collapsed: boolean
+  mobileOpen: boolean
   navigationGroups: readonly SidebarNavGroup[]
+  onCloseDrawer: () => void
+  onNavigate: () => void
+  onOpenDrawer: () => void
+  onSignOut: () => void
   onToggle: () => void
   onToggleLanguage: () => void
   onToggleTheme: () => void
+  profileActive: boolean
   sectionsTrigger?: ReactNode
+  signOutPending: boolean
   theme: 'light' | 'dark'
 }
 
 export function Sidebar({
   collapsed,
+  mobileOpen,
   navigationGroups,
+  onCloseDrawer,
+  onNavigate,
+  onOpenDrawer,
+  onSignOut,
   onToggle,
   onToggleLanguage,
   onToggleTheme,
+  profileActive,
   sectionsTrigger,
+  signOutPending,
   theme,
 }: Props) {
   const { t } = useTranslation(Namespace.Common)
-  const {
-    active,
-    close,
-    closeForNavigation,
-    open: openDrawer,
-  } = useShellOverlay()
   const viewport = useVisualViewport()
-  const mobileOpen = active === 'app'
   const [isAnimating, setIsAnimating] = useState(false)
   const prefersReducedMotion = usePrefersReducedMotion()
-  const pathname = useRouterState({
-    select: (state) => state.location.pathname,
-  })
-  const navigate = useNavigate()
-  const signOut = useSignOutMutation()
-  const handleSignOut = async () => {
-    await signOut.mutateAsync()
-    await navigate({ to: '/sign-in' })
-  }
 
   // A modified or non-primary click opens another tab/window, so the current
   // page must keep its drawer, focus and scroll.
@@ -86,17 +88,14 @@ export function Sidebar({
     }
     const target = event.currentTarget.getAttribute('target')
     if (target && target !== '_self') return
-    closeForNavigation()
+    onNavigate()
   }
 
   const renderUtilityButtons = () => (
     <div className={styles.utilities}>
       <Link
         to='/profile'
-        className={clsx(
-          styles.utilityLink,
-          pathname === '/profile' && styles.isActive,
-        )}
+        className={clsx(styles.utilityLink, profileActive && styles.isActive)}
         aria-label={t('profile')}
         onClick={handleNavigationClick}
       >
@@ -117,8 +116,8 @@ export function Sidebar({
       </Button>
       <Button
         variant='ghost'
-        disabled={signOut.isPending}
-        onClick={() => void handleSignOut()}
+        disabled={signOutPending}
+        onClick={onSignOut}
         aria-label={t('signOut')}
       >
         <LogOut />
@@ -145,10 +144,7 @@ export function Sidebar({
               <Link
                 key={item.to}
                 to={item.to}
-                className={clsx(
-                  styles.navLink,
-                  isNavigationItemActive(pathname, item.to) && styles.isActive,
-                )}
+                className={clsx(styles.navLink, item.active && styles.isActive)}
                 aria-label={item.label}
                 onClick={handleNavigationClick}
               >
@@ -165,10 +161,10 @@ export function Sidebar({
     <>
       <aside
         className={clsx(
-          styles.desktop,
-          collapsed && styles.isCollapsed,
+          stylesDesktop.desktop,
           isAnimating && styles.isAnimating,
         )}
+        data-sidebar-collapsed={collapsed ? '' : undefined}
         onTransitionEnd={(event) => {
           if (
             event.target === event.currentTarget &&
@@ -178,7 +174,7 @@ export function Sidebar({
           }
         }}
       >
-        <div className={styles.header}>
+        <div className={stylesDesktop.header}>
           <span className={styles.brandDot} aria-hidden='true' />
           <strong className={styles.brandName}>{t('appName')}</strong>
         </div>
@@ -186,7 +182,7 @@ export function Sidebar({
         {renderUtilityButtons()}
         <button
           type='button'
-          className={styles.collapseButton}
+          className={stylesDesktop.collapseButton}
           onClick={() => {
             if (!prefersReducedMotion) setIsAnimating(true)
             onToggle()
@@ -196,17 +192,17 @@ export function Sidebar({
           {collapsed ? <ChevronRight /> : <ChevronLeft />}
         </button>
       </aside>
-      <header className={styles.mobileHeader}>
-        <div className={styles.mobileBrand}>
+      <header className={stylesMobile.mobileHeader}>
+        <div className={stylesMobile.mobileBrand}>
           <span className={styles.brandDot} aria-hidden='true' />
           <strong className={styles.brandName}>{t('appName')}</strong>
         </div>
-        <div className={styles.mobileActions}>
+        <div className={stylesMobile.mobileActions}>
           {sectionsTrigger}
           <button
             type='button'
             data-shell-trigger='app'
-            onClick={() => openDrawer('app')}
+            onClick={onOpenDrawer}
             aria-label={t('openMenu')}
           >
             <Menu />
@@ -215,21 +211,21 @@ export function Sidebar({
       </header>
       {mobileOpen ? (
         <div
-          className={styles.overlay}
+          className={stylesMobile.overlay}
           style={{ height: viewport.height, top: viewport.top }}
         >
           <button
             type='button'
-            className={styles.backdrop}
-            onClick={close}
+            className={stylesMobile.backdrop}
+            onClick={onCloseDrawer}
             aria-label={t('closeMenu')}
           />
-          <aside data-shell-drawer='app' className={styles.mobile}>
+          <aside data-shell-drawer='app' className={stylesMobile.mobile}>
             <button
               type='button'
-              className={styles.mobileClose}
+              className={stylesMobile.mobileClose}
               data-drawer-close='app'
-              onClick={close}
+              onClick={onCloseDrawer}
               aria-label={t('closeMenu')}
             >
               <X />

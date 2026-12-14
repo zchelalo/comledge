@@ -36,11 +36,11 @@ export function SectionEditPage() {
     () =>
       section.data
         ? {
-            parent_id: section.data.parent_id ?? null,
+            parentId: section.data.parentId ?? null,
             name: section.data.name,
             slug: section.data.slug,
             description: section.data.description,
-            sort_order: section.data.sort_order,
+            sortOrder: section.data.sortOrder,
           }
         : undefined,
     [section.data],
@@ -140,6 +140,7 @@ export function SectionEditPage() {
         </section>
       </div>
       <Dialog
+        dismissible={!remove.isPending}
         open={confirm}
         onClose={() => {
           setConfirm(false)
@@ -162,6 +163,7 @@ export function SectionEditPage() {
         <div className={styles.dialogActions}>
           <Button
             appearance='outlined'
+            disabled={remove.isPending}
             onClick={() => {
               setConfirm(false)
               setConfirmationName('')

@@ -1,5 +1,7 @@
 import type { JSONContent } from '@tiptap/react'
 import type { MarkdownParseResult } from '@/components/organisms/rich-text-editor'
+import { getAppLanguage } from '@/i18n'
+import { formatFileSize } from '@/modules/article/presentation/utils/attachments'
 
 export const markdownImportMaxBytes = 2 * 1024 * 1024
 
@@ -60,9 +62,7 @@ export function slugFromFilename(filename: string): string {
 }
 
 export function formatBytes(bytes: number): string {
-  const megabytes = bytes / (1024 * 1024)
-  const value = Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)
-  return `${value} MB`
+  return formatFileSize(bytes, getAppLanguage())
 }
 
 export function extractLeadingTitle(json: JSONContent): {

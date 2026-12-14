@@ -86,7 +86,7 @@ export function ArticleTypesPage() {
         ),
       },
       {
-        accessorKey: 'created_at',
+        accessorKey: 'createdAt',
         header: t('articleTypes.table.created'),
         cell: ({ getValue }) => (
           <Text className={styles.muted}>
@@ -222,12 +222,12 @@ export function ArticleTypesPage() {
             <Button
               appearance='outlined'
               aria-label={t('articleTypes.actions.previous')}
-              disabled={!query.data?.meta.prev_cursor}
+              disabled={!query.data?.meta.prevCursor}
               onClick={() =>
                 void navigate({
                   to: '/article-types',
                   search: {
-                    cursor: query.data?.meta.prev_cursor,
+                    cursor: query.data?.meta.prevCursor,
                     limit,
                     q: params.q,
                   },
@@ -239,12 +239,12 @@ export function ArticleTypesPage() {
             <Button
               appearance='outlined'
               aria-label={t('articleTypes.actions.next')}
-              disabled={!query.data?.meta.next_cursor}
+              disabled={!query.data?.meta.nextCursor}
               onClick={() =>
                 void navigate({
                   to: '/article-types',
                   search: {
-                    cursor: query.data?.meta.next_cursor,
+                    cursor: query.data?.meta.nextCursor,
                     limit,
                     q: params.q,
                   },
@@ -257,6 +257,7 @@ export function ArticleTypesPage() {
         </footer>
       </section>
       <Dialog
+        dismissible={!remove.isPending}
         open={Boolean(pending)}
         onClose={() => setPending(undefined)}
         title={t('articleTypes.confirm.delete.title')}
@@ -265,7 +266,11 @@ export function ArticleTypesPage() {
         })}
       >
         <div className={styles.dialogActions}>
-          <Button appearance='outlined' onClick={() => setPending(undefined)}>
+          <Button
+            appearance='outlined'
+            disabled={remove.isPending}
+            onClick={() => setPending(undefined)}
+          >
             {t('articleTypes.actions.cancel')}
           </Button>
           <Button

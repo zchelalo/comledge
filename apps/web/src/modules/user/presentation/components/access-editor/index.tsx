@@ -12,7 +12,7 @@ import { Namespace } from '@/i18n/namespace'
 import {
   usePermissionCatalogQuery,
   useRoleCatalogQuery,
-} from '@/modules/user/application/users'
+} from '@/modules/user/application/roles'
 import { Capability } from '@/modules/user/domain/capabilities'
 import type { PermissionEffect } from '@/modules/user/domain/types'
 import styles from '@/modules/user/presentation/components/access-editor/access-editor.module.css'
@@ -160,10 +160,10 @@ export function AccessEditor({
         </div>
         <CatalogPagination
           ariaLabel={t('access.rolesPagination')}
-          nextCursor={roles.data?.meta.next_cursor}
-          previousCursor={roles.data?.meta.prev_cursor}
-          onNext={() => setRoleCursor(roles.data?.meta.next_cursor)}
-          onPrevious={() => setRoleCursor(roles.data?.meta.prev_cursor)}
+          nextCursor={roles.data?.meta.nextCursor}
+          previousCursor={roles.data?.meta.prevCursor}
+          onNext={() => setRoleCursor(roles.data?.meta.nextCursor)}
+          onPrevious={() => setRoleCursor(roles.data?.meta.prevCursor)}
           previousLabel={t('actions.previous')}
           nextLabel={t('actions.next')}
         />
@@ -235,11 +235,11 @@ export function AccessEditor({
         </div>
         <CatalogPagination
           ariaLabel={t('access.permissionsPagination')}
-          nextCursor={permissions.data?.meta.next_cursor}
-          previousCursor={permissions.data?.meta.prev_cursor}
-          onNext={() => setPermissionCursor(permissions.data?.meta.next_cursor)}
+          nextCursor={permissions.data?.meta.nextCursor}
+          previousCursor={permissions.data?.meta.prevCursor}
+          onNext={() => setPermissionCursor(permissions.data?.meta.nextCursor)}
           onPrevious={() =>
-            setPermissionCursor(permissions.data?.meta.prev_cursor)
+            setPermissionCursor(permissions.data?.meta.prevCursor)
           }
           previousLabel={t('actions.previous')}
           nextLabel={t('actions.next')}

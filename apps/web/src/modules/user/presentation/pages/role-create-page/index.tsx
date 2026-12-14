@@ -6,8 +6,10 @@ import { Button } from '@/components/atoms/button'
 import { Title } from '@/components/atoms/title'
 import { PageHeader } from '@/components/molecules/page-header'
 import { Namespace } from '@/i18n/namespace'
-import { userApi } from '@/modules/user/adapters/http'
-import { useCreateRoleMutation } from '@/modules/user/application/users'
+import {
+  setRolePermissions,
+  useCreateRoleMutation,
+} from '@/modules/user/application/roles'
 import type { PermissionEffect, RoleInput } from '@/modules/user/domain/types'
 import { RoleForm } from '@/modules/user/presentation/components/role-form'
 import { RolePermissionEditor } from '@/modules/user/presentation/components/role-permission-editor'
@@ -39,13 +41,8 @@ export function RoleCreatePage() {
         .filter((entry): entry is [string, PermissionEffect] =>
           Boolean(entry[1]),
         )
-        .map(([permission_id, effect]) => ({ permission_id, effect }))
-      for (let index = 0; index < grants.length; index += 32) {
-        await userApi.setRolePermissions(
-          role.id,
-          grants.slice(index, index + 32),
-        )
-      }
+        .map(([permissionId, effect]) => ({ permissionId, effect }))
+      await setRolePermissions(role.id, grants)
       void navigate({
         params: { roleKey: role.key },
         replace: true,

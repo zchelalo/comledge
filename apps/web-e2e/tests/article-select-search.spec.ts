@@ -123,7 +123,7 @@ test('article type select searches on the server and loads the next page', async
     page.getByRole('heading', { name: 'Crear artículo' }),
   ).toBeVisible()
 
-  await page.getByRole('button', { name: 'Tipo' }).click()
+  await page.getByRole('button', { name: 'Tipo', exact: true }).click()
   await expect(page.getByRole('option', { name: 'Type 20' })).toBeVisible()
   await expect(page.getByRole('option', { name: 'Zeta Type' })).toHaveCount(0)
 
@@ -146,7 +146,7 @@ test('article type select searches on the server and loads the next page', async
   await page.getByLabel('Buscar tipo').fill('Zeta')
   await searchRequest
   await page.getByRole('option', { name: 'Zeta Type' }).click()
-  await expect(page.getByRole('button', { name: 'Tipo' })).toContainText(
+  await expect(page.getByRole('button', { name: 'Tipo', exact: true })).toContainText(
     'Zeta Type',
   )
 })
@@ -462,9 +462,9 @@ test('allows creating with the contextually permitted type', async ({
     .getByRole('button', { name: 'Crear artículo' })
   await expect(submit).toBeDisabled()
 
-  await page.getByRole('button', { name: 'Tipo' }).click()
+  await page.getByRole('button', { name: 'Tipo', exact: true }).click()
   await page.getByRole('option', { name: 'Type 01' }).click()
-  await page.getByRole('button', { name: 'Nivel' }).click()
+  await page.getByRole('button', { name: 'Nivel', exact: true }).click()
   await page.getByRole('option', { name: 'Level 01' }).click()
   await expect(submit).toBeEnabled()
 })
@@ -483,7 +483,7 @@ test('keeps submit disabled when the chosen type has no permitted level', async 
   })
 
   await page.goto('/articles/new')
-  await page.getByRole('button', { name: 'Tipo' }).click()
+  await page.getByRole('button', { name: 'Tipo', exact: true }).click()
   await page.getByRole('option', { name: 'Type 01' }).click()
   await expect(
     page.locator('main').getByRole('button', { name: 'Crear artículo' }),
@@ -590,4 +590,34 @@ test('keeps the draft and does not redirect when availability drops to none', as
   await expect(page.getByText('Ya no tienes permiso para crear')).toBeVisible()
   await expect(page.locator('#article-title')).toHaveValue('Draft title')
   await expect(page).toHaveURL(/\/articles\/new$/)
+})
+
+test('an open select stays visible on ArrowUp and leaves Home and End to the search', async ({
+  page,
+}) => {
+  const types = Array.from({ length: 3 }, (_, index) => typeItem(index))
+  await mockShell(page)
+  await page.route('**/api/v1/article-options/types*', async (route) => {
+    await route.fulfill({
+      json: { data: { article_types: types }, meta: { page_size: 20 } },
+    })
+  })
+
+  await page.goto('/articles/new')
+  const trigger = page.getByRole('button', { name: 'Tipo', exact: true })
+  await trigger.click()
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await expect(page.getByRole('option', { name: 'Type 01' })).toBeVisible()
+
+  await trigger.focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await expect(page.getByRole('option', { name: 'Type 03' })).toBeFocused()
+
+  const search = page.getByLabel('Buscar tipo')
+  await search.fill('Type')
+  await search.press('Home')
+  await expect(search).toBeFocused()
+  await search.press('End')
+  await expect(search).toBeFocused()
 })

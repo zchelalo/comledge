@@ -38,45 +38,45 @@ const paragraphContent = {
 function makeDetail() {
   return {
     article: {
-      article_level_id: 'level',
-      article_type_id: 'type',
-      created_at: '2026-09-28T17:00:00Z',
-      created_by: 'user',
-      draft_version_id: 'draft',
+      articleLevelId: 'level',
+      articleTypeId: 'type',
+      createdAt: '2026-09-28T17:00:00Z',
+      createdBy: 'user',
+      draftVersionId: 'draft',
       id: 'article',
-      owner_id: 'user',
-      published_version_id: 'published',
-      section_id: 'section',
+      ownerId: 'user',
+      publishedVersionId: 'published',
+      sectionId: 'section',
       slug: 'getting-started',
-      sort_order: 0,
-      updated_at: '2026-09-28T18:36:07Z',
+      sortOrder: 0,
+      updatedAt: '2026-09-28T18:36:07Z',
     },
-    article_level: { id: 'level', key: 'internal', name: 'Internal' },
-    article_type: {
+    articleLevel: { id: 'level', key: 'internal', name: 'Internal' },
+    articleType: {
       id: 'type',
       key: 'guide',
       name: 'Guide',
-      owner_can_edit: true,
-      owner_can_manage_permissions: true,
-      requires_publication: true,
+      ownerCanEdit: true,
+      ownerCanManagePermissions: true,
+      requiresPublication: true,
     },
     capabilities: ['article.edit', 'article.publish'],
     contributors: [],
-    owner: { display_name: 'admin@example.com', user_id: 'user' },
-    section_path: [{ id: 'section', name: 'Engineering', slug: 'engineering' }],
+    owner: { displayName: 'admin@example.com', userId: 'user' },
+    sectionPath: [{ id: 'section', name: 'Engineering', slug: 'engineering' }],
     version: {
       article_id: 'article',
-      content_json: paragraphContent,
-      content_text: 'test',
-      created_at: '2026-09-28T17:38:25Z',
-      created_by: 'user',
+      contentJson: paragraphContent,
+      contentText: 'test',
+      createdAt: '2026-09-28T17:38:25Z',
+      createdBy: 'user',
       id: 'draft',
-      last_updated_by: 'user',
+      lastUpdatedBy: 'user',
       revision: 1,
       status: 'draft',
       title: 'Updated',
-      updated_at: '2026-09-28T18:36:07Z',
-      version_number: 3,
+      updatedAt: '2026-09-28T18:36:07Z',
+      versionNumber: 3,
     },
   }
 }
@@ -95,8 +95,19 @@ vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ articleSlug: navState.slug }),
 }))
 
-vi.mock('@/modules/article/application/articles', () => ({
+vi.mock('@/modules/article/application/files', () => ({
+  getArticleFile: vi.fn(),
+  resolveArticleFileUrl: uploadState.resolve,
+  uploadArticleImage: uploadState.upload,
+}))
+
+vi.mock('@/modules/article/presentation/utils/download', () => ({
+  downloadArticle: vi.fn(),
   downloadArticleAttachment: vi.fn(),
+  downloadMarkdownArticle: vi.fn(),
+}))
+
+vi.mock('@/modules/article/application/articles', () => ({
   useArticleAttachmentsQuery: () => ({
     data: { pages: [] },
     fetchNextPage: vi.fn(),
@@ -123,10 +134,6 @@ vi.mock('@/modules/article/application/articles', () => ({
     isPending: false,
     mutateAsync: vi.fn(),
   }),
-  downloadArticle: vi.fn(),
-  downloadMarkdownArticle: vi.fn(),
-  resolveArticleImageUrl: uploadState.resolve,
-  uploadArticleImage: uploadState.upload,
   useArchiveArticleMutation: () => ({ mutateAsync: vi.fn() }),
   useArticleQuery: () => ({
     data: queryState.detail,
@@ -251,8 +258,8 @@ describe('ArticleDetailPage image publish flow', () => {
       const input = (variables as { input: Record<string, unknown> }).input
       const version = {
         article_id: 'article',
-        content_json: input.content_json,
-        content_text: input.content_text,
+        contentJson: input.contentJson,
+        contentText: input.contentText,
         id: 'draft',
         revision: 2,
         status: 'draft',
@@ -265,7 +272,7 @@ describe('ArticleDetailPage image publish flow', () => {
       } as typeof detail.version
       queryState.detail = detail
       return {
-        article: { draft_version_id: 'draft' },
+        article: { draftVersionId: 'draft' },
         version,
       }
     })
@@ -275,7 +282,7 @@ describe('ArticleDetailPage image publish flow', () => {
       const base = makeDetail()
       const detail = {
         ...base,
-        article: { ...base.article, draft_version_id: null },
+        article: { ...base.article, draftVersionId: null },
         version: {
           ...base.version,
           id: 'published',
@@ -283,8 +290,8 @@ describe('ArticleDetailPage image publish flow', () => {
           status: 'published',
           ...(input
             ? {
-                content_json: input.content_json,
-                content_text: input.content_text,
+                contentJson: input.contentJson,
+                contentText: input.contentText,
                 title: input.title,
               }
             : {}),
@@ -292,7 +299,7 @@ describe('ArticleDetailPage image publish flow', () => {
       }
       queryState.detail = detail
       return {
-        article: { draft_version_id: null, published_version_id: 'published' },
+        article: { draftVersionId: null, publishedVersionId: 'published' },
         version: detail.version,
       }
     })
@@ -316,12 +323,12 @@ describe('ArticleDetailPage image publish flow', () => {
     expect(mutationState.save).toHaveBeenCalledTimes(1)
     const savedInput = mutationState.save.mock.calls[0]?.[0] as {
       input: {
-        content_json: {
+        contentJson: {
           content: Array<{ attrs?: Record<string, unknown>; type: string }>
         }
       }
     }
-    const savedImage = savedInput.input.content_json.content.find(
+    const savedImage = savedInput.input.contentJson.content.find(
       (node) => node.type === 'image',
     )
     expect(savedImage?.attrs?.file_id).toBe('file-1')
@@ -401,8 +408,8 @@ describe('ArticleDetailPage image publish flow', () => {
       const input = (variables as { input: Record<string, unknown> }).input
       const version = {
         article_id: 'article',
-        content_json: input.content_json,
-        content_text: input.content_text,
+        contentJson: input.contentJson,
+        contentText: input.contentText,
         id: 'draft',
         revision: 2,
         status: 'draft',
@@ -414,7 +421,7 @@ describe('ArticleDetailPage image publish flow', () => {
         ...version,
       } as typeof detail.version
       queryState.detail = detail
-      return { article: { draft_version_id: 'draft' }, version }
+      return { article: { draftVersionId: 'draft' }, version }
     })
 
     await act(async () => {
@@ -461,9 +468,9 @@ describe('ArticleDetailPage image publish flow', () => {
 
     expect(mutationState.save).toHaveBeenCalledTimes(1)
     const savedInput = mutationState.save.mock.calls[0]?.[0] as {
-      input: { content_json: unknown }
+      input: { contentJson: unknown }
     }
-    expect(JSON.stringify(savedInput.input.content_json)).toContain(
+    expect(JSON.stringify(savedInput.input.contentJson)).toContain(
       'Imported body',
     )
   })

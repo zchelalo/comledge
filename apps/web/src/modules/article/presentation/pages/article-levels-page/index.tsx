@@ -84,9 +84,9 @@ export function ArticleLevelsPage() {
           <Text className={styles.muted}>{String(getValue())}</Text>
         ),
       },
-      { accessorKey: 'sort_order', header: t('articleLevels.table.sortOrder') },
+      { accessorKey: 'sortOrder', header: t('articleLevels.table.sortOrder') },
       {
-        accessorKey: 'created_at',
+        accessorKey: 'createdAt',
         header: t('articleLevels.table.created'),
         cell: ({ getValue }) => (
           <Text className={styles.muted}>
@@ -222,12 +222,12 @@ export function ArticleLevelsPage() {
             <Button
               appearance='outlined'
               aria-label={t('articleLevels.actions.previous')}
-              disabled={!query.data?.meta.prev_cursor}
+              disabled={!query.data?.meta.prevCursor}
               onClick={() =>
                 void navigate({
                   to: '/article-levels',
                   search: {
-                    cursor: query.data?.meta.prev_cursor,
+                    cursor: query.data?.meta.prevCursor,
                     limit,
                     q: params.q,
                   },
@@ -239,12 +239,12 @@ export function ArticleLevelsPage() {
             <Button
               appearance='outlined'
               aria-label={t('articleLevels.actions.next')}
-              disabled={!query.data?.meta.next_cursor}
+              disabled={!query.data?.meta.nextCursor}
               onClick={() =>
                 void navigate({
                   to: '/article-levels',
                   search: {
-                    cursor: query.data?.meta.next_cursor,
+                    cursor: query.data?.meta.nextCursor,
                     limit,
                     q: params.q,
                   },
@@ -257,6 +257,7 @@ export function ArticleLevelsPage() {
         </footer>
       </section>
       <Dialog
+        dismissible={!remove.isPending}
         open={Boolean(pending)}
         onClose={() => setPending(undefined)}
         title={t('articleLevels.confirm.delete.title')}
@@ -265,7 +266,11 @@ export function ArticleLevelsPage() {
         })}
       >
         <div className={styles.dialogActions}>
-          <Button appearance='outlined' onClick={() => setPending(undefined)}>
+          <Button
+            appearance='outlined'
+            disabled={remove.isPending}
+            onClick={() => setPending(undefined)}
+          >
             {t('articleLevels.actions.cancel')}
           </Button>
           <Button

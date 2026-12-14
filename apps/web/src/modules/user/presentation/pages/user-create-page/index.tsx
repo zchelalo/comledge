@@ -42,9 +42,9 @@ export function UserCreatePage() {
           )
           .map(([permissionId, effect]) => ({
             effect,
-            permission_id: permissionId,
+            permissionId: permissionId,
           })),
-        role_ids: [...roleIds],
+        roleIds: [...roleIds],
       })
       setCreatedUserId(result.user.id)
       setGeneratedPassword(result.generatedPassword)

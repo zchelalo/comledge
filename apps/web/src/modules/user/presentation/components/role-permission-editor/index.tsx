@@ -8,7 +8,7 @@ import { Text } from '@/components/atoms/text'
 import { Title } from '@/components/atoms/title'
 import { Select } from '@/components/molecules/select'
 import { Namespace } from '@/i18n/namespace'
-import { usePermissionCatalogQuery } from '@/modules/user/application/users'
+import { usePermissionCatalogQuery } from '@/modules/user/application/roles'
 import type { PermissionEffect } from '@/modules/user/domain/types'
 import { permissionLabel } from '@/shared/i18n/permission-label'
 import {
@@ -124,8 +124,8 @@ export function RolePermissionEditor({
           </div>
         ))}
       </div>
-      {permissions.data?.meta.next_cursor ||
-      permissions.data?.meta.prev_cursor ? (
+      {permissions.data?.meta.nextCursor ||
+      permissions.data?.meta.prevCursor ? (
         <nav
           className={styles.pagination}
           aria-label={t('roles.permissions.pagination')}
@@ -133,16 +133,16 @@ export function RolePermissionEditor({
           <Button
             appearance='outlined'
             aria-label={t('roles.actions.previous')}
-            disabled={!permissions.data?.meta.prev_cursor}
-            onClick={() => setCursor(permissions.data?.meta.prev_cursor)}
+            disabled={!permissions.data?.meta.prevCursor}
+            onClick={() => setCursor(permissions.data?.meta.prevCursor)}
           >
             <ChevronLeft />
           </Button>
           <Button
             appearance='outlined'
             aria-label={t('roles.actions.next')}
-            disabled={!permissions.data?.meta.next_cursor}
-            onClick={() => setCursor(permissions.data?.meta.next_cursor)}
+            disabled={!permissions.data?.meta.nextCursor}
+            onClick={() => setCursor(permissions.data?.meta.nextCursor)}
           >
             <ChevronRight />
           </Button>

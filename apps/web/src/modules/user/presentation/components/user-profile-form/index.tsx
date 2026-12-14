@@ -13,18 +13,18 @@ import styles from '@/modules/user/presentation/components/user-profile-form/use
 
 const profileSchema = z.object({
   email: z.email(),
-  first_name: z.string().trim().min(1).max(100),
-  second_name: z.string().trim().max(100),
-  first_last_name: z.string().trim().min(1).max(100),
-  second_last_name: z.string().trim().max(100),
+  firstName: z.string().trim().min(1).max(100),
+  secondName: z.string().trim().max(100),
+  firstLastName: z.string().trim().min(1).max(100),
+  secondLastName: z.string().trim().max(100),
 })
 
 const emptyProfile: UserProfileInput = {
   email: '',
-  first_last_name: '',
-  first_name: '',
-  second_last_name: '',
-  second_name: '',
+  firstLastName: '',
+  firstName: '',
+  secondLastName: '',
+  secondName: '',
 }
 
 export function UserProfileForm({
@@ -78,8 +78,8 @@ export function UserProfileForm({
         <InputText
           id={`${formId ?? 'user'}-first-name`}
           autoComplete='given-name'
-          error={Boolean(form.formState.errors.first_name)}
-          {...form.register('first_name')}
+          error={Boolean(form.formState.errors.firstName)}
+          {...form.register('firstName')}
         />
       </div>
       <div className={styles.field}>
@@ -91,8 +91,8 @@ export function UserProfileForm({
         </Label>
         <InputText
           id={`${formId ?? 'user'}-second-name`}
-          error={Boolean(form.formState.errors.second_name)}
-          {...form.register('second_name')}
+          error={Boolean(form.formState.errors.secondName)}
+          {...form.register('secondName')}
         />
       </div>
       <div className={styles.field}>
@@ -105,8 +105,8 @@ export function UserProfileForm({
         <InputText
           id={`${formId ?? 'user'}-first-last-name`}
           autoComplete='family-name'
-          error={Boolean(form.formState.errors.first_last_name)}
-          {...form.register('first_last_name')}
+          error={Boolean(form.formState.errors.firstLastName)}
+          {...form.register('firstLastName')}
         />
       </div>
       <div className={styles.field}>
@@ -118,8 +118,8 @@ export function UserProfileForm({
         </Label>
         <InputText
           id={`${formId ?? 'user'}-second-last-name`}
-          error={Boolean(form.formState.errors.second_last_name)}
-          {...form.register('second_last_name')}
+          error={Boolean(form.formState.errors.secondLastName)}
+          {...form.register('secondLastName')}
         />
       </div>
       {Object.keys(form.formState.errors).length > 0 ? (

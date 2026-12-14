@@ -3,6 +3,23 @@ import { ApiError } from '@/shared/http/api-error'
 import { articleErrorMessageKey } from './article-errors'
 
 describe('articleErrorMessageKey', () => {
+  it('maps upload failures raised by the storage layer', () => {
+    expect(
+      articleErrorMessageKey(
+        new ApiError({ status: 0, code: 'upload_failed', message: 'failed' }),
+      ),
+    ).toBe('articles.resources.files.storageUploadFailed')
+    expect(
+      articleErrorMessageKey(
+        new ApiError({
+          status: 409,
+          code: 'unresolved_images',
+          message: 'unresolved',
+        }),
+      ),
+    ).toBe('articles.feedback.unresolvedImages')
+  })
+
   it('maps actionable API errors', () => {
     expect(
       articleErrorMessageKey(

@@ -11,8 +11,8 @@ import {
 
 const snapshot: ContentSnapshot = {
   title: 'Edited title',
-  content_json: { type: 'doc', content: [{ type: 'paragraph' }] },
-  content_text: 'edited content',
+  contentJson: { type: 'doc', content: [{ type: 'paragraph' }] },
+  contentText: 'edited content',
 }
 
 function result(overrides: {
@@ -27,12 +27,12 @@ function result(overrides: {
   const versionId = overrides.versionId ?? 'v2'
   return {
     article: {
-      draft_version_id: overrides.draftVersionId ?? null,
-      published_version_id: overrides.publishedVersionId ?? 'v2',
+      draftVersionId: overrides.draftVersionId ?? null,
+      publishedVersionId: overrides.publishedVersionId ?? 'v2',
     },
     version: {
-      content_json: overrides.contentJSON ?? snapshot.content_json,
-      content_text: overrides.contentText ?? snapshot.content_text,
+      contentJson: overrides.contentJSON ?? snapshot.contentJson,
+      contentText: overrides.contentText ?? snapshot.contentText,
       id: versionId,
       status: overrides.status ?? 'published',
       title: overrides.title ?? snapshot.title,
@@ -64,13 +64,13 @@ describe('jsonEquals', () => {
   })
 
   it('still detects real content changes', () => {
-    expect(
-      jsonEquals({ type: 'doc', content: [] }, snapshot.content_json),
-    ).toBe(false)
+    expect(jsonEquals({ type: 'doc', content: [] }, snapshot.contentJson)).toBe(
+      false,
+    )
     expect(
       jsonEquals(
         { type: 'doc', content: [{ type: 'paragraph', extra: 1 }] },
-        snapshot.content_json,
+        snapshot.contentJson,
       ),
     ).toBe(false)
   })
@@ -180,7 +180,7 @@ describe('read-back checks', () => {
 
   it('accepts a read whose jsonb key order changed', () => {
     const submitted: ContentSnapshot = {
-      content_json: {
+      contentJson: {
         type: 'doc',
         content: [
           {
@@ -189,7 +189,7 @@ describe('read-back checks', () => {
           },
         ],
       },
-      content_text: 'test',
+      contentText: 'test',
       title: 'Updated',
     }
     expect(

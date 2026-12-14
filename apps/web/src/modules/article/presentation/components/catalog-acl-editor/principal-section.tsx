@@ -1,0 +1,132 @@
+import clsx from 'clsx'
+import type { TFunction } from 'i18next'
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import type { RefObject } from 'react'
+import { Button } from '@/components/atoms/button'
+import { InputText } from '@/components/atoms/input-text'
+import { Text } from '@/components/atoms/text'
+import { Title } from '@/components/atoms/title'
+import styles from '@/modules/article/presentation/components/catalog-acl-editor/catalog-acl-editor.module.css'
+
+export type PrincipalKind = 'users' | 'roles'
+
+export type Principal = {
+  detail: string
+  id: string
+  inactive: boolean
+  name: string
+}
+
+type PrincipalQuery = {
+  data?: { meta: { nextCursor?: string; prevCursor?: string } }
+  isError: boolean
+  isFetching: boolean
+  isLoading: boolean
+  refetch: () => unknown
+}
+
+export function PrincipalSection({
+  input,
+  layout,
+  onCursor,
+  onInput,
+  onSelect,
+  principalKind,
+  principals,
+  query,
+  selected,
+  t,
+}: {
+  input: string
+  layout: { listRef: RefObject<HTMLDivElement | null>; minHeight?: number }
+  onCursor: (cursor?: string) => void
+  onInput: (value: string) => void
+  onSelect: (selection: { id: string; kind: PrincipalKind }) => void
+  principalKind: PrincipalKind
+  principals: Principal[]
+  query: PrincipalQuery
+  selected?: { id: string; kind: PrincipalKind }
+  t: TFunction
+}) {
+  return (
+    <section className={styles.principalSection}>
+      <div className={styles.heading}>
+        <Title variant='h3' typographySize='large'>
+          {t(`catalogAcl.${principalKind}.title`)}
+        </Title>
+        <Text>{t(`catalogAcl.${principalKind}.description`)}</Text>
+      </div>
+      <InputText
+        iconStart={<Search />}
+        type='search'
+        value={input}
+        onChange={(event) => onInput(event.target.value)}
+        placeholder={t(`catalogAcl.${principalKind}.search`)}
+        aria-label={t(`catalogAcl.${principalKind}.search`)}
+      />
+      <div
+        ref={layout.listRef}
+        className={clsx(
+          styles.principals,
+          query.isFetching && styles.isFetching,
+        )}
+        style={{ minHeight: layout.minHeight }}
+      >
+        {!query.isLoading && query.isError ? (
+          <div className={styles.principal} role='alert'>
+            <Text typographySize='small'>
+              {t('articles.feedback.loadFailed')}
+            </Text>
+            <Button appearance='outlined' onClick={() => void query.refetch()}>
+              {t('articles.actions.retry')}
+            </Button>
+          </div>
+        ) : null}
+        {principals.map((principal) => (
+          <button
+            key={principal.id}
+            type='button'
+            className={styles.principal}
+            aria-current={
+              selected?.kind === principalKind && selected.id === principal.id
+                ? 'true'
+                : undefined
+            }
+            onClick={() => onSelect({ id: principal.id, kind: principalKind })}
+          >
+            <span>
+              <Text typographyWeight='medium'>{principal.name}</Text>
+              <Text typographySize='small' className={styles.muted}>
+                {principal.detail}
+              </Text>
+            </span>
+            {principal.inactive ? (
+              <Text typographySize='small'>{t('catalogAcl.inactive')}</Text>
+            ) : null}
+          </button>
+        ))}
+      </div>
+      <nav
+        className={styles.pagination}
+        aria-label={t('catalogAcl.pagination')}
+      >
+        <Button
+          appearance='outlined'
+          aria-label={t('catalogAcl.previous')}
+          disabled={!query.data?.meta.prevCursor}
+          onClick={() => onCursor(query.data?.meta.prevCursor)}
+        >
+          <ChevronLeft />
+        </Button>
+        <Button
+          appearance='outlined'
+          aria-label={t('catalogAcl.next')}
+          disabled={!query.data?.meta.nextCursor}
+          onClick={() => onCursor(query.data?.meta.nextCursor)}
+        >
+          <ChevronRight />
+        </Button>
+      </nav>
+    </section>
+  )
+}
