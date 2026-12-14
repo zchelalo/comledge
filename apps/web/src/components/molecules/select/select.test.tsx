@@ -320,6 +320,9 @@ describe('Select', () => {
       'button[aria-label="Remote"]',
     ) as HTMLButtonElement
     await click(selectTrigger)
+    // Wait for the deferred initial focus before moving it, or that timer can
+    // steal the focus back from the trigger during the assertion.
+    await nextFrame()
     const layerInput = document.querySelector(
       '[data-select-layer] input',
     ) as HTMLInputElement
