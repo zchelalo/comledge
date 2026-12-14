@@ -58,6 +58,8 @@ function useInvalidateUsers() {
       // profile when the target is the signed-in account.
       queryClient.invalidateQueries({ queryKey: currentUserQueryKey }),
       queryClient.invalidateQueries({ queryKey: capabilitiesQueryKey }),
+      // Contextual ACL principal pickers include user labels and active state.
+      queryClient.invalidateQueries({ queryKey: ['article', 'acl-users'] }),
     ])
     if (id) {
       await queryClient.invalidateQueries({

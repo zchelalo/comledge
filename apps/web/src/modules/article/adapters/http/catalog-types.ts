@@ -7,10 +7,10 @@ import {
   toArticleType,
   toArticleTypeWire,
 } from '@/modules/article/adapters/http/wire-catalog'
+import type { CatalogListOptions } from '@/modules/article/domain/list-options'
 import type {
   ArticleLevelInput,
   ArticleTypeInput,
-  CatalogListOptions,
 } from '@/modules/article/domain/types'
 import { apiRequest } from '@/shared/http/client'
 import { type CursorMetaWire, toCursorMeta } from '@/shared/http/types'

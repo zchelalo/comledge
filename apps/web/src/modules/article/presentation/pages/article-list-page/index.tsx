@@ -140,10 +140,13 @@ export function ArticleListPage() {
                   {article.title}
                 </Title>
                 <Text typographySize='small' className={styles.meta}>
-                  {article.articleType.name} ·{' '}
-                  {article.articleLevel.name || '—'} ·{' '}
-                  {format(new Date(article.updatedAt), 'PP', {
-                    locale: i18n.language.startsWith('es') ? es : enUS,
+                  {t('articles.list.meta', {
+                    type: article.articleType.name,
+                    level:
+                      article.articleLevel.name || t('articles.list.noLevel'),
+                    date: format(new Date(article.updatedAt), 'PP', {
+                      locale: i18n.language.startsWith('es') ? es : enUS,
+                    }),
                   })}
                 </Text>
               </div>

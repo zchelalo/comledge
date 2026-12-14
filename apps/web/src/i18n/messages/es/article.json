@@ -258,7 +258,9 @@
       "description": "Encuentra, organiza y mantiene el conocimiento de tu equipo.",
       "search": "Buscar por título",
       "empty": "No hay artículos que coincidan",
-      "pageSize": "{{count}} por página"
+      "pageSize": "{{count}} por página",
+      "meta": "{{type}} · {{level}} · {{date}}",
+      "noLevel": "—"
     },
     "create": {
       "title": "Crear artículo",

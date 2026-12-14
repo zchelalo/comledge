@@ -9,10 +9,10 @@ import {
   articleOptionsQueryKey,
   articlesQueryKey,
 } from '@/modules/article/application/articles'
+import type { CatalogListOptions } from '@/modules/article/domain/list-options'
 import type {
   ArticleLevelInput,
   ArticleTypeInput,
-  CatalogListOptions,
   CatalogUser,
   PermissionEffect,
 } from '@/modules/article/domain/types'

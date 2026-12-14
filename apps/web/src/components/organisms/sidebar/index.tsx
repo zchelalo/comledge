@@ -96,6 +96,7 @@ export function Sidebar({
       <Link
         to='/profile'
         className={clsx(styles.utilityLink, profileActive && styles.isActive)}
+        aria-current={profileActive ? 'page' : undefined}
         aria-label={t('profile')}
         onClick={handleNavigationClick}
       >
@@ -145,6 +146,7 @@ export function Sidebar({
                 key={item.to}
                 to={item.to}
                 className={clsx(styles.navLink, item.active && styles.isActive)}
+                aria-current={item.active ? 'page' : undefined}
                 aria-label={item.label}
                 onClick={handleNavigationClick}
               >

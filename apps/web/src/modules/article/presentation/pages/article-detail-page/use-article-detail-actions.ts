@@ -34,6 +34,8 @@ export function useArticleDetailActions({
     message: string,
     shouldLeave = false,
   ) => {
+    if (busy) return
+    setBusy(true)
     try {
       await operation()
       toast.success(message)
@@ -41,6 +43,8 @@ export function useArticleDetailActions({
       else await query.refetch()
     } catch (error) {
       toast.error(t(articleErrorMessageKey(error)))
+    } finally {
+      setBusy(false)
     }
   }
   const submit = async (operation: () => Promise<void>, message: string) => {

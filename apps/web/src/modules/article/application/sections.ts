@@ -11,11 +11,8 @@ import {
   articleOptionsQueryKey,
   articlesQueryKey,
 } from '@/modules/article/application/articles'
-import type {
-  Section,
-  SectionInput,
-  SectionListOptions,
-} from '@/modules/article/domain/types'
+import type { SectionListOptions } from '@/modules/article/domain/list-options'
+import type { Section, SectionInput } from '@/modules/article/domain/types'
 import { useSelectOptions } from '@/shared/ui/use-select-options'
 
 export const sectionsQueryKey = ['article', 'sections'] as const

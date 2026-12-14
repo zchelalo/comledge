@@ -88,6 +88,8 @@ function useInvalidateRoles() {
       // Removing or changing a role can change the signed-in actor's own
       // effective capabilities.
       queryClient.invalidateQueries({ queryKey: capabilitiesQueryKey }),
+      // Contextual ACL principal pickers include role labels and active state.
+      queryClient.invalidateQueries({ queryKey: ['article', 'acl-roles'] }),
     ])
   }
 }

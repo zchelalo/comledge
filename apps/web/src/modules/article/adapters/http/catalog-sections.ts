@@ -6,10 +6,9 @@ import {
 } from '@/modules/article/adapters/http/wire-catalog'
 import type {
   CatalogListOptions,
-  Section,
-  SectionInput,
   SectionListOptions,
-} from '@/modules/article/domain/types'
+} from '@/modules/article/domain/list-options'
+import type { Section, SectionInput } from '@/modules/article/domain/types'
 import { apiRequest } from '@/shared/http/client'
 import { type CursorMetaWire, toCursorMeta } from '@/shared/http/types'
 

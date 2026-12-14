@@ -9,10 +9,8 @@ import {
   toCatalogRole,
   toCatalogUser,
 } from '@/modules/article/adapters/http/wire-catalog'
-import type {
-  CatalogListOptions,
-  PermissionEffect,
-} from '@/modules/article/domain/types'
+import type { CatalogListOptions } from '@/modules/article/domain/list-options'
+import type { PermissionEffect } from '@/modules/article/domain/types'
 import { apiRequest } from '@/shared/http/client'
 import { type CursorMetaWire, toCursorMeta } from '@/shared/http/types'
 
