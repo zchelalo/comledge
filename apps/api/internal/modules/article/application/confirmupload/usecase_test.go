@@ -615,3 +615,70 @@ func TestExecutePreservesCancellationDuringDownloadSigning(t *testing.T) {
 		t.Fatalf("error = %v, want the cancellation preserved", err)
 	}
 }
+
+type failOnceDownloadStorage struct {
+	storage
+	presignCalls int
+	presignErr   error
+}
+
+func (value *failOnceDownloadStorage) PresignDownload(context.Context, string, time.Duration, bool, string) (string, time.Time, error) {
+	value.presignCalls++
+	if value.presignCalls == 1 && value.presignErr != nil {
+		return "", time.Time{}, value.presignErr
+	}
+	return "https://download", time.Now(), nil
+}
+
+func TestExecuteRetryAfterDownloadSigningFailureReusesConfirmedFile(t *testing.T) {
+	article, articleType, file := fixture(t)
+	files := &fileStore{file: file}
+	audit := &auditAppender{}
+	storage := &failOnceDownloadStorage{
+		storage:    storage{exists: true, size: 42},
+		presignErr: errors.New("s3 down"),
+	}
+	useCase := New(
+		time.Minute,
+		100,
+		100,
+		articleStore{article: article},
+		files,
+		catalogStore{articleType: articleType},
+		authorize.NewChecker(
+			permissionReader{allowed: map[string]bool{permissions.ArticleView: true, permissions.ArticleEdit: true}},
+		),
+		storage,
+		audit,
+		transactionManager{},
+		fixedClock{now: time.Now()},
+	)
+	command := Command{
+		ActorID:   article.CreatedBy().UUID(),
+		ArticleID: article.ID().UUID(),
+		FileID:    file.ID().UUID(),
+		Status:    enums.ArticleFileStatusAvailable,
+	}
+
+	if _, err := useCase.Execute(context.Background(), command); !errors.Is(err, filecommon.ErrStorageUnavailable) {
+		t.Fatalf("first confirmation error = %v, want ErrStorageUnavailable", err)
+	}
+	result, err := useCase.Execute(context.Background(), command)
+	if err != nil {
+		t.Fatalf("retry error = %v, want nil", err)
+	}
+	if result.DownloadURL != "https://download" {
+		t.Fatalf("download URL = %q, want the signed URL", result.DownloadURL)
+	}
+	if result.File.Status() != enums.ArticleFileStatusAvailable {
+		t.Fatalf("file status = %v, want available", result.File.Status())
+	}
+	if files.updates != 1 || len(audit.events) != 1 || storage.presignCalls != 2 {
+		t.Fatalf(
+			"updates=%d events=%d presignCalls=%d, want 1/1/2",
+			files.updates,
+			len(audit.events),
+			storage.presignCalls,
+		)
+	}
+}
