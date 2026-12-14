@@ -123,3 +123,17 @@ func TestExecuteResolvesIdentifierByShape(t *testing.T) {
 		}
 	})
 }
+
+func TestExecuteRejectsNilIdentifier(t *testing.T) {
+	store := &roleStore{}
+	_, err := newTestCase(store).Execute(
+		context.Background(),
+		Command{ActorID: uuid.NewV7(), Identifier: "00000000-0000-0000-0000-000000000000"},
+	)
+	if !errors.Is(err, ports.ErrRoleNotFound) {
+		t.Fatalf("err = %v, want not found", err)
+	}
+	if store.idCalls != 0 || store.keyCalls != 0 {
+		t.Fatal("a nil uuid must not reach the store")
+	}
+}

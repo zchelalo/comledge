@@ -132,3 +132,17 @@ func TestExecuteResolvesIdentifierByShape(t *testing.T) {
 		}
 	})
 }
+
+func TestExecuteRejectsNilIdentifier(t *testing.T) {
+	stub := &sectionStub{}
+	_, err := newTestCase(stub).Execute(
+		context.Background(),
+		Command{ActorID: uuid.NewV7(), Identifier: "00000000-0000-0000-0000-000000000000"},
+	)
+	if !errors.Is(err, ports.ErrSectionNotFound) {
+		t.Fatalf("err = %v, want not found", err)
+	}
+	if stub.idCalls != 0 || stub.slugCalls != 0 {
+		t.Fatal("a nil uuid must not reach the stores")
+	}
+}

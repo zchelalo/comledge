@@ -19,6 +19,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
 	sharedpdf "github.com/zchelalo/comledge/apps/api/internal/shared/pdf"
 	sharedstorage "github.com/zchelalo/comledge/apps/api/internal/shared/storage"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 )
 
@@ -396,5 +397,21 @@ func TestLoadImagesDegradesMissingObjectToPlaceholder(t *testing.T) {
 	}
 	if len(blocks[0].ImageData) != 0 {
 		t.Fatal("the missing object must not be attached to the block")
+	}
+}
+
+func TestLoadImagesPreservesContextCancellation(t *testing.T) {
+	articleID, file, blocks, pngData := exportImageFixture(t)
+	exporter := &Exporter{
+		files:   &fileStoreStub{files: []domain.ArticleFile{file}},
+		storage: &storageStub{data: pngData, err: context.Canceled},
+	}
+
+	err := exporter.loadImages(context.Background(), articleID, blocks)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want the cancellation", err)
+	}
+	if _, wrapped := apperror.As(err); wrapped {
+		t.Fatalf("a cancellation must not be reported as an application error: %#v", err)
 	}
 }

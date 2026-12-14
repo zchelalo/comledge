@@ -32,6 +32,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.Role, error
 	// Only a missing ID falls back to the key: a permission, validation, or
 	// infrastructure failure must surface instead of triggering another lookup.
 	if id, parseErr := uuid.Parse(cmd.Identifier); parseErr == nil {
+		if id == uuid.Nil() {
+			// A nil UUID is a path value the client chose: answer like any other
+			// unknown identifier instead of failing while building the value.
+			return domain.Role{}, ports.ErrRoleNotFound
+		}
 		roleID, idErr := domain.NewRoleID(id)
 		if idErr != nil {
 			return domain.Role{}, idErr

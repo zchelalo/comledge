@@ -39,6 +39,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.ArticleLeve
 	// Only a missing ID falls back to the key: a permission, validation, or
 	// infrastructure failure must surface instead of triggering another lookup.
 	if id, parseErr := uuid.Parse(cmd.Identifier); parseErr == nil {
+		if id == uuid.Nil() {
+			// A nil UUID is a path value the client chose: answer like any other
+			// unknown identifier instead of failing while building the value.
+			return domain.ArticleLevel{}, ports.ErrArticleLevelNotFound
+		}
 		levelID, idErr := domain.NewArticleLevelID(id)
 		if idErr != nil {
 			return domain.ArticleLevel{}, idErr

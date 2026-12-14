@@ -224,6 +224,9 @@ func (exporter *Exporter) loadImages(ctx context.Context, articleID domain.Artic
 		}
 		object, err := exporter.storage.Get(ctx, file.StoragePath(), exporter.maxBytes)
 		if err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return err
+			}
 			if errors.Is(err, sharedstorage.ErrObjectNotFound) ||
 				errors.Is(err, sharedstorage.ErrObjectTooLarge) {
 				cache[fileID] = loadedImage{}
