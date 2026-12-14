@@ -58,20 +58,28 @@ export function UserEditPage() {
   const [confirmationEmail, setConfirmationEmail] = useState('')
   const [generatedPassword, setGeneratedPassword] = useState<string>()
 
+  // Never hydrate from an undefined read: an empty selection would look like
+  // "no access" and the editor would write over the real assignment.
   useEffect(() => {
-    setRoleIds(new Set(assignedRoles.data?.map((role) => role.roleId) ?? []))
+    if (!assignedRoles.data) return
+    setRoleIds(new Set(assignedRoles.data.map((role) => role.roleId)))
   }, [assignedRoles.data])
 
   useEffect(() => {
+    if (!assignedPermissions.data) return
     setPermissionEffects(
       Object.fromEntries(
-        assignedPermissions.data?.map((permission) => [
+        assignedPermissions.data.map((permission) => [
           permission.permissionId,
           permission.effect,
-        ]) ?? [],
+        ]),
       ),
     )
   }, [assignedPermissions.data])
+
+  const accessLoading = assignedRoles.isLoading || assignedPermissions.isLoading
+  const accessError = assignedRoles.isError || assignedPermissions.isError
+  const accessReady = !accessLoading && !accessError
 
   const profile = useMemo<UserProfileInput | undefined>(() => {
     if (!user.data) return undefined
@@ -94,6 +102,7 @@ export function UserEditPage() {
   }
 
   const changeRole = async (roleId: string, assigned: boolean) => {
+    if (!accessReady) return
     setRoleIds((current) => {
       const next = new Set(current)
       if (assigned) next.add(roleId)
@@ -113,6 +122,7 @@ export function UserEditPage() {
     permissionId: string,
     effect: PermissionEffect | 'unset',
   ) => {
+    if (!accessReady) return
     setPermissionEffects((current) => ({
       ...current,
       [permissionId]: effect === 'unset' ? undefined : effect,
@@ -227,20 +237,39 @@ export function UserEditPage() {
           />
         </section>
         <section className={styles.section}>
-          <AccessEditor
-            capabilities={capabilities.data}
-            disabled={
-              roleAssignment.isPending || permissionAssignment.isPending
-            }
-            roleIds={roleIds}
-            permissionEffects={permissionEffects}
-            onRoleChange={(roleId, assigned) =>
-              void changeRole(roleId, assigned)
-            }
-            onPermissionChange={(permissionId, effect) =>
-              void changePermission(permissionId, effect)
-            }
-          />
+          {accessLoading ? (
+            <Text role='status'>{t('access.loading')}</Text>
+          ) : accessError ? (
+            <div role='alert'>
+              <Text>{t('access.loadFailed')}</Text>
+              <Button
+                appearance='outlined'
+                onClick={() => {
+                  void assignedRoles.refetch()
+                  void assignedPermissions.refetch()
+                }}
+              >
+                {t('actions.retry')}
+              </Button>
+            </div>
+          ) : (
+            <AccessEditor
+              capabilities={capabilities.data}
+              disabled={
+                !accessReady ||
+                roleAssignment.isPending ||
+                permissionAssignment.isPending
+              }
+              roleIds={roleIds}
+              permissionEffects={permissionEffects}
+              onRoleChange={(roleId, assigned) =>
+                void changeRole(roleId, assigned)
+              }
+              onPermissionChange={(permissionId, effect) =>
+                void changePermission(permissionId, effect)
+              }
+            />
+          )}
         </section>
         <UserSecuritySection
           actionPending={actionPending}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/atoms/button'
 import { Text } from '@/components/atoms/text'
 import { Title } from '@/components/atoms/title'
 import { Namespace } from '@/i18n/namespace'
@@ -35,12 +36,14 @@ export const emptyCatalogACLDraft = (): CatalogACLDraft => ({
 
 export function CatalogACLEditor({
   catalogId,
+  disabled = false,
   draft,
   kind,
   onDraftChange,
   scope,
 }: {
   catalogId?: string
+  disabled?: boolean
   draft: CatalogACLDraft
   kind: CatalogKind
   onDraftChange: (draft: CatalogACLDraft) => void
@@ -115,6 +118,10 @@ export function CatalogACLEditor({
   )
   const acl = useCatalogACLQuery(kind, catalogId ?? '')
   const mutation = useCatalogPermissionMutation(kind, catalogId ?? '')
+  // A new catalog has no persisted ACL yet; its draft is the only source. An
+  // existing one must be loaded before any effect is shown or written, or a
+  // failed read would look like an empty access list.
+  const aclReady = !catalogId || (!acl.isLoading && !acl.isError)
   const userLayout = useCatalogMinHeight(
     userSearch,
     users.data?.users.length ?? 0,
@@ -185,7 +192,7 @@ export function CatalogACLEditor({
     permissionId: string,
     effect: PermissionEffect | 'unset',
   ) => {
-    if (!selected) return
+    if (!selected || !aclReady || disabled) return
     if (!catalogId) {
       const next = structuredClone(draft)
       next[selected.kind][selected.id] ??= {}
@@ -227,6 +234,7 @@ export function CatalogACLEditor({
           layout={userLayout}
           onCursor={setUserCursor}
           onInput={setUserInput}
+          disabled={disabled}
           onSelect={setSelected}
           principalKind='users'
           principals={userPrincipals}
@@ -239,6 +247,7 @@ export function CatalogACLEditor({
           layout={roleLayout}
           onCursor={setRoleCursor}
           onInput={setRoleInput}
+          disabled={disabled}
           onSelect={setSelected}
           principalKind='roles'
           principals={rolePrincipals}
@@ -247,19 +256,32 @@ export function CatalogACLEditor({
           t={t}
         />
       </div>
-      <PermissionSection
-        existingEffect={existingEffect}
-        onChange={(permissionId, effect) => void change(permissionId, effect)}
-        onCursor={setPermissionCursor}
-        onInput={setPermissionInput}
-        pending={mutation.isPending}
-        permissionInput={permissionInput}
-        permissions={permissions}
-        selected={selected}
-        t={t}
-        tCommon={tCommon}
-        visiblePermissions={visiblePermissions}
-      />
+      {catalogId && acl.isLoading ? (
+        <section className={styles.permissions} role='status'>
+          <Text>{t('catalogAcl.loading')}</Text>
+        </section>
+      ) : catalogId && acl.isError ? (
+        <section className={styles.permissions} role='alert'>
+          <Text>{t('catalogAcl.loadFailed')}</Text>
+          <Button appearance='outlined' onClick={() => void acl.refetch()}>
+            {t('catalogAcl.retry')}
+          </Button>
+        </section>
+      ) : (
+        <PermissionSection
+          existingEffect={existingEffect}
+          onChange={(permissionId, effect) => void change(permissionId, effect)}
+          onCursor={setPermissionCursor}
+          onInput={setPermissionInput}
+          pending={mutation.isPending || disabled}
+          permissionInput={permissionInput}
+          permissions={permissions}
+          selected={selected}
+          t={t}
+          tCommon={tCommon}
+          visiblePermissions={visiblePermissions}
+        />
+      )}
     </div>
   )
 }

@@ -66,7 +66,12 @@ export function RoleCreatePage() {
 
   return (
     <main className={styles.root}>
-      <button type='button' className={styles.back} onClick={back}>
+      <button
+        type='button'
+        className={styles.back}
+        disabled={submitting}
+        onClick={back}
+      >
         <ArrowLeft /> {t('roles.actions.back')}
       </button>
       <PageHeader
@@ -78,7 +83,12 @@ export function RoleCreatePage() {
           <Title variant='h2' typographySize='extraLarge'>
             {t('roles.form.title')}
           </Title>
-          <RoleForm formId='create-role' hideSubmit onSubmit={submit} />
+          <RoleForm
+            formId='create-role'
+            hideSubmit
+            onSubmit={submit}
+            pending={submitting}
+          />
         </section>
         <section className={styles.section}>
           <RolePermissionEditor
@@ -93,7 +103,7 @@ export function RoleCreatePage() {
           />
         </section>
         <footer className={styles.footer}>
-          <Button appearance='outlined' onClick={back}>
+          <Button appearance='outlined' disabled={submitting} onClick={back}>
             {t('roles.actions.cancel')}
           </Button>
           <Button form='create-role' type='submit' disabled={submitting}>

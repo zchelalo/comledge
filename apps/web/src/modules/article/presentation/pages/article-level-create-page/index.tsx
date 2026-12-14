@@ -63,7 +63,12 @@ export function ArticleLevelCreatePage() {
   }
   return (
     <main className={styles.root}>
-      <button type='button' className={styles.back} onClick={back}>
+      <button
+        type='button'
+        className={styles.back}
+        disabled={submitting}
+        onClick={back}
+      >
         <ArrowLeft /> {t('articleLevels.actions.back')}
       </button>
       <PageHeader
@@ -79,9 +84,10 @@ export function ArticleLevelCreatePage() {
             formId='create-article-level'
             hideSubmit
             onSubmit={submit}
+            pending={submitting}
           />
         </section>
-        <section className={styles.section}>
+        <section className={styles.section} inert={submitting || undefined}>
           <CatalogACLEditor
             draft={draft}
             kind='article-levels'
@@ -90,7 +96,7 @@ export function ArticleLevelCreatePage() {
           />
         </section>
         <footer className={styles.footer}>
-          <Button appearance='outlined' onClick={back}>
+          <Button appearance='outlined' disabled={submitting} onClick={back}>
             {t('articleLevels.actions.cancel')}
           </Button>
           <Button

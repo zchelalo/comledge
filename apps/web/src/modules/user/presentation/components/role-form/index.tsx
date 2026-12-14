@@ -59,6 +59,7 @@ export function RoleForm({
           {t('roles.form.key')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-key`}
           maxLength={50}
           error={Boolean(form.formState.errors.key)}
@@ -70,6 +71,7 @@ export function RoleForm({
           {t('roles.form.name')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-name`}
           maxLength={100}
           error={Boolean(form.formState.errors.name)}
@@ -81,6 +83,7 @@ export function RoleForm({
           {t('roles.form.description')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId}-description`}
           {...form.register('description')}
         />

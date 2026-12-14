@@ -16,6 +16,7 @@ type PermissionQuery = {
   data?: { meta: { nextCursor?: string; prevCursor?: string } }
   isError: boolean
   isLoading: boolean
+  refetch: () => unknown
 }
 
 export function PermissionSection({
@@ -69,9 +70,19 @@ export function PermissionSection({
             placeholder={t('catalogAcl.permissions.search')}
             aria-label={t('catalogAcl.permissions.search')}
           />
-          {!permissions.isLoading &&
-          !permissions.isError &&
-          visiblePermissions.length === 0 ? (
+          {permissions.isLoading ? (
+            <Text className={styles.empty}>{t('catalogAcl.loading')}</Text>
+          ) : permissions.isError ? (
+            <div className={styles.empty} role='alert'>
+              <Text>{t('catalogAcl.permissions.loadFailed')}</Text>
+              <Button
+                appearance='outlined'
+                onClick={() => void permissions.refetch()}
+              >
+                {t('catalogAcl.retry')}
+              </Button>
+            </div>
+          ) : visiblePermissions.length === 0 ? (
             <Text className={styles.empty}>
               {t('catalogAcl.permissions.empty')}
             </Text>

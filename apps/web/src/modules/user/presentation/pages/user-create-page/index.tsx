@@ -65,6 +65,7 @@ export function UserCreatePage() {
       <button
         type='button'
         className={styles.back}
+        disabled={create.isPending}
         onClick={() =>
           void navigate({
             search: {
@@ -121,6 +122,7 @@ export function UserCreatePage() {
         <footer className={styles.footer}>
           <Button
             appearance='outlined'
+            disabled={create.isPending}
             onClick={() =>
               void navigate({
                 search: {

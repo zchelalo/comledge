@@ -50,7 +50,12 @@ export function SectionCreatePage() {
 
   return (
     <main className={styles.root}>
-      <button type='button' className={styles.back} onClick={back}>
+      <button
+        type='button'
+        className={styles.back}
+        disabled={create.isPending}
+        onClick={back}
+      >
         <ArrowLeft /> {t('sections.actions.back')}
       </button>
       <PageHeader
@@ -67,10 +72,15 @@ export function SectionCreatePage() {
             formId='create-section'
             hideSubmit
             onSubmit={submit}
+            pending={create.isPending}
           />
         </section>
         <footer className={styles.footer}>
-          <Button appearance='outlined' onClick={back}>
+          <Button
+            appearance='outlined'
+            disabled={create.isPending}
+            onClick={back}
+          >
             {t('sections.actions.cancel')}
           </Button>
           <Button

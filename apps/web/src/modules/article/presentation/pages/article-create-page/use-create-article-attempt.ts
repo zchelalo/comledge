@@ -54,6 +54,9 @@ export function useCreateArticleAttempt({
   const [resultUnavailable, setResultUnavailable] = useState(false)
   const [manualCheck, setManualCheck] = useState(false)
   const [recovered, setRecovered] = useState(false)
+  // Covers the whole attempt, not just the POST: uploads, the document patch,
+  // verification, and partial cleanup keep the form and its notices blocked.
+  const [inFlight, setInFlight] = useState(false)
 
   const persist = (session: CreateAttemptSession, postInput: ArticleInput) =>
     persistAttempt({
@@ -103,6 +106,7 @@ export function useCreateArticleAttempt({
     if (!input) return
     if (session.inFlight) return
     session.inFlight = true
+    setInFlight(true)
     setCleanupWarning(false)
     try {
       if (session.contentSaved && session.created) {
@@ -245,10 +249,13 @@ export function useCreateArticleAttempt({
       setPartial({ id: session.created.id, slug: session.created.slug })
     } finally {
       session.inFlight = false
+      setInFlight(false)
     }
   }
 
   const save = async (input: ArticleInput) => {
+    // Never swap the input of an attempt that is still running.
+    if (sessionRef.current.inFlight) return
     sessionRef.current.input = input
     await runSave()
   }
@@ -257,6 +264,7 @@ export function useCreateArticleAttempt({
     const session = sessionRef.current
     if (!partial || session.inFlight) return
     session.inFlight = true
+    setInFlight(true)
     try {
       if (await verifySavedContent({ session })) {
         finish(partial.slug)
@@ -277,11 +285,13 @@ export function useCreateArticleAttempt({
       finish(partial.slug)
     } finally {
       session.inFlight = false
+      setInFlight(false)
     }
   }
 
   return {
     cleanupWarning,
+    inFlight,
     leavePartial,
     manualCheck,
     partial,

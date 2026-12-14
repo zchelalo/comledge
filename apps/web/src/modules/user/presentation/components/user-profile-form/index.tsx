@@ -61,6 +61,7 @@ export function UserProfileForm({
           {t('form.email')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId ?? 'user'}-email`}
           type='email'
           autoComplete='email'
@@ -76,6 +77,7 @@ export function UserProfileForm({
           {t('form.firstName')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId ?? 'user'}-first-name`}
           autoComplete='given-name'
           error={Boolean(form.formState.errors.firstName)}
@@ -90,6 +92,7 @@ export function UserProfileForm({
           {t('form.secondName')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId ?? 'user'}-second-name`}
           error={Boolean(form.formState.errors.secondName)}
           {...form.register('secondName')}
@@ -103,6 +106,7 @@ export function UserProfileForm({
           {t('form.firstLastName')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId ?? 'user'}-first-last-name`}
           autoComplete='family-name'
           error={Boolean(form.formState.errors.firstLastName)}
@@ -117,6 +121,7 @@ export function UserProfileForm({
           {t('form.secondLastName')}
         </Label>
         <InputText
+          disabled={pending}
           id={`${formId ?? 'user'}-second-last-name`}
           error={Boolean(form.formState.errors.secondLastName)}
           {...form.register('secondLastName')}

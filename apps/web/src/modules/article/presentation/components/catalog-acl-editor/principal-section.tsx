@@ -26,6 +26,7 @@ type PrincipalQuery = {
 }
 
 export function PrincipalSection({
+  disabled = false,
   input,
   layout,
   onCursor,
@@ -37,6 +38,7 @@ export function PrincipalSection({
   selected,
   t,
 }: {
+  disabled?: boolean
   input: string
   layout: { listRef: RefObject<HTMLDivElement | null>; minHeight?: number }
   onCursor: (cursor?: string) => void
@@ -72,6 +74,11 @@ export function PrincipalSection({
         )}
         style={{ minHeight: layout.minHeight }}
       >
+        {query.isLoading ? (
+          <Text className={styles.empty} typographySize='small'>
+            {t('catalogAcl.loading')}
+          </Text>
+        ) : null}
         {!query.isLoading && query.isError ? (
           <div className={styles.principal} role='alert'>
             <Text typographySize='small'>
@@ -82,11 +89,17 @@ export function PrincipalSection({
             </Button>
           </div>
         ) : null}
+        {!query.isLoading && !query.isError && principals.length === 0 ? (
+          <Text className={styles.empty} typographySize='small'>
+            {t(`catalogAcl.${principalKind}.empty`)}
+          </Text>
+        ) : null}
         {principals.map((principal) => (
           <button
             key={principal.id}
             type='button'
             className={styles.principal}
+            disabled={disabled}
             aria-current={
               selected?.kind === principalKind && selected.id === principal.id
                 ? 'true'

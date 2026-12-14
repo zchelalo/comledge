@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@/i18n'
 import { ArticleActions } from '@/modules/article/presentation/components/article-actions'
 
@@ -45,9 +45,17 @@ describe('ArticleActions', () => {
     baseProps.onDelete.mockClear()
   })
 
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+
   async function openArchiveConfirm(pending: boolean) {
+    // Opening from a busy menu is blocked on purpose, so the dialog is opened
+    // first and the busy state is applied afterwards, like a confirmation that
+    // is already in flight.
     await act(async () => {
-      root.render(<ArticleActions {...baseProps} pending={pending} />)
+      root.render(<ArticleActions {...baseProps} pending={false} />)
     })
     const trigger = container.querySelector<HTMLButtonElement>(
       'button[aria-haspopup="menu"]',
@@ -61,6 +69,11 @@ describe('ArticleActions', () => {
     await act(async () => {
       archive?.click()
     })
+    if (pending) {
+      await act(async () => {
+        root.render(<ArticleActions {...baseProps} pending />)
+      })
+    }
   }
 
   it('blocks every dialog control while the action is in flight', async () => {
@@ -76,8 +89,33 @@ describe('ArticleActions', () => {
     expect(
       document.querySelector('[role="dialog"] button[aria-label]'),
     ).toBeNull()
+  })
 
-    act(() => root.unmount())
+  it('disables mutating menu actions while an operation is in flight', async () => {
+    await act(async () => {
+      root.render(
+        <ArticleActions
+          {...baseProps}
+          capabilities={[...baseProps.capabilities, 'article.export']}
+          pending
+        />,
+      )
+    })
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-haspopup="menu"]',
+    )
+    await act(async () => {
+      trigger?.click()
+    })
+    const items = Array.from(
+      document.body.querySelectorAll<HTMLButtonElement>('[role="menu"] button'),
+    )
+    const menuButton = (label: string) =>
+      items.find((button) => button.textContent?.trim() === label)
+    expect(menuButton('Archivar')?.disabled).toBe(true)
+    expect(menuButton('Eliminar')?.disabled).toBe(true)
+    expect(menuButton('Publicar')?.disabled).toBe(true)
+    expect(menuButton('Markdown')?.disabled).toBe(false)
   })
 
   it('keeps the confirmation open so the person can retry', async () => {
@@ -97,7 +135,5 @@ describe('ArticleActions', () => {
       document.querySelectorAll<HTMLButtonElement>('button'),
     ).find((button) => button.textContent?.trim() === 'Archivar')
     expect(retry?.disabled).toBe(false)
-
-    act(() => root.unmount())
   })
 })
