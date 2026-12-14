@@ -50,10 +50,48 @@ pipeline {
         sh 'pnpm nx run-many -t lint,typecheck,build,test'
       }
     }
+
+    stage('API integration tests') {
+      steps {
+        sh '''
+          set -e
+          PG_CONTAINER="comledge-int-${BUILD_NUMBER}"
+          cleanup() {
+            docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          cleanup
+          docker run -d --name "$PG_CONTAINER" \
+            --network jenkins-local_default \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD=postgres \
+            -e POSTGRES_DB=comledge_test \
+            postgres:17 >/dev/null
+          ready=0
+          for i in $(seq 1 45); do
+            if docker exec "$PG_CONTAINER" pg_isready -U postgres -d comledge_test >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" -eq 1
+          docker exec "$PG_CONTAINER" pg_isready -U postgres -d comledge_test
+          export COMLEDGE_TEST_DATABASE_URL="postgres://postgres:postgres@${PG_CONTAINER}:5432/comledge_test?sslmode=disable"
+          go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3
+          "$(go env GOPATH)/bin/migrate" \
+            -path apps/api/internal/db/migrations \
+            -database "$COMLEDGE_TEST_DATABASE_URL" \
+            up
+          pnpm nx run api:test-integration
+        '''
+      }
+    }
   }
 
   post {
     always {
+      sh 'docker rm -f "comledge-int-${BUILD_NUMBER}" >/dev/null 2>&1 || true'
       deleteDir()
     }
   }
