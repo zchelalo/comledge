@@ -79,7 +79,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	if err != nil {
 		return err
 	}
-	if err := uc.authorizer.Check(ctx, actor, permissions.RoleManage); err != nil {
+	if err := uc.authorizer.Check(
+		ctx,
+		actor,
+		permissions.RoleManage,
+	); err != nil {
 		return err
 	}
 	now := uc.clock.Now()
@@ -90,17 +94,30 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			return err
 		}
 		before, err := json.Marshal(
-			snapshot{Key: role.Key().String(), Name: role.Name().String(), Description: role.Description()},
+			snapshot{
+				Key:         role.Key().String(),
+				Name:        role.Name().String(),
+				Description: role.Description(),
+			},
 		)
 		if err != nil {
 			return err
 		}
-		role.Change(key, name, cmd.Description, now)
+		role.Change(
+			key,
+			name,
+			cmd.Description,
+			now,
+		)
 		if err := uc.roles.Update(ctx, role); err != nil {
 			return err
 		}
 		after, err := json.Marshal(
-			snapshot{Key: role.Key().String(), Name: role.Name().String(), Description: role.Description()},
+			snapshot{
+				Key:         role.Key().String(),
+				Name:        role.Name().String(),
+				Description: role.Description(),
+			},
 		)
 		if err != nil {
 			return err
@@ -120,11 +137,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to update role",
 			zap.String("stage", "update_role"),
 			zap.String("role_id", roleID.String()),
-			zap.Error(err),
 		)
 		return err
 	}

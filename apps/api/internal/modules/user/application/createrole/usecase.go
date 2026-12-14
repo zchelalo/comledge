@@ -57,7 +57,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.Role, error
 	if err != nil {
 		return domain.Role{}, err
 	}
-	if err := uc.authorizer.Check(ctx, actor, permissions.RoleManage); err != nil {
+	if err := uc.authorizer.Check(
+		ctx,
+		actor,
+		permissions.RoleManage,
+	); err != nil {
 		return domain.Role{}, err
 	}
 	id, err := domain.NewRoleID(uc.ids.NewUUID())
@@ -79,7 +83,13 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.Role, error
 		return domain.Role{}, err
 	}
 	now := uc.clock.Now()
-	role := domain.NewRole(id, key, name, cmd.Description, now)
+	role := domain.NewRole(
+		id,
+		key,
+		name,
+		cmd.Description,
+		now,
+	)
 
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		if err := uc.roles.Create(ctx, role); err != nil {
@@ -95,10 +105,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.Role, error
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to create role",
 			zap.String("stage", "create_role"),
-			zap.Error(err),
 		)
 		return domain.Role{}, err
 	}

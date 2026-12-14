@@ -27,7 +27,11 @@ var ErrInvalidEntityType = apperror.New(
 	"the audit entity type is invalid",
 )
 
-var ErrAuditEntityNotFound = apperror.New(apperror.NotFound, "audit_entity_not_found", "audit entity not found")
+var ErrAuditEntityNotFound = apperror.New(
+	apperror.NotFound,
+	"audit_entity_not_found",
+	"audit entity not found",
+)
 
 type UseCase struct {
 	audit      ports.AuditStore
@@ -80,17 +84,28 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		)
 		return Result{}, err
 	}
-	events, next, prev, err := uc.audit.ListByEntity(ctx, cmd.EntityType, cmd.EntityID, cmd.Cursor, cmd.Limit)
+	events, next, prev, err := uc.audit.ListByEntity(
+		ctx,
+		cmd.EntityType,
+		cmd.EntityID,
+		cmd.Cursor,
+		cmd.Limit,
+	)
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to list audit events",
 			zap.String("stage", "list_audit"),
 			zap.String("entity_type", cmd.EntityType),
-			zap.Error(err),
 		)
 		return Result{}, err
 	}
-	return Result{Events: events, NextCursor: next, PrevCursor: prev}, nil
+	return Result{
+		Events:     events,
+		NextCursor: next,
+		PrevCursor: prev,
+	}, nil
 }
 
 func knownEntityType(entityType string) bool {

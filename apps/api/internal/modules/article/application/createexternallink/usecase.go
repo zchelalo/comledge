@@ -57,7 +57,11 @@ func (useCase *UseCase) Execute(
 	log := middleware.LoggerFrom(ctx)
 	label, value, err := linkcommon.Normalize(command.Label, command.URL)
 	if err != nil {
-		log.Warn("invalid article external link", zap.String("stage", "validate_link"), zap.Error(err))
+		log.Warn(
+			"invalid article external link",
+			zap.String("stage", "validate_link"),
+			zap.Error(err),
+		)
 		return domain.ArticleExternalLink{}, err
 	}
 	actor, err := domain.NewUserID(command.ActorID)
@@ -117,11 +121,12 @@ func (useCase *UseCase) Execute(
 		)
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to create article external link",
 			zap.String("stage", "create_link"),
 			zap.String("article_id", articleID.String()),
-			zap.Error(err),
 		)
 		return domain.ArticleExternalLink{}, err
 	}

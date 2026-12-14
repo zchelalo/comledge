@@ -50,7 +50,11 @@ func New(
 
 func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, error) {
 	log := middleware.LoggerFrom(ctx)
-	actor, articleID, fileID, err := filecommon.ParseIDs(command.ActorID, command.ArticleID, command.FileID)
+	actor, articleID, fileID, err := filecommon.ParseIDs(
+		command.ActorID,
+		command.ArticleID,
+		command.FileID,
+	)
 	if err != nil {
 		return Result{}, err
 	}

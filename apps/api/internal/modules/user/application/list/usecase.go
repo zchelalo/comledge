@@ -68,7 +68,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		return Result{}, ErrInvalidStatus
 	}
 	if status == "inactive" {
-		if err = uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
+		if err = uc.authorizer.Check(
+			ctx,
+			actor,
+			permissions.UserManage,
+		); err != nil {
 			return Result{}, err
 		}
 	}
@@ -80,12 +84,17 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		cmd.Limit,
 	)
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to list users",
 			zap.String("stage", "list_users"),
-			zap.Error(err),
 		)
 		return Result{}, err
 	}
-	return Result{Users: users, NextCursor: next, PrevCursor: prev}, nil
+	return Result{
+		Users:      users,
+		NextCursor: next,
+		PrevCursor: prev,
+	}, nil
 }

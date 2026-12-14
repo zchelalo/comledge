@@ -60,7 +60,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	if err != nil {
 		return err
 	}
-	if err := uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
+	if err := uc.authorizer.Check(
+		ctx,
+		actor,
+		permissions.UserManage,
+	); err != nil {
 		return err
 	}
 
@@ -80,7 +84,15 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		if _, err := uc.roles.ByIDForUpdate(ctx, roleID); err != nil {
 			return err
 		}
-		changed, err := uc.grants.AssignRole(ctx, domain.NewUserRole(userID, roleID, actor, now))
+		changed, err := uc.grants.AssignRole(
+			ctx,
+			domain.NewUserRole(
+				userID,
+				roleID,
+				actor,
+				now,
+			),
+		)
 		if err != nil {
 			return err
 		}
@@ -98,10 +110,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to assign role",
 			zap.String("stage", "assign_role"),
-			zap.Error(err),
 		)
 		return err
 	}

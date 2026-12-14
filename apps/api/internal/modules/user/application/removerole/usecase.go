@@ -53,7 +53,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	if err != nil {
 		return err
 	}
-	if err := uc.authorizer.Check(ctx, actor, permissions.UserManage); err != nil {
+	if err := uc.authorizer.Check(
+		ctx,
+		actor,
+		permissions.UserManage,
+	); err != nil {
 		return err
 	}
 	now := uc.clock.Now()
@@ -65,7 +69,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	mutated := false
 
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
-		changed, err := uc.grants.RemoveRole(ctx, userID, roleID)
+		changed, err := uc.grants.RemoveRole(
+			ctx,
+			userID,
+			roleID,
+		)
 		if err != nil {
 			return err
 		}
@@ -83,10 +91,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to remove role",
 			zap.String("stage", "remove_role"),
-			zap.Error(err),
 		)
 		return err
 	}

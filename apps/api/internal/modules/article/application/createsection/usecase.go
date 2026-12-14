@@ -59,7 +59,11 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.Section, er
 		return domain.Section{}, err
 	}
 
-	if err := uc.authorizer.CheckGlobal(ctx, actor, permissions.SectionManage); err != nil {
+	if err := uc.authorizer.CheckGlobal(
+		ctx,
+		actor,
+		permissions.SectionManage,
+	); err != nil {
 		return domain.Section{}, err
 	}
 
@@ -86,7 +90,16 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.Section, er
 	}
 
 	now := uc.clock.Now()
-	value := domain.NewSection(id, parent, cmd.Name, slug, cmd.Description, cmd.SortOrder, actor, now)
+	value := domain.NewSection(
+		id,
+		parent,
+		cmd.Name,
+		slug,
+		cmd.Description,
+		cmd.SortOrder,
+		actor,
+		now,
+	)
 
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		if parent != nil {
@@ -107,11 +120,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.Section, er
 		})
 	})
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to create section",
 			zap.String("stage", "create_section"),
 			zap.String("section_id", id.String()),
-			zap.Error(err),
 		)
 		return domain.Section{}, err
 	}
