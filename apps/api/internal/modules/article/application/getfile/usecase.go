@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/filecommon"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
@@ -11,6 +12,7 @@ import (
 	sharedstorage "github.com/zchelalo/comledge/apps/api/internal/shared/storage"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
+	"go.uber.org/zap"
 )
 
 type Result struct {
@@ -47,6 +49,7 @@ func New(
 }
 
 func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, error) {
+	log := middleware.LoggerFrom(ctx)
 	actor, articleID, fileID, err := filecommon.ParseIDs(command.ActorID, command.ArticleID, command.FileID)
 	if err != nil {
 		return Result{}, err
@@ -68,7 +71,9 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 	if err != nil {
 		return Result{}, err
 	}
-	if file.ArticleID() != articleID || file.Status() != enums.ArticleFileStatusAvailable || file.DeletedAt() != nil {
+	if file.ArticleID() != articleID ||
+		file.Status() != enums.ArticleFileStatusAvailable ||
+		file.DeletedAt() != nil {
 		return Result{}, ports.ErrArticleFileNotFound
 	}
 	downloadName := ""
@@ -83,7 +88,23 @@ func (useCase *UseCase) Execute(ctx context.Context, command Command) (Result, e
 		downloadName,
 	)
 	if err != nil {
+		err = filecommon.TranslateStorageFailure(
+			"article.GetFile.PresignDownload",
+			err,
+		)
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to presign article file download",
+			zap.String("stage", "presign_download"),
+			zap.String("article_id", articleID.String()),
+			zap.String("file_id", fileID.String()),
+		)
 		return Result{}, err
 	}
-	return Result{File: file, DownloadURL: url, ExpiresAt: expiresAt}, nil
+	return Result{
+		File:        file,
+		DownloadURL: url,
+		ExpiresAt:   expiresAt,
+	}, nil
 }

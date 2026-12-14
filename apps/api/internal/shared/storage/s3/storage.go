@@ -103,7 +103,7 @@ func (storage *Storage) PresignUpload(
 		Bucket: aws.String(storage.bucket), Key: aws.String(key), ContentType: aws.String(contentType),
 	}, func(options *s3.PresignOptions) { options.Expires = expires })
 	if err != nil {
-		return "", time.Time{}, fmt.Errorf("presign put object: %w", err)
+		return "", time.Time{}, fmt.Errorf("%w: presign put object: %w", sharedstorage.ErrUnavailable, err)
 	}
 	return result.URL, time.Now().UTC().Add(expires), nil
 }
@@ -124,7 +124,7 @@ func (storage *Storage) PresignDownload(
 		options.Expires = expires
 	})
 	if err != nil {
-		return "", time.Time{}, fmt.Errorf("presign get object: %w", err)
+		return "", time.Time{}, fmt.Errorf("%w: presign get object: %w", sharedstorage.ErrUnavailable, err)
 	}
 	return result.URL, time.Now().UTC().Add(expires), nil
 }
@@ -186,7 +186,7 @@ func (storage *Storage) Stat(ctx context.Context, key string) (sharedstorage.Obj
 	if isNotFound(err) {
 		return sharedstorage.ObjectInfo{}, false, nil
 	}
-	return sharedstorage.ObjectInfo{}, false, fmt.Errorf("head object: %w", err)
+	return sharedstorage.ObjectInfo{}, false, fmt.Errorf("%w: head object: %w", sharedstorage.ErrUnavailable, err)
 }
 
 func (storage *Storage) Get(ctx context.Context, key string, maxBytes int64) (sharedstorage.Object, error) {
@@ -201,7 +201,7 @@ func (storage *Storage) Get(ctx context.Context, key string, maxBytes int64) (sh
 		if isNotFound(err) {
 			return sharedstorage.Object{}, sharedstorage.ErrObjectNotFound
 		}
-		return sharedstorage.Object{}, fmt.Errorf("get object: %w", err)
+		return sharedstorage.Object{}, fmt.Errorf("%w: get object: %w", sharedstorage.ErrUnavailable, err)
 	}
 	defer result.Body.Close()
 	if result.ContentLength != nil && *result.ContentLength > maxBytes {
@@ -217,7 +217,7 @@ func (storage *Storage) Get(ctx context.Context, key string, maxBytes int64) (sh
 func readAtMost(reader io.Reader, maxBytes int64) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(reader, maxBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("read object: %w", err)
+		return nil, fmt.Errorf("%w: read object: %w", sharedstorage.ErrUnavailable, err)
 	}
 	if int64(len(data)) > maxBytes {
 		return nil, sharedstorage.ErrObjectTooLarge
@@ -231,7 +231,7 @@ func (storage *Storage) Delete(ctx context.Context, key string) error {
 		&s3.DeleteObjectInput{Bucket: aws.String(storage.bucket), Key: aws.String(key)},
 	)
 	if err != nil {
-		return fmt.Errorf("delete object: %w", err)
+		return fmt.Errorf("%w: delete object: %w", sharedstorage.ErrUnavailable, err)
 	}
 	return nil
 }
