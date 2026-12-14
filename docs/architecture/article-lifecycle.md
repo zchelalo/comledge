@@ -214,6 +214,16 @@ referenced by any retained version, including a draft, cannot be deleted and
 returns an `article_file_referenced` conflict. Unconfirmed uploads older than the
 configured TTL are marked as errors and removed by the cleanup worker.
 
+Unexpected object-storage failures while requesting an upload, inspecting or
+confirming an object, or signing a download return `503 storage_unavailable`
+without exposing infrastructure details; missing objects, invalid sizes, and
+authorization denials keep their own responses, and request cancellation or a
+deadline is preserved. A failed upload signing leaves the pending file row for
+the existing cleanup path. If confirmation has already committed and signing
+the download URL fails, retrying confirmation returns the confirmed file with a
+new URL without repeating the stored update or the `article.file_uploaded`
+audit event.
+
 The upload limit is selected from the persisted classification, never from a
 second client declaration: inline editor images keep the image limit, while
 normal attachments use the attachment limit (25 MiB by default). Request and
