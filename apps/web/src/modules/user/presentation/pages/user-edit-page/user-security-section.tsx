@@ -82,6 +82,7 @@ export function UserSecuritySection({
           <div className={styles.confirmEmail}>
             <Text>{t('confirm.rotate.emailPrompt')}</Text>
             <InputText
+              disabled={actionPending}
               value={confirmationEmail}
               onChange={(event) =>
                 onConfirmationEmailChange(event.target.value)

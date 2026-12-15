@@ -38,7 +38,10 @@ export function useAttachmentActions({
   const [failure, setFailure] = useState<AttachmentFailure | null>(null)
   const [pending, setPending] = useState<PendingUpload | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
-  const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [downloadingIds, setDownloadingIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  )
+  const downloadingRef = useRef(new Set<string>())
   const [fileToDelete, setFileToDelete] = useState<ArticleFile | null>(null)
 
   const runUpload = async (file: File, uploadId?: string) => {
@@ -85,13 +88,16 @@ export function useAttachmentActions({
   }
 
   const download = async (file: ArticleFile) => {
-    setDownloadingId(file.id)
+    if (downloadingRef.current.has(file.id)) return
+    downloadingRef.current.add(file.id)
+    setDownloadingIds(new Set(downloadingRef.current))
     try {
       await downloadArticleAttachment(articleId, file.id)
     } catch (error) {
       toast.error(t(articleErrorMessageKey(error)))
     } finally {
-      setDownloadingId(null)
+      downloadingRef.current.delete(file.id)
+      setDownloadingIds(new Set(downloadingRef.current))
     }
   }
 
@@ -118,7 +124,7 @@ export function useAttachmentActions({
     confirmFileDelete,
     deletingFile: deleteMutation.isPending,
     download,
-    downloadingId,
+    downloadingIds,
     failure,
     failureMessage,
     fileToDelete,

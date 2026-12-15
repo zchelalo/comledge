@@ -109,6 +109,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 	}
 
 	entityID := roleID.UUID()
+	mutated := false
 	err = uc.transactions.Within(ctx, func(ctx context.Context) error {
 		if _, err := uc.roles.ByIDForUpdate(ctx, roleID); err != nil {
 			return err
@@ -119,6 +120,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 				return err
 			}
 			if changed {
+				mutated = true
 				err = uc.audit.Append(
 					ctx,
 					ports.AuditEvent{
@@ -137,13 +139,29 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		}
 		return nil
 	})
+	log := middleware.LoggerFrom(ctx)
 	if err != nil {
 		middleware.LogFailure(
-			middleware.LoggerFrom(ctx),
+			log,
 			err,
 			"failed to set role permission batch",
 			zap.String("stage", "set_role_permissions"),
+			zap.String("role_id", roleID.String()),
 		)
+		return err
 	}
-	return err
+	if !mutated {
+		log.Debug(
+			"role permission batch was a no-op",
+			zap.String("stage", "set_role_permissions_noop"),
+			zap.String("role_id", roleID.String()),
+		)
+		return nil
+	}
+	log.Info(
+		"role permission batch applied",
+		zap.String("stage", "set_role_permissions_complete"),
+		zap.String("role_id", roleID.String()),
+	)
+	return nil
 }

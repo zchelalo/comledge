@@ -94,7 +94,9 @@ test('profile shows read-only identity and changes the password on desktop', asy
 
   await expect(page).toHaveURL(/\/sign-in/)
   await expect(
-    page.getByText('Tu contraseña se actualizó. Inicia sesión de nuevo con la nueva.'),
+    page.getByText(
+      'Tu contraseña se actualizó. Inicia sesión de nuevo con la nueva.',
+    ),
   ).toBeVisible()
   expect(state.passwordChanged).toBe(true)
 })

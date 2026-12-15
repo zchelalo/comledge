@@ -3,14 +3,19 @@
   "$schema": "../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "infra",
   "projectType": "application",
-  "implicitDependencies": ["api"],
+  "implicitDependencies": [
+    "api"
+  ],
   "targets": {
     "test": {
       "executor": "nx:run-commands",
       "options": {
         "command": "bash infra/lightsail/runtime/tests/deploy_test.sh",
         "cwd": "."
-      }
+      },
+      "inputs": [
+        "default"
+      ]
     },
     "test-integration": {
       "executor": "nx:run-commands",
@@ -25,8 +30,14 @@
       "options": {
         "command": "bash -n infra/lightsail/scripts/bootstrap-instance.sh && bash -n infra/lightsail/runtime/scripts/deploy-release.sh && bash -n infra/lightsail/runtime/scripts/restore-postgres.sh && bash -n infra/lightsail/runtime/scripts/backup-postgres.sh && bash -n infra/lightsail/runtime/tests/restore_test.sh && bash -n infra/lightsail/runtime/tests/deploy_test.sh && bash -n infra/lightsail/runtime/tests/backup_test.sh && bash -n infra/lightsail/runtime/tests/real_schema_test.sh",
         "cwd": "."
-      }
+      },
+      "inputs": [
+        "default"
+      ]
     }
   },
-  "tags": ["scope:infra", "type:infra"]
+  "tags": [
+    "scope:infra",
+    "type:infra"
+  ]
 }

@@ -25,6 +25,7 @@ export function Select({
   'aria-label': ariaLabel,
   className,
   disabled = false,
+  error = false,
   emptyLabel,
   errorLabel,
   hasMore = false,
@@ -252,6 +253,7 @@ export function Select({
         className={styles.trigger}
         aria-label={ariaLabel}
         aria-describedby={ariaDescribedBy}
+        aria-invalid={error || undefined}
         aria-haspopup='listbox'
         aria-expanded={open}
         disabled={disabled}

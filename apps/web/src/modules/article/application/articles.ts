@@ -42,12 +42,7 @@ export async function readArticleExport(
   id: string,
   format: ServerArticleExportFormat,
 ): Promise<{ blob: Blob; filename: string }> {
-  const response = await articleApi.exportArticle(id, format)
-  const disposition = response.headers.get('Content-Disposition') ?? ''
-  const filename =
-    disposition.match(/filename="?([^";]+)"?/i)?.[1] ??
-    `article.${format === 'plain_text' ? 'txt' : 'pdf'}`
-  return { blob: await response.blob(), filename }
+  return articleApi.exportArticle(id, format)
 }
 
 export async function saveArticleContent(

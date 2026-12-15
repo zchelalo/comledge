@@ -93,7 +93,12 @@ export function SectionEditPage() {
 
   return (
     <main className={styles.root}>
-      <button type='button' className={styles.back} onClick={back}>
+      <button
+        type='button'
+        className={styles.back}
+        disabled={update.isPending || remove.isPending}
+        onClick={back}
+      >
         <ArrowLeft /> {t('sections.actions.back')}
       </button>
       <PageHeader
@@ -154,6 +159,7 @@ export function SectionEditPage() {
         <div className={styles.confirmName}>
           <Text>{t('sections.confirm.delete.namePrompt')}</Text>
           <InputText
+            disabled={remove.isPending}
             value={confirmationName}
             onChange={(event) => setConfirmationName(event.target.value)}
             placeholder={section.data.name}

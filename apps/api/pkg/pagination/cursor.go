@@ -3,7 +3,6 @@ package pagination
 import (
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"time"
 	"uuid"
 
@@ -28,10 +27,10 @@ func EncodeCursor(id uuid.UUID) string {
 func DecodeCursor(cursor string) (uuid.UUID, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(cursor)
 	if err != nil {
-		return uuid.Nil(), err
+		return uuid.Nil(), apperror.ErrInvalidCursor.Because(err)
 	}
 	if len(raw) != 16 {
-		return uuid.Nil(), fmt.Errorf("invalid cursor format")
+		return uuid.Nil(), apperror.ErrInvalidCursor
 	}
 	var id uuid.UUID
 	copy(id[:], raw)

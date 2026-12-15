@@ -24,7 +24,7 @@ type AttachmentsQuery = {
 export function AttachmentsPanel({
   attachments,
   canEdit,
-  downloadingId,
+  downloadingIds,
   failure,
   failureMessage,
   fileAddRef,
@@ -44,7 +44,7 @@ export function AttachmentsPanel({
 }: {
   attachments: AttachmentsQuery
   canEdit: boolean
-  downloadingId: string | null
+  downloadingIds: ReadonlySet<string>
   failure: AttachmentFailure | null
   failureMessage: (value: AttachmentFailure) => string
   fileAddRef: React.RefObject<HTMLButtonElement | null>
@@ -175,7 +175,7 @@ export function AttachmentsPanel({
                 <button
                   type='button'
                   className={styles.iconButton}
-                  disabled={downloadingId === file.id}
+                  disabled={downloadingIds.has(file.id)}
                   aria-label={t('articles.resources.files.download', {
                     name: file.originalName,
                   })}

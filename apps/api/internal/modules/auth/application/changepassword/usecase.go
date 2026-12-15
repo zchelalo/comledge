@@ -111,11 +111,12 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 			)
 			return err
 		}
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to change password",
 			zap.String("stage", "change_password"),
 			zap.String("account_id", accountID.String()),
-			zap.Error(err),
 		)
 		return err
 	}

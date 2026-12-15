@@ -2,6 +2,7 @@ package setuserpermission
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -205,6 +206,20 @@ func TestExecuteRejectsPermissionOutsideArticleScope(t *testing.T) {
 	useCase, recorder, _, cmd := newFixture(true, permissions.UserManage)
 	if err := useCase.Execute(context.Background(), cmd); err != apperror.ErrInvalidPermissionScope {
 		t.Fatalf("error = %v, want %v", err, apperror.ErrInvalidPermissionScope)
+	}
+	recorder.assert(t, "permission.load")
+}
+
+func TestExecuteRejectsInvalidPermissionEffectAsTypedError(t *testing.T) {
+	useCase, recorder, _, cmd := newFixture(true, permissions.ArticleManagePermissions)
+	cmd.Effect = enums.PermissionEffect("invalid")
+
+	err := useCase.Execute(context.Background(), cmd)
+	if !errors.Is(err, domain.ErrInvalidPermissionEffect) {
+		t.Fatalf("error = %v, want ErrInvalidPermissionEffect cause", err)
+	}
+	if appErr, ok := apperror.As(err); !ok || appErr.Kind != apperror.InvalidArgument {
+		t.Fatalf("error = %v, want typed invalid argument", err)
 	}
 	recorder.assert(t, "permission.load")
 }

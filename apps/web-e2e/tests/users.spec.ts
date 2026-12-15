@@ -75,8 +75,12 @@ async function mockUserApi(page: Page) {
       const cursor = url.searchParams.get('cursor')
       await route.fulfill({
         json: {
-          data: { roles: cursor ? roleCatalog.slice(5) : roleCatalog.slice(0, 5) },
-          meta: cursor ? { prev_cursor: 'previous-page', page_size: 5 } : { next_cursor: 'next-page', page_size: 5 },
+          data: {
+            roles: cursor ? roleCatalog.slice(5) : roleCatalog.slice(0, 5),
+          },
+          meta: cursor
+            ? { prev_cursor: 'previous-page', page_size: 5 }
+            : { next_cursor: 'next-page', page_size: 5 },
         },
       })
       return
@@ -85,8 +89,14 @@ async function mockUserApi(page: Page) {
       const cursor = url.searchParams.get('cursor')
       await route.fulfill({
         json: {
-          data: { permissions: cursor ? permissionCatalog.slice(5) : permissionCatalog.slice(0, 5) },
-          meta: cursor ? { prev_cursor: 'previous-page', page_size: 5 } : { next_cursor: 'next-page', page_size: 5 },
+          data: {
+            permissions: cursor
+              ? permissionCatalog.slice(5)
+              : permissionCatalog.slice(0, 5),
+          },
+          meta: cursor
+            ? { prev_cursor: 'previous-page', page_size: 5 }
+            : { next_cursor: 'next-page', page_size: 5 },
         },
       })
       return
@@ -95,7 +105,9 @@ async function mockUserApi(page: Page) {
   })
 }
 
-test('user administration list and create view are responsive', async ({ page }) => {
+test('user administration list and create view are responsive', async ({
+  page,
+}) => {
   await mockUserApi(page)
   await page.addInitScript(() => {
     window.localStorage.setItem('comledge.web.language', 'es')
@@ -110,9 +122,14 @@ test('user administration list and create view are responsive', async ({ page })
   await expect(page.getByText('Mostrando usuarios activos')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Anterior' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Siguiente' })).toBeVisible()
-  await page.getByRole('button', { name: /Abrir acciones/ }).first().click()
+  await page
+    .getByRole('button', { name: /Abrir acciones/ })
+    .first()
+    .click()
   await expect(page.getByRole('menu')).toBeVisible()
-  await expect(page.getByRole('menu').getByRole('menuitem').first()).toBeVisible()
+  await expect(
+    page.getByRole('menu').getByRole('menuitem').first(),
+  ).toBeVisible()
   await expect(page.locator('body')).toHaveCSS('overflow', 'visible')
   await page.keyboard.press('Escape')
 
@@ -133,10 +150,14 @@ test('user administration list and create view are responsive', async ({ page })
 
   await page.getByRole('button', { name: 'Crear usuario' }).click()
   await expect(page).toHaveURL(/\/users\/new$/)
-  await expect(page.getByRole('heading', { name: 'Crear usuario' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Crear usuario' }),
+  ).toBeVisible()
 
   await expect(page.locator('#create-user-email')).toBeInViewport()
-  await expect(page.getByRole('button', { name: 'Crear usuario' }).last()).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Crear usuario' }).last(),
+  ).toBeVisible()
   await expect(page.getByText('Rol 5', { exact: true })).toBeVisible()
   await expect(page.getByText('Rol 6', { exact: true })).not.toBeVisible()
   await expect(

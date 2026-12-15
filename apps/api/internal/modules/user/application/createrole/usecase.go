@@ -16,6 +16,12 @@ import (
 	"go.uber.org/zap"
 )
 
+var errInvalidRoleName = apperror.New(
+	apperror.InvalidArgument,
+	"invalid_role_name",
+	"role name is required",
+)
+
 type Command struct {
 	ActorID     uuid.UUID
 	Key         string
@@ -80,7 +86,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.Role, error
 	}
 	name, err := domain.NewName(cmd.Name)
 	if err != nil {
-		return domain.Role{}, err
+		return domain.Role{}, errInvalidRoleName.Because(err)
 	}
 	now := uc.clock.Now()
 	role := domain.NewRole(

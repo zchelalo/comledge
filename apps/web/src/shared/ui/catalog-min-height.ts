@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useMediaQuery } from '@/hooks/use-media-query'
 
 export const catalogLimit = 5
 
@@ -9,23 +10,11 @@ export function useCatalogMinHeight(
   reserveMissingRows = false,
 ) {
   const listRef = useRef<HTMLDivElement>(null)
-  const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window === 'undefined'
-      ? true
-      : window.matchMedia('(min-width: 640px)').matches,
-  )
+  const isDesktop = useMediaQuery('(min-width: 640px)')
   const [measurement, setMeasurement] = useState<{
     height: number
     search: string
   }>()
-
-  useEffect(() => {
-    const media = window.matchMedia('(min-width: 640px)')
-    const update = () => setIsDesktop(media.matches)
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
 
   useEffect(() => {
     if (!isDesktop) setMeasurement(undefined)

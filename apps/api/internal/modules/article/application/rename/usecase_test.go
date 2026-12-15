@@ -13,6 +13,7 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/application/authorize"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
@@ -408,4 +409,28 @@ func renameContextWithLogs(t *testing.T) (context.Context, *observer.ObservedLog
 		t.Fatal("logger context was not captured")
 	}
 	return ctx, observed
+}
+
+func TestExecuteRejectsBlankTitleAsInvalidArgument(t *testing.T) {
+	fixture := newFixture(t)
+	useCase := fixture.useCase(t)
+
+	_, err := useCase.Execute(
+		context.Background(),
+		Command{
+			ActorID:              fixture.actor.UUID(),
+			ArticleID:            fixture.article.ID().UUID(),
+			Title:                "   ",
+			Slug:                 "old-slug",
+			BaseVersionID:        ptr(fixture.draft.ID().UUID()),
+			BaseRevision:         ptr(int64(1)),
+			BaseMetadataRevision: ptr(int64(1)),
+		},
+	)
+	if !apperror.IsExpected(err) {
+		t.Fatalf("error = %v, want an expected app error", err)
+	}
+	if !errors.Is(err, domain.ErrInvalidTitle) {
+		t.Fatalf("error = %v, want ErrInvalidTitle cause", err)
+	}
 }

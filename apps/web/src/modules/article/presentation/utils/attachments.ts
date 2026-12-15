@@ -30,8 +30,6 @@ export function formatFileSize(bytes: number, locale: string) {
   }).format(bytes / selected.divisor)
 }
 
-export const ARTICLE_ATTACHMENT_MAX_LABEL = '25 MB'
-
 export function attachmentMaxLabel(bytes: number, locale: string) {
   return formatFileSize(bytes, locale)
 }

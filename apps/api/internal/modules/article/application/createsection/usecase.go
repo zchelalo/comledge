@@ -11,8 +11,15 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/shared/clock"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/idgen"
 	"github.com/zchelalo/comledge/apps/api/internal/shared/tx"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
+)
+
+var errInvalidSlug = apperror.New(
+	apperror.InvalidArgument,
+	"invalid_slug",
+	"invalid section slug",
 )
 
 type Command struct {
@@ -74,7 +81,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.Section, er
 
 	slug, err := domain.NewSlug(cmd.Slug)
 	if err != nil {
-		return domain.Section{}, err
+		return domain.Section{}, errInvalidSlug.Because(err)
 	}
 
 	var parent *domain.SectionID

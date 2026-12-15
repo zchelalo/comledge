@@ -4,11 +4,70 @@
   "sourceRoot": "apps/web/src",
   "projectType": "application",
   "targets": {
-    "serve": {"executor": "nx:run-commands", "options": {"cwd": "apps/web", "command": "pnpm dev --host 0.0.0.0"}},
-    "build": {"executor": "nx:run-commands", "inputs": ["production", "^production", {"env": "VITE_API_BASE_URL"}], "options": {"cwd": "apps/web", "command": "pnpm exec vite build"}, "outputs": ["{projectRoot}/dist"]},
-    "test": {"executor": "nx:run-commands", "options": {"cwd": "apps/web", "command": "pnpm test"}},
-    "lint": {"executor": "nx:run-commands", "options": {"cwd": "apps/web", "command": "pnpm lint"}},
-    "typecheck": {"executor": "nx:run-commands", "options": {"cwd": "apps/web", "command": "tsc -b"}}
+    "serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/web",
+        "command": "pnpm dev --host 0.0.0.0"
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "production",
+        "^production",
+        "jsGlobals",
+        {
+          "env": "VITE_API_BASE_URL"
+        }
+      ],
+      "options": {
+        "cwd": "apps/web",
+        "command": "pnpm exec vite build"
+      },
+      "outputs": [
+        "{projectRoot}/dist"
+      ]
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/web",
+        "command": "pnpm test"
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "jsGlobals"
+      ]
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/web",
+        "command": "pnpm lint"
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "jsGlobals"
+      ]
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/web",
+        "command": "pnpm exec tsc -b"
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "jsGlobals"
+      ]
+    }
   },
-  "tags": ["scope:web", "type:app"]
+  "tags": [
+    "scope:web",
+    "type:app"
+  ]
 }

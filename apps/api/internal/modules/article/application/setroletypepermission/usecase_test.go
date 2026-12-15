@@ -2,6 +2,7 @@ package setroletypepermission
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -180,7 +181,7 @@ func TestExecuteNoOpDoesNotAudit(t *testing.T) {
 func TestExecuteRejectsInvalidEffectBeforeAuthorization(t *testing.T) {
 	useCase, recorder, _, cmd := newFixture(true)
 	cmd.Effect = ""
-	if err := useCase.Execute(context.Background(), cmd); err != domain.ErrInvalidPermissionEffect {
+	if err := useCase.Execute(context.Background(), cmd); !errors.Is(err, domain.ErrInvalidPermissionEffect) {
 		t.Fatalf("error = %v, want %v", err, domain.ErrInvalidPermissionEffect)
 	}
 	recorder.assert(t, "permission.load")

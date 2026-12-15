@@ -55,8 +55,6 @@ jobs:
 
       - name: Build release binaries and web
         run: |
-          pnpm nx run api:build --skip-nx-cache
-          pnpm nx run web:build --skip-nx-cache
           (cd apps/api && GOBIN="$PWD/bin" go install -tags postgres \
             github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3)
 

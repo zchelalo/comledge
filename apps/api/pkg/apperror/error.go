@@ -41,6 +41,11 @@ var (
 		"invalid_permission_scope",
 		"the permission is not valid for this resource",
 	)
+	ErrInvalidPermissionEffect = New(
+		InvalidArgument,
+		"invalid_permission_effect",
+		"permission effect must be allow or deny",
+	)
 )
 
 func (e *Error) At(op string) *Error {

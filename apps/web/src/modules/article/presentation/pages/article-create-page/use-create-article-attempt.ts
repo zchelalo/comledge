@@ -4,28 +4,31 @@ import { useTranslation } from 'react-i18next'
 import { Namespace } from '@/i18n/namespace'
 import { useCreateArticleMutation } from '@/modules/article/application/articles'
 import {
+  canStartNewAttempt,
+  isIdempotencyConflict,
+  isIdempotencyResultUnavailable,
+  isUnresolvedRejection,
+} from '@/modules/article/application/attempt-errors'
+import {
   deleteArticleFile,
   uploadArticleImage,
 } from '@/modules/article/application/files'
+import { recoverMissingAttemptImages } from '@/modules/article/application/inline-images'
 import type { ArticleInput } from '@/modules/article/domain/types'
 import { resolveArticleSubmission } from '@/modules/article/presentation/components/article-form/document'
 import type { ArticleFormHandle } from '@/modules/article/presentation/components/article-form/types'
 import {
   contentMatches,
-  reuploadExpiredImages,
   saveCreatedDocument,
   verifySavedContent,
 } from '@/modules/article/presentation/pages/article-create-page/create-attempt-content'
 import {
   type CreateAttemptSession,
-  canStartNewAttempt,
   clearStoredAttempt,
-  isUnresolvedRejection,
   persistAttempt,
   restoreAttemptSession,
 } from '@/modules/article/presentation/pages/article-create-page/create-attempt-session'
 import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
-import { ApiError } from '@/shared/http/api-error'
 import { toast } from '@/shared/utils/toast'
 
 // The attempt survives reloads and retries, so the key, the exact request body,
@@ -159,11 +162,11 @@ export function useCreateArticleAttempt({
           uploaded: session.uploaded,
         })
         if (!result) {
-          const recoveredImages = await reuploadExpiredImages({
+          const recoveredImages = await recoverMissingAttemptImages({
             articleId: created.id,
+            images: snapshot.images,
             persist: () => persist(session, postInput),
-            session,
-            snapshot,
+            uploaded: session.uploaded,
           })
           if (!recoveredImages) {
             throw new Error('article images are no longer available')
@@ -188,19 +191,13 @@ export function useCreateArticleAttempt({
       finish(created.slug)
     } catch (error) {
       if (!session.created) {
-        if (
-          error instanceof ApiError &&
-          error.code === 'idempotency_conflict'
-        ) {
+        if (isIdempotencyConflict(error)) {
           // Never invent another key automatically; keep the form frozen and
           // the stored attempt available for a manual check.
           setUncertain(true)
           return
         }
-        if (
-          error instanceof ApiError &&
-          error.code === 'idempotency_result_unavailable'
-        ) {
+        if (isIdempotencyResultUnavailable(error)) {
           // The original response cannot be reproduced and retrying will not
           // change that, so offer a manual check without clearing the attempt.
           setResultUnavailable(true)

@@ -127,6 +127,9 @@ const toCatalogUserOption = (user: CatalogUser) => ({
   value: user.id,
 })
 
+export const articleACLUsersQueryKey = ['article', 'acl-users'] as const
+export const articleACLRolesQueryKey = ['article', 'acl-roles'] as const
+
 export function useCatalogUserSelectOptions(articleId?: string) {
   return useSelectOptions({
     queryFn: async ({ cursor, limit, search, signal }) => {
@@ -137,7 +140,11 @@ export function useCatalogUserSelectOptions(articleId?: string) {
       )
       return { items: page.users, nextCursor: page.meta.nextCursor }
     },
-    queryKey: ['article', 'acl-users', 'select', articleId ?? 'all'] as const,
+    queryKey: [
+      ...articleACLUsersQueryKey,
+      'select',
+      articleId ?? 'all',
+    ] as const,
     toOption: toCatalogUserOption,
   })
 }
@@ -150,7 +157,7 @@ export function useCatalogUsersQuery(
     placeholderData: keepPreviousData,
     queryFn: ({ signal }) =>
       articleApi.catalogUsers(options, signal, articleId),
-    queryKey: ['article', 'acl-users', articleId, options] as const,
+    queryKey: [...articleACLUsersQueryKey, articleId, options] as const,
   })
 }
 
@@ -162,7 +169,7 @@ export function useCatalogRolesQuery(
     placeholderData: keepPreviousData,
     queryFn: ({ signal }) =>
       articleApi.catalogRoles(options, signal, articleId),
-    queryKey: ['article', 'acl-roles', articleId, options] as const,
+    queryKey: [...articleACLRolesQueryKey, articleId, options] as const,
   })
 }
 

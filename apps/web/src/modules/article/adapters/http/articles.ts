@@ -109,10 +109,15 @@ export const articleCrudApi = {
     })
   },
   async exportArticle(id: string, format: ServerArticleExportFormat) {
-    return apiResponse({
+    const response = await apiResponse({
       body: { format },
       method: 'POST',
       path: `/api/v1/articles/${id}/exports`,
     })
+    const disposition = response.headers.get('Content-Disposition') ?? ''
+    const filename =
+      disposition.match(/filename="?([^";]+)"?/i)?.[1] ??
+      `article.${format === 'plain_text' ? 'txt' : 'pdf'}`
+    return { blob: await response.blob(), filename }
   },
 }

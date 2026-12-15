@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Namespace } from '@/i18n/namespace'
 import {
@@ -18,6 +18,7 @@ export function useUserAccess(userId: string) {
   const roleAssignment = useRoleAssignmentMutation(userId)
   const permissionAssignment = usePermissionAssignmentMutation(userId)
   const [roleIds, setRoleIds] = useState<Set<string>>(new Set())
+  const mutationInFlight = useRef(false)
   const [permissionEffects, setPermissionEffects] = useState<
     Record<string, PermissionEffect | undefined>
   >({})
@@ -46,7 +47,8 @@ export function useUserAccess(userId: string) {
   const accessReady = !accessLoading && !accessError
 
   const changeRole = async (roleId: string, assigned: boolean) => {
-    if (!accessReady) return
+    if (!accessReady || mutationInFlight.current) return
+    mutationInFlight.current = true
     setRoleIds((current) => {
       const next = new Set(current)
       if (assigned) next.add(roleId)
@@ -67,6 +69,8 @@ export function useUserAccess(userId: string) {
       })
       toast.error(t(userErrorMessageKey(error)))
       await assignedRoles.refetch()
+    } finally {
+      mutationInFlight.current = false
     }
   }
 
@@ -74,7 +78,8 @@ export function useUserAccess(userId: string) {
     permissionId: string,
     effect: PermissionEffect | 'unset',
   ) => {
-    if (!accessReady) return
+    if (!accessReady || mutationInFlight.current) return
+    mutationInFlight.current = true
     const previous = permissionEffects[permissionId]
     setPermissionEffects((current) => ({
       ...current,
@@ -90,6 +95,8 @@ export function useUserAccess(userId: string) {
       }))
       toast.error(t(userErrorMessageKey(error)))
       await assignedPermissions.refetch()
+    } finally {
+      mutationInFlight.current = false
     }
   }
 

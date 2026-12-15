@@ -16,6 +16,7 @@ export type SelectProps = {
   'aria-label'?: string
   className?: string
   disabled?: boolean
+  error?: boolean
   emptyLabel?: string
   errorLabel?: string
   hasMore?: boolean

@@ -193,7 +193,7 @@ export const ArticleForm = forwardRef<
   }
 
   return (
-    <form className={styles.root} onSubmit={submit}>
+    <form className={styles.root} noValidate onSubmit={submit}>
       <div className={styles.grid}>
         <div className={styles.field}>
           <Label htmlFor='article-title'>{t('articles.form.title')}</Label>

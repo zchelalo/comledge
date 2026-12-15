@@ -146,9 +146,9 @@ test('article type select searches on the server and loads the next page', async
   await page.getByLabel('Buscar tipo').fill('Zeta')
   await searchRequest
   await page.getByRole('option', { name: 'Zeta Type' }).click()
-  await expect(page.getByRole('button', { name: 'Tipo', exact: true })).toContainText(
-    'Zeta Type',
-  )
+  await expect(
+    page.getByRole('button', { name: 'Tipo', exact: true }),
+  ).toContainText('Zeta Type')
 })
 
 test('section parent select searches the server and saves the chosen parent', async ({

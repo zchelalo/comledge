@@ -9,7 +9,7 @@ RUN apt-get update \
 RUN go install github.com/air-verse/air@v1.62.0
 RUN CGO_ENABLED=0 go install -tags postgres github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3
 
-COPY go.mod ./
+COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .

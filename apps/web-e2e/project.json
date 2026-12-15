@@ -2,9 +2,45 @@
   "name": "web-e2e",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
-  "implicitDependencies": ["web"],
+  "implicitDependencies": [
+    "web"
+  ],
   "targets": {
-    "e2e": {"executor": "nx:run-commands", "cache": false, "options": {"cwd": "apps/web-e2e", "command": "pnpm exec playwright test"}}
+    "e2e": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/web-e2e",
+        "command": "pnpm exec playwright test"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "^production",
+        "jsGlobals"
+      ],
+      "options": {
+        "cwd": "apps/web-e2e",
+        "command": "pnpm exec biome check tests playwright.config.ts"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "^production",
+        "jsGlobals"
+      ],
+      "options": {
+        "cwd": "apps/web-e2e",
+        "command": "pnpm exec tsc --noEmit"
+      }
+    }
   },
-  "tags": ["scope:web", "type:e2e"]
+  "tags": [
+    "scope:web",
+    "type:e2e"
+  ]
 }

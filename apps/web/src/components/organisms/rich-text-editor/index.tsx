@@ -29,8 +29,6 @@ import { useEditorToolbar } from '@/components/organisms/rich-text-editor/toolba
 import { Namespace } from '@/i18n/namespace'
 import styles from './rich-text-editor.module.css'
 
-export type { MarkdownParseResult }
-
 export type RichTextEditorHandle = {
   parseMarkdown: (markdown: string) => MarkdownParseResult
   appendDocument: (content: JSONContent) => { json: JSONContent; text: string }

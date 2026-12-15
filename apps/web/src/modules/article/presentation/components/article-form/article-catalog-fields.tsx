@@ -50,6 +50,7 @@ export function ArticleCatalogFields({
                 errors.articleTypeId ? 'article-type-error' : undefined
               }
               disabled={disabled}
+              error={Boolean(errors.articleTypeId)}
               label={t('articles.form.type')}
               placeholder={t('articles.form.select')}
               searchPlaceholder={t('articles.select.searchType')}
@@ -86,6 +87,7 @@ export function ArticleCatalogFields({
                 errors.articleLevelId ? 'article-level-error' : undefined
               }
               disabled={disabled}
+              error={Boolean(errors.articleLevelId)}
               label={t('articles.form.level')}
               placeholder={t('articles.form.select')}
               searchPlaceholder={t('articles.select.searchLevel')}

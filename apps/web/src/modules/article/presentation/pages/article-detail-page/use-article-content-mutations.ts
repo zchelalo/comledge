@@ -3,6 +3,7 @@ import type {
   usePublishArticleMutation,
   useUpdateArticleMutation,
 } from '@/modules/article/application/articles'
+import { isArticleFileNotReady } from '@/modules/article/application/attempt-errors'
 import { ArticleLocalError } from '@/modules/article/domain/errors'
 import type {
   ArticleDetail,
@@ -17,7 +18,6 @@ import {
   isPublishReadBack,
   jsonEquals,
 } from '@/modules/article/presentation/utils/publish-verification'
-import { ApiError } from '@/shared/http/api-error'
 
 // Saving and publishing share the base captured before the first await and the
 // same verification: the response must describe the content that was sent, and
@@ -67,10 +67,7 @@ export function useArticleContentMutations({
         input: snapshot,
       })
     } catch (error) {
-      if (
-        !(error instanceof ApiError) ||
-        error.code !== 'article_file_not_ready'
-      ) {
+      if (!isArticleFileNotReady(error)) {
         throw error
       }
       if (!(await images.recoverExpiredInlineImages(source))) throw error
@@ -134,11 +131,7 @@ export function useArticleContentMutations({
         snapshot ? { base: baseAtStart, input: snapshot } : undefined,
       )
     } catch (error) {
-      if (
-        !snapshot ||
-        !(error instanceof ApiError) ||
-        error.code !== 'article_file_not_ready'
-      ) {
+      if (!snapshot || !isArticleFileNotReady(error)) {
         throw error
       }
       if (!(await images.recoverExpiredInlineImages(source))) throw error

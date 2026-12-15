@@ -13,6 +13,8 @@ const mutationState = vi.hoisted(() => ({
   refetch: () => Promise.resolve({ data: null as unknown }),
 }))
 
+const navState = vi.hoisted(() => ({ articleSlug: 'getting-started' }))
+
 function makeDetail(overrides: { revision?: number; title?: string } = {}) {
   return {
     article: {
@@ -70,7 +72,7 @@ function makeDetail(overrides: { revision?: number; title?: string } = {}) {
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children?: never }) => <span>{children}</span>,
   useNavigate: () => vi.fn(),
-  useParams: () => ({ articleSlug: 'getting-started' }),
+  useParams: () => ({ articleSlug: navState.articleSlug }),
 }))
 
 vi.mock('@/modules/article/application/files', () => ({
@@ -163,6 +165,7 @@ describe('ArticleDetailPage', () => {
     ;(
       globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
+    navState.articleSlug = 'getting-started'
     queryState.detail = makeDetail()
     mutationState.save = () => Promise.resolve(undefined)
     mutationState.refetch = () => Promise.resolve({ data: queryState.detail })
@@ -174,6 +177,26 @@ describe('ArticleDetailPage', () => {
   afterEach(() => {
     act(() => root.unmount())
     container.remove()
+  })
+
+  it('remounts article state when the slug changes', async () => {
+    await act(async () => {
+      root.render(<ArticleDetailPage />)
+    })
+    await flush()
+    const input = container.querySelector('input') as HTMLInputElement
+    await setInputValue(input, 'Edited article A')
+
+    navState.articleSlug = 'second-article'
+    queryState.detail = makeDetail({ title: 'Second article' })
+    await act(async () => {
+      root.render(<ArticleDetailPage />)
+    })
+    await flush()
+
+    expect((container.querySelector('input') as HTMLInputElement).value).toBe(
+      'Second article',
+    )
   })
 
   it('renders the loaded draft content inside the editor', async () => {

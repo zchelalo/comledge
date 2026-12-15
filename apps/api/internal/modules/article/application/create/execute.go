@@ -9,9 +9,16 @@ import (
 	"github.com/zchelalo/comledge/apps/api/internal/middleware"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/domain"
 	"github.com/zchelalo/comledge/apps/api/internal/modules/article/ports"
+	"github.com/zchelalo/comledge/apps/api/pkg/apperror"
 	"github.com/zchelalo/comledge/apps/api/pkg/enums"
 	"github.com/zchelalo/comledge/apps/api/pkg/permissions"
 	"go.uber.org/zap"
+)
+
+var errInvalidTitle = apperror.New(
+	apperror.InvalidArgument,
+	"invalid_title",
+	"invalid article title",
 )
 
 func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
@@ -47,7 +54,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	}
 	title, err := domain.NewTitle(cmd.Title)
 	if err != nil {
-		return Result{}, err
+		return Result{}, errInvalidTitle.Because(err)
 	}
 	version, err := domain.NewVersion(
 		versionID,

@@ -1,5 +1,4 @@
 import type { JSONContent } from '@tiptap/react'
-import type { ArticleInput } from '@/modules/article/domain/types'
 
 export type PendingArticleImage = {
   file: File
@@ -10,15 +9,6 @@ export type ArticleSubmissionSnapshot = {
   document: { json: JSONContent; text: string }
   outgoing: { json: JSONContent; text: string }
   images: PendingArticleImage[]
-}
-
-export type ArticleFormHandle = {
-  openImport: () => void
-  prepareSubmission: () => ArticleSubmissionSnapshot | null
-  clearPendingImages: () => void
-  // Restores a previously submitted draft into the form without local files,
-  // used to let the person correct a rejected attempt after a reload.
-  hydrate: (input: ArticleInput) => void
 }
 
 export function resolveArticleSubmission(

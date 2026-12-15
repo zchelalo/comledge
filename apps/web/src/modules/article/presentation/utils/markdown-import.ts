@@ -1,5 +1,5 @@
 import type { JSONContent } from '@tiptap/react'
-import type { MarkdownParseResult } from '@/components/organisms/rich-text-editor'
+import type { MarkdownParseResult } from '@/components/organisms/rich-text-editor/editor-document'
 import { getAppLanguage } from '@/i18n'
 import { isValidArticleSlug } from '@/modules/article/domain/article-identity'
 import { formatFileSize } from '@/modules/article/presentation/utils/attachments'

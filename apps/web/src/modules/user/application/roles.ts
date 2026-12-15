@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { articleACLRolesQueryKey } from '@/modules/article/application/catalogs'
 import { userApi } from '@/modules/user/adapters/http'
 import { capabilitiesQueryKey } from '@/modules/user/application/capabilities'
 import { userQueryKey } from '@/modules/user/application/current-user'
@@ -89,7 +90,7 @@ function useInvalidateRoles() {
       // effective capabilities.
       queryClient.invalidateQueries({ queryKey: capabilitiesQueryKey }),
       // Contextual ACL principal pickers include role labels and active state.
-      queryClient.invalidateQueries({ queryKey: ['article', 'acl-roles'] }),
+      queryClient.invalidateQueries({ queryKey: articleACLRolesQueryKey }),
     ])
   }
 }

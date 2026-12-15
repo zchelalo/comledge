@@ -20,8 +20,6 @@
   "devDependencies": {
     "@biomejs/biome": "^2.2.0",
     "@nx/js": "^22.0.0",
-    "@nx/playwright": "^22.0.0",
-    "@nx/vite": "^22.0.0",
     "@playwright/test": "^1.55.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",

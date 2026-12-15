@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { ArrowLeft, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
@@ -38,6 +38,7 @@ export function RoleEditPage() {
   >({})
   const [confirm, setConfirm] = useState(false)
   const [confirmationName, setConfirmationName] = useState('')
+  const mutationInFlight = useRef(false)
 
   // Never hydrate from an undefined read: an empty map would look like "no
   // permissions" and the editor would write over the real grant set.
@@ -72,7 +73,8 @@ export function RoleEditPage() {
     permissionId: string,
     effect: PermissionEffect | 'unset',
   ) => {
-    if (!permissionsReady) return
+    if (!permissionsReady || mutationInFlight.current) return
+    mutationInFlight.current = true
     const previous = effects[permissionId]
     setEffects((current) => ({
       ...current,
@@ -90,9 +92,13 @@ export function RoleEditPage() {
       }))
       toast.error(t(roleErrorMessageKey(error)))
       await permissions.refetch()
+    } finally {
+      mutationInFlight.current = false
     }
   }
   const save = async (input: RoleInput) => {
+    if (mutationInFlight.current) return
+    mutationInFlight.current = true
     try {
       await update.mutateAsync(input)
       toast.success(t('roles.feedback.updated'))
@@ -105,15 +111,21 @@ export function RoleEditPage() {
       }
     } catch (error) {
       toast.error(t(roleErrorMessageKey(error)))
+    } finally {
+      mutationInFlight.current = false
     }
   }
   const deleteRole = async () => {
+    if (mutationInFlight.current) return
+    mutationInFlight.current = true
     try {
       await remove.mutateAsync(roleID)
       toast.success(t('roles.feedback.deleted'))
       back()
     } catch (error) {
       toast.error(t(roleErrorMessageKey(error)))
+    } finally {
+      mutationInFlight.current = false
     }
   }
 
@@ -135,7 +147,12 @@ export function RoleEditPage() {
 
   return (
     <main className={styles.root}>
-      <button type='button' className={styles.back} onClick={back}>
+      <button
+        type='button'
+        className={styles.back}
+        disabled={update.isPending || remove.isPending || assign.isPending}
+        onClick={back}
+      >
         <ArrowLeft /> {t('roles.actions.back')}
       </button>
       <PageHeader
@@ -214,6 +231,7 @@ export function RoleEditPage() {
         <div className={styles.confirmName}>
           <Text>{t('roles.confirm.delete.namePrompt')}</Text>
           <InputText
+            disabled={remove.isPending}
             value={confirmationName}
             onChange={(event) => setConfirmationName(event.target.value)}
             placeholder={role.data.name}

@@ -128,7 +128,8 @@ pnpm nx run-many -t lint,typecheck,build,test
 The API contributes `lint`, `build`, `test`, and an explicit
 `test-integration` target. `infra` contributes `lint` and a fast `test`; its
 stateful Docker/PostgreSQL suites run explicitly with
-`pnpm nx run infra:test-integration`.
+`pnpm nx run infra:test-integration`. `web-e2e` contributes `lint` and
+`typecheck` in addition to its separate `e2e` target.
 
 Playwright is separate from `test`. It starts Vite through
 `apps/web-e2e/playwright.config.ts`, and reuses an existing server when one is
