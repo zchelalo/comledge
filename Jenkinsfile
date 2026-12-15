@@ -53,14 +53,19 @@ pipeline {
 
     stage('API integration tests') {
       steps {
+        script {
+          env.PG_CONTAINER = sh(
+            script: '''printf 'comledge-int-%s' "$(printf '%s:%s' "$JOB_NAME" "$BUILD_NUMBER" | sha256sum | cut -c1-32)"''',
+            returnStdout: true
+          ).trim()
+        }
         sh '''
-          set -e
-          PG_CONTAINER="comledge-int-${BUILD_NUMBER}"
+          set -eu
+          : "${PG_CONTAINER:?missing PG_CONTAINER}"
           cleanup() {
             docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
-          cleanup
           docker run -d --name "$PG_CONTAINER" \
             --network jenkins-local_default \
             -e POSTGRES_USER=postgres \
@@ -91,7 +96,12 @@ pipeline {
 
   post {
     always {
-      sh 'docker rm -f "comledge-int-${BUILD_NUMBER}" >/dev/null 2>&1 || true'
+      sh '''
+        set -eu
+        if [ -n "${PG_CONTAINER:-}" ]; then
+          docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
+        fi
+      '''
       deleteDir()
     }
   }

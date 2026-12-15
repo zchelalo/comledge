@@ -12,7 +12,7 @@
 set -Eeuo pipefail
 
 IMAGE="postgres:17"
-CONTAINER="comledge-real-schema-test"
+CONTAINER=""
 MIGRATE_VERSION="v4.18.3"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
@@ -35,7 +35,9 @@ done
 failures=0
 last_output="$(mktemp)"
 cleanup() {
-  docker rm -f "${CONTAINER}" >/dev/null 2>&1 || true
+  if [ -n "${CONTAINER}" ]; then
+    docker rm -f "${CONTAINER}" >/dev/null 2>&1 || true
+  fi
   rm -f "${last_output}"
 }
 trap cleanup EXIT
@@ -178,10 +180,9 @@ probe_bad_migration() {
 }
 
 echo "starting disposable PostgreSQL"
-docker rm -f "${CONTAINER}" >/dev/null 2>&1 || true
-docker run -d --name "${CONTAINER}" \
+CONTAINER="$(docker run -d \
   -e POSTGRES_PASSWORD=test -e POSTGRES_HOST_AUTH_METHOD=scram-sha-256 \
-  "${IMAGE}" >/dev/null
+  "${IMAGE}")"
 ready=0
 for _ in $(seq 1 90); do
   if docker exec "${CONTAINER}" psql -U postgres -tAc "SELECT 1" >/dev/null 2>&1; then

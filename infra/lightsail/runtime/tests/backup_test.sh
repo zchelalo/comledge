@@ -6,7 +6,7 @@
 set -Eeuo pipefail
 
 IMAGE="postgres:17"
-CONTAINER="comledge-backup-test"
+CONTAINER=""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKUP_SCRIPT="${SCRIPT_DIR}/../scripts/backup-postgres.sh"
 MIGRATE_PASSWORD="migrate-secret"
@@ -14,7 +14,9 @@ LOCK="/tmp/maintenance.lock"
 
 failures=0
 cleanup() {
-  docker rm -f "${CONTAINER}" >/dev/null 2>&1 || true
+  if [ -n "${CONTAINER}" ]; then
+    docker rm -f "${CONTAINER}" >/dev/null 2>&1 || true
+  fi
 }
 trap cleanup EXIT
 
@@ -38,10 +40,9 @@ run_backup() {
 }
 
 echo "starting disposable PostgreSQL"
-docker rm -f "${CONTAINER}" >/dev/null 2>&1 || true
-docker run -d --name "${CONTAINER}" \
+CONTAINER="$(docker run -d \
   -e POSTGRES_PASSWORD=test -e POSTGRES_HOST_AUTH_METHOD=scram-sha-256 \
-  "${IMAGE}" >/dev/null
+  "${IMAGE}")"
 ready=0
 for _ in $(seq 1 90); do
   if docker exec "${CONTAINER}" psql -U postgres -tAc "SELECT 1" >/dev/null 2>&1; then

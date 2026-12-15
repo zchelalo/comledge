@@ -8,7 +8,7 @@
 set -Eeuo pipefail
 
 IMAGE="postgres:17"
-CONTAINER="comledge-restore-test"
+CONTAINER=""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RESTORE_SCRIPT="${SCRIPT_DIR}/../scripts/restore-postgres.sh"
 DATA_MOUNT="/mnt/comledge-data"
@@ -18,7 +18,9 @@ APP_PASSWORD="app-secret"
 failures=0
 last_output="$(mktemp)"
 cleanup() {
-  docker rm -f "${CONTAINER}" >/dev/null 2>&1 || true
+  if [ -n "${CONTAINER}" ]; then
+    docker rm -f "${CONTAINER}" >/dev/null 2>&1 || true
+  fi
   rm -f "${last_output}"
 }
 trap cleanup EXIT
@@ -241,10 +243,9 @@ chmod +x /usr/local/bin/aws'
 }
 
 echo "starting disposable PostgreSQL"
-docker rm -f "${CONTAINER}" >/dev/null 2>&1 || true
-docker run -d --name "${CONTAINER}" \
+CONTAINER="$(docker run -d \
   -e POSTGRES_PASSWORD=test -e POSTGRES_HOST_AUTH_METHOD=scram-sha-256 \
-  "${IMAGE}" >/dev/null
+  "${IMAGE}")"
 # The entrypoint starts, initializes, then restarts the server; wait until two
 # consecutive queries succeed so setup does not race the restart.
 ready=0
