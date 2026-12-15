@@ -252,13 +252,14 @@ deploy se hace **después** de que el código esté revisado, versionado e integ
 en `main`; el release se construye **fuera de Lightsail**, porque la VM de 1 GiB
 no compila Go ni Vite.
 
-> **CI y despliegue.** El workflow `CI` valida pull requests y `main` con
-> `nx affected`. El despliegue de producción se ejecuta manualmente desde el
-> workflow `Deploy production` con un SHA integrado en `main`; ese workflow
-> repite la validación completa con `--skip-nx-cache` antes de empaquetar.
-> También se conserva el procedimiento manual de esta sección como recuperación.
-> El gate sigue siendo la revisión humana: no interpretes la ausencia de checks
-> como aprobación.
+> **CI y despliegue.** Jenkins valida pull requests y `main`; el check
+> `continuous-integration/jenkins/pr-head` es obligatorio para fusionar y `main`
+> publica `continuous-integration/jenkins/branch`. El despliegue de producción
+> se ejecuta manualmente desde el workflow `Deploy production` con un SHA
+> integrado en `main`; ese workflow repite la validación completa con
+> `--skip-nx-cache` antes de empaquetar. También se conserva el procedimiento
+> manual de esta sección como recuperación. El gate sigue siendo la revisión
+> humana: no interpretes la ausencia de checks como aprobación.
 
 1. Validar y construir en tu máquina. Con todos los cambios versionados y el
    árbol limpio:
