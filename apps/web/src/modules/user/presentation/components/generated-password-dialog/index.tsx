@@ -1,5 +1,5 @@
 import { Check, Copy } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
@@ -18,21 +18,30 @@ export function GeneratedPasswordDialog({
   const { t } = useTranslation(Namespace.User)
   const [copied, setCopied] = useState(false)
   const [copyFailed, setCopyFailed] = useState(false)
+  const copyAttempt = useRef(0)
 
-  // A new password must not keep any status from the previous one.
+  // A new password must not keep any status from the previous one, and a
+  // pending clipboard write from an earlier password must be ignored.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the password prop changes.
   useEffect(() => {
+    copyAttempt.current += 1
     setCopied(false)
     setCopyFailed(false)
+    return () => {
+      copyAttempt.current += 1
+    }
   }, [password])
 
   const copy = async () => {
     if (!password) return
+    const current = ++copyAttempt.current
     try {
       await navigator.clipboard.writeText(password)
+      if (copyAttempt.current !== current) return
       setCopied(true)
       setCopyFailed(false)
     } catch {
+      if (copyAttempt.current !== current) return
       setCopied(false)
       setCopyFailed(true)
     }

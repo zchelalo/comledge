@@ -1,4 +1,5 @@
 import {
+  onlineManager,
   QueryClient,
   QueryClientProvider,
   type UseMutationResult,
@@ -13,6 +14,7 @@ import {
 import {
   type ArticleFileUploadAttempt,
   ArticleFileUploadError,
+  ArticleOfflineError,
   useDeleteArticleFileMutation,
   useUploadArticleFileMutation,
 } from '@/modules/article/application/files'
@@ -68,6 +70,7 @@ describe('article attachment mutations', () => {
       globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
     vi.clearAllMocks()
+    onlineManager.setOnline(true)
     client = new QueryClient({
       defaultOptions: {
         mutations: { retry: 0 },
@@ -99,6 +102,7 @@ describe('article attachment mutations', () => {
   })
 
   afterEach(() => {
+    onlineManager.setOnline(true)
     act(() => root.unmount())
     container.remove()
     client.clear()
@@ -337,5 +341,128 @@ describe('article attachment mutations', () => {
 
     expect(api.deleteArticleFile).toHaveBeenCalledWith(articleId, 'file-1')
     assertOnlyAttachmentsInvalidated()
+  })
+
+  it('rejects offline uploads immediately and preserves an existing upload id for a manual retry', async () => {
+    onlineManager.setOnline(false)
+    let caught: unknown
+
+    await act(async () => {
+      try {
+        await uploadMutation?.mutateAsync({
+          file,
+          mimeType: 'application/pdf',
+          uploadId: 'upload-existing',
+        })
+      } catch (error) {
+        caught = error
+      }
+    })
+
+    expect(caught).toBeInstanceOf(ArticleFileUploadError)
+    expect((caught as ArticleFileUploadError).original).toBeInstanceOf(
+      ArticleOfflineError,
+    )
+    expect((caught as ArticleFileUploadError).uploadId).toBe('upload-existing')
+    expect(api.requestArticleFileUpload).not.toHaveBeenCalled()
+    expect(api.uploadToSignedUrl).not.toHaveBeenCalled()
+    expect(api.confirmArticleFileUpload).not.toHaveBeenCalled()
+
+    onlineManager.setOnline(true)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(api.requestArticleFileUpload).not.toHaveBeenCalled()
+    expect(api.confirmArticleFileUpload).not.toHaveBeenCalled()
+
+    api.confirmArticleFileUpload.mockResolvedValue(confirmed)
+    await act(async () => {
+      await uploadMutation?.mutateAsync({
+        file,
+        mimeType: 'application/pdf',
+        uploadId: 'upload-existing',
+      })
+    })
+
+    expect(api.confirmArticleFileUpload).toHaveBeenCalledTimes(1)
+    expect(api.confirmArticleFileUpload).toHaveBeenCalledWith(
+      articleId,
+      'upload-existing',
+      'available',
+    )
+    expect(api.requestArticleFileUpload).not.toHaveBeenCalled()
+    expect(api.uploadToSignedUrl).not.toHaveBeenCalled()
+  })
+
+  it('rejects offline new uploads without queuing them when connectivity returns', async () => {
+    onlineManager.setOnline(false)
+    let caught: unknown
+
+    await act(async () => {
+      try {
+        await uploadMutation?.mutateAsync({
+          file,
+          mimeType: 'application/pdf',
+        })
+      } catch (error) {
+        caught = error
+      }
+    })
+
+    expect(caught).toBeInstanceOf(ArticleFileUploadError)
+    expect((caught as ArticleFileUploadError).original).toBeInstanceOf(
+      ArticleOfflineError,
+    )
+    expect((caught as ArticleFileUploadError).uploadId).toBeUndefined()
+    expect(api.requestArticleFileUpload).not.toHaveBeenCalled()
+
+    onlineManager.setOnline(true)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(api.requestArticleFileUpload).not.toHaveBeenCalled()
+    expect(api.uploadToSignedUrl).not.toHaveBeenCalled()
+    expect(api.confirmArticleFileUpload).not.toHaveBeenCalled()
+
+    api.requestArticleFileUpload.mockResolvedValue(upload)
+    api.uploadToSignedUrl.mockResolvedValue(undefined)
+    api.confirmArticleFileUpload.mockResolvedValue(confirmed)
+    await act(async () => {
+      await uploadMutation?.mutateAsync({
+        file,
+        mimeType: 'application/pdf',
+      })
+    })
+    expect(api.requestArticleFileUpload).toHaveBeenCalledTimes(1)
+    expect(api.uploadToSignedUrl).toHaveBeenCalledTimes(1)
+    expect(api.confirmArticleFileUpload).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects offline deletes without queuing them when connectivity returns', async () => {
+    onlineManager.setOnline(false)
+    let caught: unknown
+
+    await act(async () => {
+      try {
+        await deleteMutation?.mutateAsync('file-1')
+      } catch (error) {
+        caught = error
+      }
+    })
+
+    expect(caught).toBeInstanceOf(ArticleOfflineError)
+    expect(api.deleteArticleFile).not.toHaveBeenCalled()
+
+    onlineManager.setOnline(true)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(api.deleteArticleFile).not.toHaveBeenCalled()
+
+    api.deleteArticleFile.mockResolvedValue(undefined)
+    await act(async () => {
+      await deleteMutation?.mutateAsync('file-1')
+    })
+    expect(api.deleteArticleFile).toHaveBeenCalledTimes(1)
   })
 })
