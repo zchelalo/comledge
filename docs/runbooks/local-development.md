@@ -158,3 +158,46 @@ database, MinIO objects, and Go caches survive.
 
 Targets, task dependencies, caching, and affected selection are documented in
 [`docs/guidelines/nx-workspace.md`](../guidelines/nx-workspace.md).
+
+## Jenkins webhook smoke
+
+Before changing branch protection or retiring GitHub Actions, verify the
+Jenkins pull-request webhook with an intentional failure and a follow-up fix:
+
+1. Push a commit containing a recognizable temporary failure after PostgreSQL
+   is ready in the `API integration tests` stage.
+2. Confirm the GitHub webhook deliveries for the PR opening and update return
+   `200`, and that Jenkins publishes `continuous-integration/jenkins/pr-head`
+   as a failed commit status for that exact head SHA.
+3. Confirm the disposable PostgreSQL container for that build was removed.
+4. Push a second commit that removes only the temporary failure. Confirm a new
+   webhook delivery triggers a full Jenkins build that publishes the same check
+   context as successful for the new head SHA.
+5. Record the PR, SHA, Jenkins build, check status, and webhook delivery links
+   below before merging. Do not change required checks or disable GitHub Actions
+   as part of this smoke.
+
+### Recorded smoke evidence
+
+Verified 2026-12-15 with GitHub Actions left enabled and no branch protection
+changes:
+
+- PR: <https://github.com/zchelalo/comledge/pull/25>
+- Red commit `0e20416629fce1c3878e27d3a9b318c0ea3136fa`:
+  - webhook delivery
+    [`3859666548371234816`](https://github.com/zchelalo/comledge/settings/hooks/725101927/deliveries/3859666548371234816)
+    (`pull_request` / `opened`, HTTP 200);
+  - Jenkins build [#1](http://127.0.0.1:18743/job/comledge/job/PR-25/1/display/redirect)
+    finished `FAILURE` after `INTENTIONAL_JENKINS_WEBHOOK_SMOKE_FAILURE`;
+  - GitHub check `continuous-integration/jenkins/pr-head` was red/failed for
+    that SHA, and the disposable PostgreSQL container was removed by both the
+    trap and post cleanup.
+- Green commit `aac8d0d7d279684a045934e581cb5f95869a1ce3` (removed only the
+  temporary failure):
+  - webhook delivery
+    [`3859668050309644288`](https://github.com/zchelalo/comledge/settings/hooks/725101927/deliveries/3859668050309644288)
+    (`pull_request` / `synchronize`, HTTP 200);
+  - Jenkins build [#2](http://127.0.0.1:18743/job/comledge/job/PR-25/2/display/redirect)
+    finished `SUCCESS`;
+  - the same check context published success for the new SHA, with no
+    `comledge-int-*` containers left behind.
