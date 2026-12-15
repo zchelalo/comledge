@@ -184,14 +184,26 @@ func directoryRowsUsers(ctx context.Context, q directoryQueries, search, cursor 
 		return nil, "", err
 	}
 	if direction == pagination.DirectionPrevious {
-		previous, e := q.ListArticleDirectoryUsersPrevious(ctx, articledb.ListArticleDirectoryUsersPreviousParams{CursorID: *id, Search: searchText(search), LimitCount: limit})
+		previous, e := q.ListArticleDirectoryUsersPrevious(ctx, articledb.ListArticleDirectoryUsersPreviousParams{
+			CursorID:   *id,
+			Search:     searchText(search),
+			LimitCount: limit,
+		})
 		rows := make([]articledb.ListArticleDirectoryUsersRow, len(previous))
 		for index, row := range previous {
-			rows[index] = articledb.ListArticleDirectoryUsersRow{ID: row.ID, Email: row.Email, DisplayName: row.DisplayName}
+			rows[index] = articledb.ListArticleDirectoryUsersRow{
+				ID:          row.ID,
+				Email:       row.Email,
+				DisplayName: row.DisplayName,
+			}
 		}
 		return rows, direction, e
 	}
-	rows, err := q.ListArticleDirectoryUsers(ctx, articledb.ListArticleDirectoryUsersParams{CursorID: id, Search: searchText(search), LimitCount: limit})
+	rows, err := q.ListArticleDirectoryUsers(ctx, articledb.ListArticleDirectoryUsersParams{
+		CursorID:   id,
+		Search:     searchText(search),
+		LimitCount: limit,
+	})
 	return rows, direction, err
 }
 
@@ -201,14 +213,29 @@ func directoryRowsRoles(ctx context.Context, q directoryQueries, search, cursor 
 		return nil, "", err
 	}
 	if direction == pagination.DirectionPrevious {
-		previous, e := q.ListArticleDirectoryRolesPrevious(ctx, articledb.ListArticleDirectoryRolesPreviousParams{CursorID: *id, Search: searchText(search), LimitCount: limit})
+		previous, e := q.ListArticleDirectoryRolesPrevious(ctx, articledb.ListArticleDirectoryRolesPreviousParams{
+			CursorID:   *id,
+			Search:     searchText(search),
+			LimitCount: limit,
+		})
 		rows := make([]articledb.ListArticleDirectoryRolesRow, len(previous))
 		for index, row := range previous {
-			rows[index] = articledb.ListArticleDirectoryRolesRow{ID: row.ID, Key: row.Key, Name: row.Name, Description: row.Description, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+			rows[index] = articledb.ListArticleDirectoryRolesRow{
+				ID:          row.ID,
+				Key:         row.Key,
+				Name:        row.Name,
+				Description: row.Description,
+				CreatedAt:   row.CreatedAt,
+				UpdatedAt:   row.UpdatedAt,
+			}
 		}
 		return rows, direction, e
 	}
-	rows, err := q.ListArticleDirectoryRoles(ctx, articledb.ListArticleDirectoryRolesParams{CursorID: id, Search: searchText(search), LimitCount: limit})
+	rows, err := q.ListArticleDirectoryRoles(ctx, articledb.ListArticleDirectoryRolesParams{
+		CursorID:   id,
+		Search:     searchText(search),
+		LimitCount: limit,
+	})
 	return rows, direction, err
 }
 
@@ -218,10 +245,18 @@ func directoryRowsPermissions(ctx context.Context, q directoryQueries, search, c
 		return nil, "", err
 	}
 	if direction == pagination.DirectionPrevious {
-		rows, e := q.ListArticleDirectoryPermissionsPrevious(ctx, articledb.ListArticleDirectoryPermissionsPreviousParams{CursorID: *id, Search: searchText(search), LimitCount: limit})
+		rows, e := q.ListArticleDirectoryPermissionsPrevious(ctx, articledb.ListArticleDirectoryPermissionsPreviousParams{
+			CursorID:   *id,
+			Search:     searchText(search),
+			LimitCount: limit,
+		})
 		return rows, direction, e
 	}
-	rows, err := q.ListArticleDirectoryPermissions(ctx, articledb.ListArticleDirectoryPermissionsParams{CursorID: id, Search: searchText(search), LimitCount: limit})
+	rows, err := q.ListArticleDirectoryPermissions(ctx, articledb.ListArticleDirectoryPermissionsParams{
+		CursorID:   id,
+		Search:     searchText(search),
+		LimitCount: limit,
+	})
 	return rows, direction, err
 }
 
@@ -230,11 +265,13 @@ func reverseUsers(rows []articledb.ListArticleDirectoryUsersRow) {
 		rows[i], rows[j] = rows[j], rows[i]
 	}
 }
+
 func reverseRoles(rows []articledb.ListArticleDirectoryRolesRow) {
 	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
 		rows[i], rows[j] = rows[j], rows[i]
 	}
 }
+
 func reversePermissions(rows []articledb.Permission) {
 	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
 		rows[i], rows[j] = rows[j], rows[i]

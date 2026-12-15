@@ -109,7 +109,8 @@ func NewHandler(useCases UseCases, defaultLimit int32) *Handler {
 		removeRolePermissionUC: useCases.RemoveRolePermission,
 		listPermissionsUC:      useCases.ListPermissions,
 		defaultLimit:           defaultLimit,
-		listUserPermissionsUC:  useCases.ListUserPermissions, listUserRolesUC: useCases.ListUserRoles,
+		listUserPermissionsUC:  useCases.ListUserPermissions,
+		listUserRolesUC:        useCases.ListUserRoles,
 		listRolePermissionsUC:  useCases.ListRolePermissions,
 		listSelfCapabilitiesUC: useCases.ListSelfCapabilities,
 	}
