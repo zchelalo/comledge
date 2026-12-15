@@ -1,4 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  onlineManager,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { articleApi } from '@/modules/article/adapters/http'
 import { articleAttachmentsQueryKey } from '@/modules/article/application/articles'
 import type {
@@ -94,6 +98,17 @@ export type ArticleFileUploadAttempt = {
   uploadId?: string
 }
 
+export class ArticleOfflineError extends Error {
+  constructor() {
+    super('article attachment mutation requires a network connection')
+    this.name = 'ArticleOfflineError'
+  }
+}
+
+function requireOnline() {
+  if (!onlineManager.isOnline()) throw new ArticleOfflineError()
+}
+
 // The application layer keeps the recoverable upload id when a request fails so
 // presentation can offer an explicit retry without interpreting HTTP codes.
 export class ArticleFileUploadError extends Error {
@@ -125,6 +140,7 @@ export async function resumeArticleFileUpload(
 ): Promise<ArticleFile> {
   let uploadId = input.uploadId
   try {
+    requireOnline()
     if (uploadId) {
       try {
         return await confirmArticleFileUpload(articleId, uploadId)
@@ -166,6 +182,7 @@ export function useUploadArticleFileMutation(articleId: string) {
   >({
     mutationFn: (input: ArticleFileUploadAttempt) =>
       resumeArticleFileUpload(articleId, input),
+    networkMode: 'always',
     onSuccess: () =>
       queryClient.invalidateQueries({
         queryKey: articleAttachmentsQueryKey(articleId),
@@ -176,7 +193,11 @@ export function useUploadArticleFileMutation(articleId: string) {
 export function useDeleteArticleFileMutation(articleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (fileId: string) => deleteArticleFile(articleId, fileId),
+    mutationFn: (fileId: string) => {
+      requireOnline()
+      return deleteArticleFile(articleId, fileId)
+    },
+    networkMode: 'always',
     onSuccess: () =>
       queryClient.invalidateQueries({
         queryKey: articleAttachmentsQueryKey(articleId),

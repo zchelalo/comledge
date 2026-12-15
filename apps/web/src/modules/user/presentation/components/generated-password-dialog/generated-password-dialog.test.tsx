@@ -23,11 +23,36 @@ describe('GeneratedPasswordDialog clipboard safety', () => {
     document.body.innerHTML = ''
   })
 
-  async function render(password: string) {
+  async function render(password?: string) {
     await act(async () => {
       root.render(
         <GeneratedPasswordDialog onClose={() => {}} password={password} />,
       )
+    })
+  }
+
+  function deferred() {
+    let resolve!: () => void
+    let reject!: (reason?: unknown) => void
+    const promise = new Promise<void>((resolvePromise, rejectPromise) => {
+      resolve = resolvePromise
+      reject = rejectPromise
+    })
+    return { promise, reject, resolve }
+  }
+
+  async function clickCopy() {
+    await act(async () => {
+      copyButton()?.click()
+      await Promise.resolve()
+    })
+  }
+
+  async function settle(action: () => void) {
+    await act(async () => {
+      action()
+      await Promise.resolve()
+      await Promise.resolve()
     })
   }
 
@@ -66,6 +91,86 @@ describe('GeneratedPasswordDialog clipboard safety', () => {
 
     await render('third-secret-password')
     expect(copyButton()?.textContent).toContain('Copiar')
+    expect(document.body.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('ignores a late clipboard success after the password changes', async () => {
+    const pending = deferred()
+    const writeText = vi.fn().mockReturnValueOnce(pending.promise)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    await render('secret-password')
+    await clickCopy()
+
+    await render('new-secret-password')
+    await settle(() => pending.resolve())
+    expect(copyButton()?.textContent).toContain('Copiar')
+    expect(document.body.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('ignores a late clipboard failure after closing and reopening the dialog', async () => {
+    const pending = deferred()
+    const writeText = vi.fn().mockReturnValueOnce(pending.promise)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    await render('secret-password')
+    await clickCopy()
+
+    await render()
+    await render('new-secret-password')
+    await settle(() => pending.reject(new Error('denied')))
+    expect(copyButton()?.textContent).toContain('Copiar')
+    expect(document.body.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('only lets the latest copy attempt publish a failure', async () => {
+    const first = deferred()
+    const second = deferred()
+    const writeText = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    await render('secret-password')
+    await clickCopy()
+    await clickCopy()
+    await settle(() => second.reject(new Error('denied')))
+    expect(copyButton()?.textContent).toContain('Copiar')
+    expect(
+      document.body.querySelector('[role="alert"]')?.textContent,
+    ).toContain('No se pudo copiar la contraseña')
+
+    await settle(() => first.resolve())
+    expect(copyButton()?.textContent).toContain('Copiar')
+    expect(document.body.querySelector('[role="alert"]')).not.toBeNull()
+  })
+
+  it('keeps the latest success when an earlier copy fails late', async () => {
+    const first = deferred()
+    const second = deferred()
+    const writeText = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    await render('secret-password')
+    await clickCopy()
+    await clickCopy()
+    await settle(() => second.resolve())
+    expect(copyButton()?.textContent).toContain('Copiada')
+
+    await settle(() => first.reject(new Error('denied')))
+    expect(copyButton()?.textContent).toContain('Copiada')
     expect(document.body.querySelector('[role="alert"]')).toBeNull()
   })
 })
