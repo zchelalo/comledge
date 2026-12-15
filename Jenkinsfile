@@ -82,8 +82,6 @@ pipeline {
           done
           test "$ready" -eq 1
           docker exec "$PG_CONTAINER" pg_isready -U postgres -d comledge_test
-          echo "INTENTIONAL_JENKINS_WEBHOOK_SMOKE_FAILURE: PR smoke expects Jenkins red" >&2
-          exit 1
           export COMLEDGE_TEST_DATABASE_URL="postgres://postgres:postgres@${PG_CONTAINER}:5432/comledge_test?sslmode=disable"
           go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3
           "$(go env GOPATH)/bin/migrate" \
