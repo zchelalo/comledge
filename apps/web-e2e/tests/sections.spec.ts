@@ -115,7 +115,9 @@ test('sections show their hierarchy and mutate by UUID', async ({ page }) => {
   await expect(
     page.getByText('No se pudo cargar la sección.', { exact: true }),
   ).toBeVisible()
-  await expect(page.getByText('Engineering knowledge', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('Engineering knowledge', { exact: true }),
+  ).toBeVisible()
   await expect(
     page.getByRole('button', { name: 'Contraer Engineering' }),
   ).toBeVisible()

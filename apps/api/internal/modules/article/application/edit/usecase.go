@@ -30,6 +30,24 @@ var errVersionPreconditionRequired = apperror.New(
 	"base_version_id and base_revision are required to update content",
 )
 
+var errInvalidTitle = apperror.New(
+	apperror.InvalidArgument,
+	"invalid_title",
+	"invalid article title",
+)
+
+var errArticleArchived = apperror.New(
+	apperror.Conflict,
+	"article_archived",
+	"article is archived",
+)
+
+var errVersionNotPublishable = apperror.New(
+	apperror.Conflict,
+	"version_not_publishable",
+	"article version is not editable",
+)
+
 type UseCase struct {
 	articles     ports.ArticleStore
 	versions     ports.VersionStore
@@ -83,7 +101,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	}
 	title, err := domain.NewTitle(cmd.Title)
 	if err != nil {
-		return Result{}, err
+		return Result{}, errInvalidTitle.Because(err)
 	}
 	now := uc.clock.Now()
 	state := &editState{
@@ -162,7 +180,7 @@ func (uc *UseCase) editInTransaction(
 			return errVersionConflict
 		}
 		if err = version.UpdateContent(state.title, state.cmd.ContentJSON, state.cmd.ContentText, state.actor, state.now); err != nil {
-			return err
+			return errVersionNotPublishable.Because(err)
 		}
 	} else {
 		publishedID := article.PublishedVersionID()
@@ -200,7 +218,7 @@ func (uc *UseCase) editInTransaction(
 			return err
 		}
 		if err = article.SetDraftVersion(versionID, state.now); err != nil {
-			return err
+			return errArticleArchived.Because(err)
 		}
 		if err = uc.versions.Create(ctx, version); err != nil {
 			return err
@@ -212,7 +230,7 @@ func (uc *UseCase) editInTransaction(
 			return err
 		}
 		if err := article.MarkContentUpdated(state.now); err != nil {
-			return err
+			return errArticleArchived.Because(err)
 		}
 	}
 	if err := uc.articles.Update(ctx, article); err != nil {

@@ -80,7 +80,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 
 	effect := cmd.Effect
 	if !effect.Valid() {
-		return domain.ErrInvalidPermissionEffect
+		return apperror.ErrInvalidPermissionEffect.Because(domain.ErrInvalidPermissionEffect)
 	}
 	if err := uc.authorizer.CheckGlobal(ctx, actor, permissions.ArticleLevelManage); err != nil {
 		return err

@@ -93,7 +93,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	}
 	title, err := domain.NewTitle(cmd.Title)
 	if err != nil {
-		return Result{}, err
+		return Result{}, errInvalidTitle.Because(err)
 	}
 	if utf8.RuneCountInString(title.String()) > 200 {
 		return Result{}, errInvalidTitle

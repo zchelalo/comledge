@@ -11,7 +11,8 @@
       "!{projectRoot}/**/*.test.*",
       "!{projectRoot}/**/*_test.go"
     ],
-    "sharedGlobals": [
+    "sharedGlobals": [],
+    "jsGlobals": [
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/biome.json",
       "{workspaceRoot}/tsconfig.base.json",

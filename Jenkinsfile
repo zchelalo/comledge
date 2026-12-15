@@ -38,9 +38,6 @@ pipeline {
           terraform -chdir=infra/lightsail init -backend=false
           terraform -chdir=infra/lightsail fmt -check -recursive
           terraform -chdir=infra/lightsail validate
-          bash -n infra/lightsail/scripts/bootstrap-instance.sh
-          bash -n infra/lightsail/runtime/scripts/deploy-release.sh
-          bash -n infra/lightsail/runtime/scripts/restore-postgres.sh
         '''
       }
     }

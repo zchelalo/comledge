@@ -123,6 +123,12 @@ var errVersionPreconditionRequired = apperror.New(
 	"base_version_id and base_revision are required to update content",
 )
 
+var errInvalidTitle = apperror.New(
+	apperror.InvalidArgument,
+	"invalid_title",
+	"invalid article title",
+)
+
 type publishState struct {
 	cmd       Command
 	actor     domain.UserID
@@ -196,7 +202,7 @@ func (uc *UseCase) publishInTransaction(
 		}
 		title, titleErr := domain.NewTitle(state.cmd.Title)
 		if titleErr != nil {
-			return titleErr
+			return errInvalidTitle.Because(titleErr)
 		}
 		versionID, idErr := domain.NewVersionID(uc.ids.NewUUID())
 		if idErr != nil {
@@ -222,9 +228,12 @@ func (uc *UseCase) publishInTransaction(
 		if state.cmd.HasContent {
 			title, titleErr := domain.NewTitle(state.cmd.Title)
 			if titleErr != nil {
-				return titleErr
+				return errInvalidTitle.Because(titleErr)
 			}
 			if err = version.UpdateContent(title, state.cmd.ContentJSON, state.cmd.ContentText, state.actor, now); err != nil {
+				if errors.Is(err, domain.ErrVersionNotPublishable) {
+					return publishConflict(err)
+				}
 				return err
 			}
 		}

@@ -54,7 +54,7 @@ directory and outputs.
 |---|---|
 | `api` | `env`, `keys`, `migrate`, `migrate-down`, `seed`, `serve`, `down`, `logs`, `build`, `sqlc`, `test`, `test-integration`, `lint` |
 | `web` | `serve`, `build`, `test`, `lint`, `typecheck` |
-| `web-e2e` | `e2e` |
+| `web-e2e` | `e2e`, `typecheck`, `lint` |
 | `infra` | `test`, `test-integration`, `lint` |
 
 `api:build` produces both `comledge-api` and `comledge-bootstrap-admin`; deploys
@@ -65,6 +65,9 @@ requires `COMLEDGE_TEST_DATABASE_URL`, runs with `-count=1`, and is never
 cached: a missing database must fail instead of passing a skipped suite.
 `infra:test-integration` and `web-e2e:e2e` are uncached because they depend on
 Docker, PostgreSQL, or a live Vite server. `infra:test` stays fast and cacheable.
+`web-e2e` also exposes static `lint` and `typecheck` targets so Playwright-only
+changes are validated by `nx affected`. `api:sqlc` is cached using its SQL
+inputs (`sqlc.yaml`, migrations, and query files) and the Go runtime version.
 
 The JavaScript plugin exposes the `dev`, `preview`, and `format` package scripts
 as Nx targets. The Vite and Playwright plugins are not enabled because their
@@ -105,8 +108,9 @@ rule configured.
 disables it for `serve`, because a long-running server is not a reusable
 artifact. `infra:test-integration`, `api:test-integration` and `web-e2e:e2e` also
 set `cache: false` because they depend on Docker, a database, or a live server.
-Targets without a cache setting, such as `migrate`, `seed`, `keys`, `down`,
-`logs`, and `sqlc`, are not cached.
+The stateful API targets `env`, `keys`, `migrate`, `migrate-down`, `seed`,
+`down`, and `logs` explicitly disable caching. `api:sqlc` is cached with only
+`sqlc.yaml`, migration SQL, query SQL, and the Go runtime version as inputs.
 
 The cache is local to `.nx/cache`, which Git ignores. No remote cache or Nx Cloud
 is configured, so results are not shared between machines or CI runners.
@@ -115,8 +119,11 @@ A cache hit requires the same target, arguments, and inputs. Inputs are defined
 in `nx.json`:
 
 - `default`: every file under the project root plus `sharedGlobals`.
-- `sharedGlobals`: `pnpm-lock.yaml`, `biome.json`, `tsconfig.base.json`, `.nvmrc`
-  and the root `.env.example`.
+- `sharedGlobals`: workspace-wide inputs shared by all toolchains (currently
+  empty).
+- `jsGlobals`: `pnpm-lock.yaml`, `biome.json`, `tsconfig.base.json`, `.nvmrc`,
+  and the root `.env.example`; added explicitly to `web` and `web-e2e` targets
+  so JavaScript tooling changes do not invalidate Go or infrastructure caches.
 - `production`: `default` without `*.spec.*`, `*.test.*` and `*_test.go`.
 
 `production` excludes test files for both toolchains, so changing an API or web
@@ -162,8 +169,9 @@ targets:
 pnpm nx run-many -t lint,typecheck,build,test
 ```
 
-That selection includes `api`, `web`, and `infra`. `api` has no `typecheck`
-target, and `web-e2e` only declares `e2e`, so neither is selected by that command.
+That selection includes `api`, `web`, `infra`, and `web-e2e`. `api` has no
+`typecheck` target, and `web-e2e` contributes only its static `lint` and
+`typecheck` targets to that selection; it has no `build`/`test` targets.
 To limit a full run to the applications:
 
 ```bash

@@ -85,7 +85,7 @@ func TestExecuteExpectedAccessDenialLogsWarnWithStage(t *testing.T) {
 		t.Fatalf("error = %v, want %v", err, denied)
 	}
 
-	entries := observed.FilterMessage("audit access denied").All()
+	entries := observed.FilterMessage("failed to authorize audit access").All()
 	if len(entries) != 1 {
 		t.Fatalf("entries = %d, want 1", len(entries))
 	}
@@ -121,5 +121,27 @@ func TestExecuteUnexpectedStoreFailureLogsErrorWithStage(t *testing.T) {
 	fields := entries[0].ContextMap()
 	if fields["stage"] != "list_audit" || fields["entity_type"] != "article" {
 		t.Fatalf("fields = %v", fields)
+	}
+}
+
+func TestExecuteUnexpectedAuthorizationFailureLogsErrorWithStage(t *testing.T) {
+	cause := errors.New("authorization query failed")
+	useCase := New(&auditStore{}, authorizerStub{err: cause})
+	ctx, observed := contextWithLogs(t)
+
+	_, err := useCase.Execute(ctx, command())
+	if !errors.Is(err, cause) {
+		t.Fatalf("error = %v, want %v", err, cause)
+	}
+
+	entries := observed.FilterMessage("failed to authorize audit access").All()
+	if len(entries) != 1 {
+		t.Fatalf("entries = %d, want 1", len(entries))
+	}
+	if entries[0].Level != zapcore.ErrorLevel {
+		t.Fatalf("level = %v, want error", entries[0].Level)
+	}
+	if entries[0].ContextMap()["stage"] != "authorize" {
+		t.Fatalf("fields = %v", entries[0].ContextMap())
 	}
 }

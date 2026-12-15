@@ -6,24 +6,29 @@
   "targets": {
     "env": {
       "executor": "nx:run-commands",
+      "cache": false,
       "options": {"command": "test -f apps/api/.env || cp apps/api/.env.example apps/api/.env"}
     },
     "keys": {
       "executor": "nx:run-commands",
+      "cache": false,
       "options": {"command": "sh scripts/create_keys.sh", "cwd": "apps/api"}
     },
     "migrate": {
       "executor": "nx:run-commands",
+      "cache": false,
       "dependsOn": ["env"],
       "options": {"command": "sh apps/api/scripts/migrate.sh up", "cwd": "."}
     },
     "migrate-down": {
       "executor": "nx:run-commands",
+      "cache": false,
       "dependsOn": ["env"],
       "options": {"command": "sh apps/api/scripts/migrate.sh down", "cwd": "."}
     },
     "seed": {
       "executor": "nx:run-commands",
+      "cache": false,
       "dependsOn": ["env", "migrate"],
       "options": {"command": "sh apps/api/scripts/seed_local.sh", "cwd": "."}
     },
@@ -34,23 +39,34 @@
     },
     "down": {
       "executor": "nx:run-commands",
+      "cache": false,
       "options": {"command": "docker compose --env-file apps/api/.env -f .docker/compose.yml down", "cwd": "."}
     },
     "logs": {
       "executor": "nx:run-commands",
+      "cache": false,
       "options": {"command": "docker compose --env-file apps/api/.env -f .docker/compose.yml logs -f api", "cwd": "."}
     },
     "build": {
       "executor": "nx:run-commands",
-      "inputs": ["production", "^production", {"runtime": "go version"}],
+      "inputs": [
+        "production",
+        "^production",
+        {"env": "GOOS"},
+        {"env": "GOARCH"},
+        {"env": "CGO_ENABLED"},
+        {"runtime": "go version"}
+      ],
       "options": {"command": "mkdir -p bin && go build -buildvcs=false -o bin/comledge-api ./cmd && go build -buildvcs=false -o bin/comledge-bootstrap-admin ./cmd/bootstrap-admin", "cwd": "apps/api"},
       "outputs": ["{projectRoot}/bin"]
     },
     "sqlc": {
       "executor": "nx:run-commands",
+      "cache": true,
       "inputs": [
-        "default",
-        "!{projectRoot}/internal/db/sqlc/**",
+        "{projectRoot}/sqlc.yaml",
+        "{projectRoot}/internal/db/migrations/**/*.sql",
+        "{projectRoot}/internal/modules/**/queries/**/*.sql",
         {"runtime": "go version"}
       ],
       "options": {"command": "go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate", "cwd": "apps/api"},

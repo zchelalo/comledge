@@ -76,8 +76,10 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		},
 	)
 	if err != nil {
-		log.Warn(
-			"audit access denied",
+		middleware.LogFailure(
+			log,
+			err,
+			"failed to authorize audit access",
 			zap.String("stage", "authorize"),
 			zap.String("actor_id", actor.String()),
 			zap.String("entity_type", cmd.EntityType),

@@ -87,7 +87,7 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) error {
 		return apperror.ErrInvalidPermissionScope
 	}
 	if !cmd.Effect.Valid() {
-		return domain.ErrInvalidPermissionEffect
+		return apperror.ErrInvalidPermissionEffect.Because(domain.ErrInvalidPermissionEffect)
 	}
 	now := uc.clock.Now()
 	mutated := false

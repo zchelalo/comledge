@@ -42,22 +42,24 @@ func (uc *UseCase) Execute(ctx context.Context, cmd Command) (domain.User, error
 		}
 		user, err := uc.users.ByIDIncludingDeleted(ctx, target)
 		if err != nil {
-			log.Error(
+			middleware.LogFailure(
+				log,
+				err,
 				"failed to load user",
 				zap.String("stage", "load_user"),
 				zap.String("user_id", target.String()),
-				zap.Error(err),
 			)
 		}
 		return user, err
 	}
 	user, err := uc.users.ByID(ctx, target)
 	if err != nil {
-		log.Error(
+		middleware.LogFailure(
+			log,
+			err,
 			"failed to load user",
 			zap.String("stage", "load_user"),
 			zap.String("user_id", target.String()),
-			zap.Error(err),
 		)
 		return domain.User{}, err
 	}
