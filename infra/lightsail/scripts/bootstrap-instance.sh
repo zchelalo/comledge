@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Comledge Lightsail bootstrapper — idempotent first-run setup (run as root).
 #
+# Kept as a single self-contained script because it is copied to a fresh
+# instance and run before the repository exists there; splitting it would add
+# files to provision and keep synchronized during bootstrapping.
+#
 # PostgreSQL data, JWT signing keys and the generated database passwords live on
 # the attached Lightsail data disk, never on the instance root volume. The
 # instance can be destroyed and recreated; this script reattaches the existing

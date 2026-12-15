@@ -16,8 +16,7 @@
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/biome.json",
       "{workspaceRoot}/tsconfig.base.json",
-      "{workspaceRoot}/.nvmrc",
-      "{workspaceRoot}/.env.example"
+      "{workspaceRoot}/.nvmrc"
     ]
   },
   "targetDefaults": {

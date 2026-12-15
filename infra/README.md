@@ -98,13 +98,8 @@ terraform apply tfplan
 ## Consultas locales
 
 ```bash
-terraform -chdir=infra/bootstrap fmt -check
-terraform -chdir=infra/bootstrap init -backend=false && terraform -chdir=infra/bootstrap validate
-terraform -chdir=infra/lightsail fmt -check
-terraform -chdir=infra/lightsail init -backend=false && terraform -chdir=infra/lightsail validate
-bash -n infra/lightsail/scripts/bootstrap-instance.sh
-bash -n infra/lightsail/runtime/scripts/deploy-release.sh
-bash -n infra/lightsail/runtime/scripts/restore-postgres.sh
+pnpm nx run infra:terraform-validate
+pnpm nx run infra:lint
 ```
 
 ## Límites y migración futura

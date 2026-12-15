@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Comledge release deployment (run as root on the Lightsail instance).
 #
+# Kept as a single executable because it is packaged and transferred alongside
+# each release tarball; splitting it would complicate installation and rollback
+# of the helper itself.
+#
 # Usage: deploy-release.sh <release.tar.gz> <release-id>
 #
 # The archive must contain, at its top level:

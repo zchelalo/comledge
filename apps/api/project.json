@@ -64,6 +64,7 @@
       "executor": "nx:run-commands",
       "cache": true,
       "inputs": [
+        "{projectRoot}/project.json",
         "{projectRoot}/sqlc.yaml",
         "{projectRoot}/internal/db/migrations/**/*.sql",
         "{projectRoot}/internal/modules/**/queries/**/*.sql",

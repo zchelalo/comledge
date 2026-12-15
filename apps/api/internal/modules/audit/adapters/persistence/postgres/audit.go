@@ -94,7 +94,12 @@ func (r *AuditRepository) ListByEntity(
 		if direction == pagination.DirectionNext {
 			x = &cursorID
 		}
-		v, e = r.q.ListAuditEventsByEntity(c, auditdb.ListAuditEventsByEntityParams{EntityType: t, EntityID: &id, CursorID: x, LimitCount: l + 1})
+		v, e = r.q.ListAuditEventsByEntity(c, auditdb.ListAuditEventsByEntityParams{
+			EntityType: t,
+			EntityID:   &id,
+			CursorID:   x,
+			LimitCount: l + 1,
+		})
 	}
 	if e != nil {
 		return nil, "", "", pgerrors.Map("audit.AuditRepository.ListByEntity", e)
@@ -124,7 +129,15 @@ func (r *AuditRepository) ListByEntity(
 		if !a.CreatedAt.Valid {
 			return nil, "", "", apperror.ErrMapping.At("audit.AuditRepository.ListByEntity")
 		}
-		ev, e := domain.NewAuditEvent(x, actor, a.Action, a.EntityType, a.EntityID, a.Metadata, a.CreatedAt.Time)
+		ev, e := domain.NewAuditEvent(
+			x,
+			actor,
+			a.Action,
+			a.EntityType,
+			a.EntityID,
+			a.Metadata,
+			a.CreatedAt.Time,
+		)
 		if e != nil {
 			return nil, "", "", apperror.ErrMapping.At("audit.AuditRepository.ListByEntity").Because(e)
 		}
