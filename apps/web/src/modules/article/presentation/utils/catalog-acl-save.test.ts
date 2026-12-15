@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CatalogACLDraft } from '@/modules/article/presentation/components/catalog-acl-editor'
+import type { CatalogACLDraft } from '@/modules/article/presentation/components/catalog-acl-editor/types'
 import { buildCatalogACLBatches } from '@/modules/article/presentation/utils/catalog-acl-save'
 
 describe('buildCatalogACLBatches', () => {

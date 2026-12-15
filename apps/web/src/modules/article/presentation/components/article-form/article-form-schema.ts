@@ -1,15 +1,13 @@
 import { z } from 'zod'
+import {
+  articleSlugSchema,
+  articleTitleSchema,
+} from '@/modules/article/domain/article-identity'
 import type { ArticleInput } from '@/modules/article/domain/types'
 
 const schema = z.object({
-  title: z.string().trim().min(1).max(200),
-  slug: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
-    .refine((value) => value.toLowerCase() !== 'new')
-    .refine((value) => !/[/?#]/.test(value)),
+  title: articleTitleSchema,
+  slug: articleSlugSchema,
   articleTypeId: z.string().min(1),
   articleLevelId: z.string().min(1),
   sectionId: z.string().nullable(),

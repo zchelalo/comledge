@@ -26,10 +26,8 @@ import {
   ArticleResources,
   type ArticleResourcesHandle,
 } from '@/modules/article/presentation/components/article-resources'
-import {
-  CatalogACLEditor,
-  emptyCatalogACLDraft,
-} from '@/modules/article/presentation/components/catalog-acl-editor'
+import { CatalogACLEditor } from '@/modules/article/presentation/components/catalog-acl-editor'
+import { emptyCatalogACLDraft } from '@/modules/article/presentation/components/catalog-acl-editor/types'
 import {
   MarkdownImportDialog,
   type MarkdownImportOutcome,

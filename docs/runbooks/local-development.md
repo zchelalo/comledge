@@ -125,9 +125,10 @@ Workspace validation runs every project that declares the target:
 pnpm nx run-many -t lint,typecheck,build,test
 ```
 
-The API contributes `lint`, `build`, and `test`; it has no `typecheck` target.
-`infra` contributes `lint` and `test`, and its restore test uses a disposable
-PostgreSQL container.
+The API contributes `lint`, `build`, `test`, and an explicit
+`test-integration` target. `infra` contributes `lint` and a fast `test`; its
+stateful Docker/PostgreSQL suites run explicitly with
+`pnpm nx run infra:test-integration`.
 
 Playwright is separate from `test`. It starts Vite through
 `apps/web-e2e/playwright.config.ts`, and reuses an existing server when one is

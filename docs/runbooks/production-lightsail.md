@@ -555,7 +555,7 @@ servicio, revisa `journalctl` y corrige antes de dar por buenos los respaldos.
 la base `comledge` real:
 
 ```bash
-pnpm nx run infra:test
+pnpm nx run infra:test-integration
 ```
 
 También puedes validar un respaldo real **sin modificarlo** con el script, que

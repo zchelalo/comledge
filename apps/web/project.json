@@ -5,7 +5,7 @@
   "projectType": "application",
   "targets": {
     "serve": {"executor": "nx:run-commands", "options": {"cwd": "apps/web", "command": "pnpm dev --host 0.0.0.0"}},
-    "build": {"executor": "nx:run-commands", "inputs": ["default", "^production", {"env": "VITE_API_BASE_URL"}], "options": {"cwd": "apps/web", "command": "pnpm build"}, "outputs": ["{projectRoot}/dist"]},
+    "build": {"executor": "nx:run-commands", "inputs": ["production", "^production", {"env": "VITE_API_BASE_URL"}], "options": {"cwd": "apps/web", "command": "pnpm exec vite build"}, "outputs": ["{projectRoot}/dist"]},
     "test": {"executor": "nx:run-commands", "options": {"cwd": "apps/web", "command": "pnpm test"}},
     "lint": {"executor": "nx:run-commands", "options": {"cwd": "apps/web", "command": "pnpm lint"}},
     "typecheck": {"executor": "nx:run-commands", "options": {"cwd": "apps/web", "command": "tsc -b"}}

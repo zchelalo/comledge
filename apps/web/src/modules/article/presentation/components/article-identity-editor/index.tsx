@@ -2,7 +2,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { z } from 'zod'
 import { Button } from '@/components/atoms/button'
 import { InputText } from '@/components/atoms/input-text'
 import { Label } from '@/components/atoms/label'
@@ -10,27 +9,14 @@ import { Text } from '@/components/atoms/text'
 import { Dialog } from '@/components/molecules/dialog'
 import { Namespace } from '@/i18n/namespace'
 import { useRenameArticleMutation } from '@/modules/article/application/articles'
+import {
+  type ArticleIdentityInput,
+  articleIdentitySchema,
+} from '@/modules/article/domain/article-identity'
 import type { ArticleMutationResult } from '@/modules/article/domain/types'
 import { articleErrorMessageKey } from '@/modules/article/presentation/utils/article-errors'
 import { toast } from '@/shared/utils/toast'
 import styles from './article-identity-editor.module.css'
-
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-const identitySchema = z.object({
-  slug: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
-    .refine((value) => value.toLowerCase() !== 'new')
-    .refine((value) => !/[/?#]/.test(value))
-    .refine((value) => !uuidPattern.test(value)),
-  title: z.string().trim().min(1).max(200),
-})
-
-type IdentityInput = z.infer<typeof identitySchema>
 
 export function ArticleIdentityEditor({
   articleId,
@@ -58,9 +44,9 @@ export function ArticleIdentityEditor({
   const { t } = useTranslation(Namespace.Article)
   const mutation = useRenameArticleMutation(articleId)
   const [error, setError] = useState<string | null>(null)
-  const form = useForm<IdentityInput>({
+  const form = useForm<ArticleIdentityInput>({
     defaultValues: { slug: currentSlug, title: currentTitle },
-    resolver: zodResolver(identitySchema),
+    resolver: zodResolver(articleIdentitySchema),
   })
 
   useEffect(() => {
@@ -69,7 +55,7 @@ export function ArticleIdentityEditor({
     setError(null)
   }, [currentSlug, currentTitle, form, open])
 
-  const submit = async (values: IdentityInput) => {
+  const submit = async (values: ArticleIdentityInput) => {
     setError(null)
     try {
       const result = await mutation.mutateAsync({

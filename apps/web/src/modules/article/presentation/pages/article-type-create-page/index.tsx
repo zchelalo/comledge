@@ -12,10 +12,8 @@ import {
 } from '@/modules/article/application/catalogs'
 import type { ArticleTypeInput } from '@/modules/article/domain/types'
 import { ArticleTypeForm } from '@/modules/article/presentation/components/article-type-form'
-import {
-  CatalogACLEditor,
-  emptyCatalogACLDraft,
-} from '@/modules/article/presentation/components/catalog-acl-editor'
+import { CatalogACLEditor } from '@/modules/article/presentation/components/catalog-acl-editor'
+import { emptyCatalogACLDraft } from '@/modules/article/presentation/components/catalog-acl-editor/types'
 import { buildCatalogACLBatches } from '@/modules/article/presentation/utils/catalog-acl-save'
 import { catalogErrorMessageKey } from '@/modules/article/presentation/utils/catalog-errors'
 import { toast } from '@/shared/utils/toast'

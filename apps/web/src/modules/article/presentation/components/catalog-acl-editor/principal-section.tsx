@@ -7,8 +7,7 @@ import { InputText } from '@/components/atoms/input-text'
 import { Text } from '@/components/atoms/text'
 import { Title } from '@/components/atoms/title'
 import styles from '@/modules/article/presentation/components/catalog-acl-editor/catalog-acl-editor.module.css'
-
-export type PrincipalKind = 'users' | 'roles'
+import type { PrincipalKind } from '@/modules/article/presentation/components/catalog-acl-editor/types'
 
 export type Principal = {
   detail: string

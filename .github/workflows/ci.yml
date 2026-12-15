@@ -101,3 +101,5 @@ jobs:
             up
       - name: Run API integration tests
         run: pnpm nx run api:test-integration
+      - name: Run infra integration tests
+        run: pnpm nx run infra:test-integration
