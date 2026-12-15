@@ -226,6 +226,7 @@ Production validation and release steps are in
 - Migrations run inside the API container entrypoint, not through a task
   dependency of `api:serve`.
 - Adminer is a Compose service that `api:serve` does not start.
-- CI uses `affected`, while the deploy workflow validates all projects with
+- Jenkins validates all projects on pull requests and `main`; the remaining
+  production deploy workflow validates all projects again with
   `--skip-nx-cache`.
 - No target runs automatically on install or commit; Nx is invoked explicitly.

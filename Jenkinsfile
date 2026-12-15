@@ -1,7 +1,7 @@
-// Comledge CI for the local Jenkins pilot.
-// The GitHub Actions workflow stays in place until the equivalent check is
-// required by branch protection. This pipeline runs on the dedicated Linux
-// agent and performs the same validation as .github/workflows/ci.yml.
+// Comledge CI on the dedicated Jenkins Linux agent.
+// Validates pull requests and main. Branch protection requires
+// continuous-integration/jenkins/pr-head for pull requests; main publishes
+// continuous-integration/jenkins/branch.
 
 pipeline {
   agent { label 'linux-agent-v2' }
