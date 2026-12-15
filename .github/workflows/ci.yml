@@ -46,20 +46,12 @@ jobs:
           fi
           echo "sha=$base" >> "$GITHUB_OUTPUT"
       - run: pnpm install --frozen-lockfile
-      - name: Validate Terraform
-        run: |
-          terraform -chdir=infra/bootstrap init -backend=false
-          terraform -chdir=infra/bootstrap fmt -check -recursive
-          terraform -chdir=infra/bootstrap validate
-          terraform -chdir=infra/lightsail init -backend=false
-          terraform -chdir=infra/lightsail fmt -check -recursive
-          terraform -chdir=infra/lightsail validate
       - name: Validate affected projects
         if: steps.base.outputs.sha != ''
-        run: pnpm nx affected -t lint,typecheck,build,test --base=${{ steps.base.outputs.sha }} --head=${{ github.sha }}
+        run: pnpm nx affected -t lint,typecheck,build,test,terraform-validate --base=${{ steps.base.outputs.sha }} --head=${{ github.sha }}
       - name: Validate all projects
         if: steps.base.outputs.sha == ''
-        run: pnpm nx run-many -t lint,typecheck,build,test
+        run: pnpm nx run-many -t lint,typecheck,build,test,terraform-validate
   integration:
     runs-on: ubuntu-latest
     services:

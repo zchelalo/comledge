@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Comledge PostgreSQL restore (run as root on the Lightsail instance).
 #
+# Kept as a single executable because each release ships it and installs it as
+# the stable recovery helper; splitting it would require coordinating extra
+# files during recovery and rollback.
+#
 # Usage: restore-postgres.sh [--replace-production] <s3-uri|/path/to/comledge-*.dump>
 #
 # Without --replace-production the script only validates the dump, its manifest

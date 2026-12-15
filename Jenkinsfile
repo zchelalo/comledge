@@ -31,14 +31,7 @@ pipeline {
 
     stage('Validate infrastructure') {
       steps {
-        sh '''
-          terraform -chdir=infra/bootstrap init -backend=false
-          terraform -chdir=infra/bootstrap fmt -check -recursive
-          terraform -chdir=infra/bootstrap validate
-          terraform -chdir=infra/lightsail init -backend=false
-          terraform -chdir=infra/lightsail fmt -check -recursive
-          terraform -chdir=infra/lightsail validate
-        '''
+        sh 'pnpm nx run infra:terraform-validate'
       }
     }
 
