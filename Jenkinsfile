@@ -78,8 +78,11 @@ pipeline {
           ready=0
           for i in $(seq 1 45); do
             if docker exec "$PG_CONTAINER" pg_isready -U postgres -d comledge_test >/dev/null 2>&1; then
-              ready=1
-              break
+              sleep 2
+              if docker exec "$PG_CONTAINER" pg_isready -U postgres -d comledge_test >/dev/null 2>&1; then
+                ready=1
+                break
+              fi
             fi
             sleep 2
           done
