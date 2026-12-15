@@ -158,3 +158,21 @@ database, MinIO objects, and Go caches survive.
 
 Targets, task dependencies, caching, and affected selection are documented in
 [`docs/guidelines/nx-workspace.md`](../guidelines/nx-workspace.md).
+
+## Jenkins webhook smoke
+
+Before changing branch protection or retiring GitHub Actions, verify the
+Jenkins pull-request webhook with an intentional failure and a follow-up fix:
+
+1. Push a commit containing a recognizable temporary failure after PostgreSQL
+   is ready in the `API integration tests` stage.
+2. Confirm the GitHub webhook deliveries for the PR opening and update return
+   `200`, and that Jenkins publishes `continuous-integration/jenkins/pr-head`
+   as a failed commit status for that exact head SHA.
+3. Confirm the disposable PostgreSQL container for that build was removed.
+4. Push a second commit that removes only the temporary failure. Confirm a new
+   webhook delivery triggers a full Jenkins build that publishes the same check
+   context as successful for the new head SHA.
+5. Record the PR, SHA, Jenkins build, check status, and webhook delivery links
+   below before merging. Do not change required checks or disable GitHub Actions
+   as part of this smoke.
