@@ -51,6 +51,12 @@ pipeline {
       }
     }
 
+    stage('Infra integration tests') {
+      steps {
+        sh 'pnpm nx run infra:test-integration'
+      }
+    }
+
     stage('API integration tests') {
       steps {
         script {

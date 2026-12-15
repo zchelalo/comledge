@@ -17,8 +17,8 @@ through `pnpm` keeps the version pinned by the workspace.
 | Project tooling | Build, test, lint, serve, and validate each project. |
 | CI | Select affected projects or validate all of them before a release. |
 
-Nx does not replace any project tool. `web:build` ultimately runs the scripts in
-`apps/web/package.json`, and `api:build` runs `go build`.
+Nx does not replace any project tool. `web:build` runs the Vite production
+bundle, `web:typecheck` runs `tsc -b`, and `api:build` runs `go build`.
 
 ## Projects
 
@@ -55,7 +55,7 @@ directory and outputs.
 | `api` | `env`, `keys`, `migrate`, `migrate-down`, `seed`, `serve`, `down`, `logs`, `build`, `sqlc`, `test`, `test-integration`, `lint` |
 | `web` | `serve`, `build`, `test`, `lint`, `typecheck` |
 | `web-e2e` | `e2e` |
-| `infra` | `test`, `lint` |
+| `infra` | `test`, `test-integration`, `lint` |
 
 `api:build` produces both `comledge-api` and `comledge-bootstrap-admin`; deploys
 reuse that target instead of compiling the admin binary themselves. `api:lint`
@@ -63,14 +63,14 @@ runs `gofmt` and `go vet`. `api:test` runs the unit suite and skips
 integration tests through the `integration` build tag. `api:test-integration`
 requires `COMLEDGE_TEST_DATABASE_URL`, runs with `-count=1`, and is never
 cached: a missing database must fail instead of passing a skipped suite.
-`infra:test` and `web-e2e:e2e` are also uncached because they depend on Docker,
-PostgreSQL, or a live Vite server.
+`infra:test-integration` and `web-e2e:e2e` are uncached because they depend on
+Docker, PostgreSQL, or a live Vite server. `infra:test` stays fast and cacheable.
 
-The plugins also infer targets. For `web`, the JavaScript plugin exposes the
-`dev`, `preview`, and `format` package scripts as Nx targets, and the Vite plugin
-adds static-serving and build helper targets. Explicit targets win when names
-collide, which is why `web:build` runs `tsc -b && vite build` instead of plain
-`vite build`.
+The JavaScript plugin exposes the `dev`, `preview`, and `format` package scripts
+as Nx targets. The Vite and Playwright plugins are not enabled because their
+targets were fully overridden by explicit `project.json` targets. `web:build`
+runs the Vite production bundle and `web:typecheck` owns `tsc -b`, so test-only
+changes invalidate typechecking without invalidating the production bundle.
 
 `nx test api` and `nx run api:test` select the same target.
 
@@ -103,8 +103,8 @@ rule configured.
 
 `nx.json` enables the cache for `build`, `lint`, `typecheck`, and `test`. It
 disables it for `serve`, because a long-running server is not a reusable
-artifact. `infra:test`, `api:test-integration` and `web-e2e:e2e` also set
-`cache: false` because they depend on Docker, a database, or a live server.
+artifact. `infra:test-integration`, `api:test-integration` and `web-e2e:e2e` also
+set `cache: false` because they depend on Docker, a database, or a live server.
 Targets without a cache setting, such as `migrate`, `seed`, `keys`, `down`,
 `logs`, and `sqlc`, are not cached.
 
@@ -119,8 +119,8 @@ in `nx.json`:
   and the root `.env.example`.
 - `production`: `default` without `*.spec.*`, `*.test.*` and `*_test.go`.
 
-`production` excludes test files for both toolchains, so changing an API test
-invalidates `lint` and `test` but not `build`. Tests still hash their own
+`production` excludes test files for both toolchains, so changing an API or web
+test invalidates `lint` and `test` but not `build`. Tests still hash their own
 `default` inputs.
 
 Cached outputs include `api:build` (`apps/api/bin`), `api:sqlc`, and `web:build`
@@ -142,13 +142,9 @@ pnpm nx reset
 | Plugin | Effect |
 |---|---|
 | `@nx/js/typescript` | TypeScript project integration and package-script targets. `typecheck` inference is disabled because `web` declares its own. |
-| `@nx/vite/plugin` | Vite inference with the `build`, `test`, `serve`, and `typecheck` names used by this workspace. |
-| `@nx/playwright/plugin` | Playwright inference with the `e2e` target name and optional atomized CI targets. |
-
-The Playwright plugin also generates `e2e-ci` targets that split specs for CI.
-This workspace does not use them: the explicit `e2e` target runs Playwright
-directly, starts Vite through `playwright.config.ts`, and leaves the API to the
-caller.
+`web` and `web-e2e` use explicit `nx:run-commands` targets; no Vite or Playwright
+inference is enabled. `web-e2e:e2e` runs Playwright directly, starts Vite through
+`playwright.config.ts`, and leaves the API to the caller.
 
 ## Affected versus run-many
 

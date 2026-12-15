@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/react'
 import type { MarkdownParseResult } from '@/components/organisms/rich-text-editor'
 import { getAppLanguage } from '@/i18n'
+import { isValidArticleSlug } from '@/modules/article/domain/article-identity'
 import { formatFileSize } from '@/modules/article/presentation/utils/attachments'
 
 export const markdownImportMaxBytes = 2 * 1024 * 1024
@@ -26,9 +27,6 @@ export type PreparedMarkdownImport = {
   document: JSONContent
   documentWithoutTitle: JSONContent
 }
-
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export function hasMarkdownExtension(filename: string): boolean {
   return /\.(md|markdown)$/i.test(filename)
@@ -57,7 +55,7 @@ export function slugFromFilename(filename: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 100)
     .replace(/-+$/g, '')
-  if (!slug || slug === 'new' || uuidPattern.test(slug)) return ''
+  if (!isValidArticleSlug(slug)) return ''
   return slug
 }
 

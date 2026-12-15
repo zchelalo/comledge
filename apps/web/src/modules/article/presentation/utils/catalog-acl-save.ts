@@ -1,6 +1,6 @@
 import type { CatalogPermissionBatch } from '@/modules/article/application/catalogs'
 import type { PermissionEffect } from '@/modules/article/domain/types'
-import type { CatalogACLDraft } from '@/modules/article/presentation/components/catalog-acl-editor'
+import type { CatalogACLDraft } from '@/modules/article/presentation/components/catalog-acl-editor/types'
 
 // Creating a catalog and saving its access are separate operations. The draft is
 // flattened into stable batches so retrying over an already created catalog only

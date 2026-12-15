@@ -2,10 +2,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@/i18n'
-import {
-  CatalogACLEditor,
-  emptyCatalogACLDraft,
-} from '@/modules/article/presentation/components/catalog-acl-editor'
+import { CatalogACLEditor } from '@/modules/article/presentation/components/catalog-acl-editor'
+import { emptyCatalogACLDraft } from '@/modules/article/presentation/components/catalog-acl-editor/types'
 
 const state = vi.hoisted(() => ({
   acl: {

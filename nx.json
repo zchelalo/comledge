@@ -60,27 +60,6 @@
           "enabled": false
         }
       }
-    },
-    {
-      "plugin": "@nx/vite/plugin",
-      "include": [
-        "apps/web/**/*"
-      ],
-      "options": {
-        "buildTargetName": "build",
-        "testTargetName": "test",
-        "devTargetName": "serve",
-        "typecheckTargetName": "typecheck"
-      }
-    },
-    {
-      "plugin": "@nx/playwright/plugin",
-      "include": [
-        "apps/web-e2e/**/*"
-      ],
-      "options": {
-        "targetName": "e2e"
-      }
     }
   ],
   "analytics": false

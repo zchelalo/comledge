@@ -7,7 +7,7 @@ import { Title } from '@/components/atoms/title'
 import { Select } from '@/components/molecules/select'
 import type { PermissionEffect } from '@/modules/article/domain/types'
 import styles from '@/modules/article/presentation/components/catalog-acl-editor/catalog-acl-editor.module.css'
-import type { PrincipalKind } from '@/modules/article/presentation/components/catalog-acl-editor/principal-section'
+import type { PrincipalKind } from '@/modules/article/presentation/components/catalog-acl-editor/types'
 import { permissionLabel } from '@/shared/i18n/permission-label'
 
 type PermissionItem = { description: string; id: string; key: string }
