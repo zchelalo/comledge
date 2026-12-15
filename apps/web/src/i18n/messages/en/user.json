@@ -100,10 +100,7 @@
     "rolesPagination": "Roles pagination",
     "permissionsPagination": "Permissions pagination",
     "loading": "Loading access information…",
-    "loadFailed": "We could not load the access catalog.",
-    "unset": "Inherit",
-    "allow": "Allow",
-    "deny": "Deny"
+    "loadFailed": "We could not load the access catalog."
   },
   "security": {
     "title": "Security and status",
@@ -184,10 +181,7 @@
       "loading": "Loading permissions…",
       "loadFailed": "We could not load the permission catalog.",
       "empty": "No permissions match",
-      "pagination": "Permissions pagination",
-      "unset": "None",
-      "allow": "Allow",
-      "deny": "Deny"
+      "pagination": "Permissions pagination"
     },
     "security": {
       "title": "Danger zone",

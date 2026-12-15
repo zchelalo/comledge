@@ -103,6 +103,7 @@ export function SectionForm({
     <form
       id={formId}
       className={styles.root}
+      noValidate
       onSubmit={form.handleSubmit(onSubmit)}
     >
       <div className={styles.field}>

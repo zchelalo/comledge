@@ -184,10 +184,7 @@
       "loading": "Cargando permisos…",
       "loadFailed": "No se pudo cargar el catálogo de permisos.",
       "empty": "No hay permisos que coincidan",
-      "pagination": "Paginación de permisos",
-      "unset": "Ninguno",
-      "allow": "Permitir",
-      "deny": "Denegar"
+      "pagination": "Paginación de permisos"
     },
     "security": {
       "title": "Zona de peligro",

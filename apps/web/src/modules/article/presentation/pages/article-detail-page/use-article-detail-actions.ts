@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Namespace } from '@/i18n/namespace'
 import type { useArticleQuery } from '@/modules/article/application/articles'
@@ -12,14 +13,12 @@ import { toast } from '@/shared/utils/toast'
 // the other mutations only report their own result.
 export function useArticleDetailActions({
   articleSlug,
-  busy,
   draft,
   query,
   setBusy,
   setRenameOpen,
 }: {
   articleSlug: string
-  busy: boolean
   draft: ArticleDraft
   query: ReturnType<typeof useArticleQuery>
   setBusy: (value: boolean) => void
@@ -27,6 +26,7 @@ export function useArticleDetailActions({
 }) {
   const { t } = useTranslation(Namespace.Article)
   const navigate = useNavigate()
+  const inFlight = useRef(false)
   const leave = () =>
     void navigate({ to: '/articles', search: emptyArticleSearch() })
   const mutate = async (
@@ -34,7 +34,8 @@ export function useArticleDetailActions({
     message: string,
     shouldLeave = false,
   ) => {
-    if (busy) return
+    if (inFlight.current) return
+    inFlight.current = true
     setBusy(true)
     try {
       await operation()
@@ -44,11 +45,13 @@ export function useArticleDetailActions({
     } catch (error) {
       toast.error(t(articleErrorMessageKey(error)))
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }
   const submit = async (operation: () => Promise<void>, message: string) => {
-    if (busy) return
+    if (inFlight.current) return
+    inFlight.current = true
     setBusy(true)
     try {
       await operation()
@@ -56,6 +59,7 @@ export function useArticleDetailActions({
     } catch (error) {
       toast.error(t(articleErrorMessageKey(error)))
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }

@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { articleACLUsersQueryKey } from '@/modules/article/application/catalogs'
 import { userApi } from '@/modules/user/adapters/http'
 import { capabilitiesQueryKey } from '@/modules/user/application/capabilities'
 import {
@@ -24,8 +25,6 @@ export type UserListOptions = {
 }
 
 export const usersQueryKey = [...userQueryKey, 'list'] as const
-export const rolesAdminQueryKey = [...userQueryKey, 'roles-admin'] as const
-
 export function usersQueryOptions(options: UserListOptions) {
   return queryOptions({
     queryFn: ({ signal }) => userApi.list(options, signal),
@@ -59,7 +58,7 @@ function useInvalidateUsers() {
       queryClient.invalidateQueries({ queryKey: currentUserQueryKey }),
       queryClient.invalidateQueries({ queryKey: capabilitiesQueryKey }),
       // Contextual ACL principal pickers include user labels and active state.
-      queryClient.invalidateQueries({ queryKey: ['article', 'acl-users'] }),
+      queryClient.invalidateQueries({ queryKey: articleACLUsersQueryKey }),
     ])
     if (id) {
       await queryClient.invalidateQueries({

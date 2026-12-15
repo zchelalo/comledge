@@ -92,7 +92,7 @@ const ArticleResourcesPanel = forwardRef<
     confirmFileDelete,
     deletingFile,
     download,
-    downloadingId,
+    downloadingIds,
     failure,
     failureMessage,
     fileToDelete,
@@ -145,7 +145,7 @@ const ArticleResourcesPanel = forwardRef<
         <AttachmentsPanel
           attachments={attachments}
           canEdit={canEdit}
-          downloadingId={downloadingId}
+          downloadingIds={downloadingIds}
           failure={failure}
           failureMessage={failureMessage}
           fileAddRef={fileAddRef}

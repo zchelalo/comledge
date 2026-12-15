@@ -143,6 +143,12 @@ export function UserEditPage() {
       <button
         type='button'
         className={styles.back}
+        disabled={
+          update.isPending ||
+          deactivate.isPending ||
+          restore.isPending ||
+          rotate.isPending
+        }
         onClick={() =>
           void navigate({
             search: {

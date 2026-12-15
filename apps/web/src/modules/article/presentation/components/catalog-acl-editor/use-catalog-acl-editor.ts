@@ -49,6 +49,10 @@ export function useCatalogACLEditor({
   }>()
 
   useEffect(() => {
+    setSelected(undefined)
+  }, [])
+
+  useEffect(() => {
     const timer = window.setTimeout(() => {
       const next = userInput.trim()
       if (next !== userSearch) setUserCursor(undefined)

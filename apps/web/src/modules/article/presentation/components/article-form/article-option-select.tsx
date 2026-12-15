@@ -7,6 +7,7 @@ import type { SelectOptionsController } from '@/shared/ui/use-select-options'
 export function ArticleOptionSelect({
   describedBy,
   disabled = false,
+  error = false,
   id,
   label,
   onChange,
@@ -18,6 +19,7 @@ export function ArticleOptionSelect({
 }: {
   describedBy?: string
   disabled?: boolean
+  error?: boolean
   id: string
   label: string
   onChange: (value: string) => void
@@ -33,6 +35,7 @@ export function ArticleOptionSelect({
       id={id}
       aria-describedby={describedBy}
       disabled={disabled}
+      error={error}
       aria-label={label}
       placeholder={placeholder}
       value={value}

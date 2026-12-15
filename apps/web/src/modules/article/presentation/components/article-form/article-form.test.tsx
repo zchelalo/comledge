@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import type { SelectOption } from '@/components/molecules/select/types'
-import type { MarkdownParseResult } from '@/components/organisms/rich-text-editor'
+import type { MarkdownParseResult } from '@/components/organisms/rich-text-editor/editor-document'
 import { ArticleForm } from '@/modules/article/presentation/components/article-form'
 import {
   type ArticleSubmissionSnapshot,

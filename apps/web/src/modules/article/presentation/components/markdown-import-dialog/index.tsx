@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/atoms/button'
 import { Text } from '@/components/atoms/text'
 import { Dialog } from '@/components/molecules/dialog'
-import type { MarkdownParseResult } from '@/components/organisms/rich-text-editor'
+import type { MarkdownParseResult } from '@/components/organisms/rich-text-editor/editor-document'
 import { Namespace } from '@/i18n/namespace'
 import {
   MarkdownImportError,
@@ -105,7 +105,6 @@ export function MarkdownImportDialog({
   return (
     <Dialog
       open={open}
-      dismissible={!importing}
       onClose={close}
       title={t('articles.import.title')}
       description={t('articles.import.scope')}

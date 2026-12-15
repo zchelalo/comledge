@@ -40,7 +40,7 @@ export function ArticleDetailHeader({
       title={title || detail.version.title}
       description={t('articles.detail.description', {
         type: detail.articleType.name,
-        level: detail.articleLevel.name || '—',
+        level: detail.articleLevel.name || t('articles.list.noLevel'),
         status: t(`articles.status.${detail.version.status}`),
       })}
       actions={

@@ -90,7 +90,12 @@ export function ArticleLevelEditPage() {
     )
   return (
     <main className={styles.root}>
-      <button type='button' className={styles.back} onClick={back}>
+      <button
+        type='button'
+        className={styles.back}
+        disabled={update.isPending || remove.isPending}
+        onClick={back}
+      >
         <ArrowLeft /> {t('articleLevels.actions.back')}
       </button>
       <PageHeader
@@ -158,6 +163,7 @@ export function ArticleLevelEditPage() {
         <div className={styles.confirmName}>
           <Text>{t('articleLevels.confirm.delete.namePrompt')}</Text>
           <InputText
+            disabled={remove.isPending}
             value={confirmationName}
             onChange={(event) => setConfirmationName(event.target.value)}
             placeholder={query.data.name}

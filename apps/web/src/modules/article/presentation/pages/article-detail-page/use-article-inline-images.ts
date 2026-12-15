@@ -1,10 +1,10 @@
 import type { JSONContent } from '@tiptap/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  getArticleFile,
   resolveArticleFileUrl,
   uploadArticleImage,
 } from '@/modules/article/application/files'
+import { recoverMissingInlineImages } from '@/modules/article/application/inline-images'
 import { ArticleLocalError } from '@/modules/article/domain/errors'
 import {
   collectArticleFileIds,
@@ -12,7 +12,6 @@ import {
   replaceArticleTempImages,
   replaceKnownArticleTempImages,
 } from '@/modules/article/presentation/components/article-form/document'
-import { ApiError } from '@/shared/http/api-error'
 
 export type ArticleInlineImages = ReturnType<typeof useArticleInlineImages>
 
@@ -114,32 +113,22 @@ export function useArticleInlineImages({ articleId }: { articleId: string }) {
   // is still present and the endpoint confirms it is gone.
   const recoverExpiredInlineImages = useCallback(
     async (source: { json: JSONContent; text: string }) => {
-      const present = collectArticleTempIds(source.json)
-      let recovered = false
-      for (const tempId of present) {
-        const fileId = uploadedRef.current[tempId]
-        if (!fileId) continue
-        let missing = false
-        try {
-          await getArticleFile(articleId, fileId)
-        } catch (error) {
-          if (
-            error instanceof ApiError &&
-            error.code === 'article_file_not_found'
-          ) {
-            missing = true
-          } else {
-            return false
-          }
-        }
-        if (!missing) continue
-        const local = pendingImagesRef.current.get(tempId)
-        if (!local) return false
-        const uploaded = await uploadArticleImage(articleId, local.file)
-        uploadedRef.current[tempId] = uploaded.fileId
-        recovered = true
-      }
-      return recovered
+      const candidates = Array.from(collectArticleTempIds(source.json)).flatMap(
+        (tempId) => {
+          const fileId = uploadedRef.current[tempId]
+          if (!fileId) return []
+          return [
+            {
+              file: () => pendingImagesRef.current.get(tempId)?.file,
+              fileId,
+              onReplaced: (nextId: string) => {
+                uploadedRef.current[tempId] = nextId
+              },
+            },
+          ]
+        },
+      )
+      return recoverMissingInlineImages({ articleId, candidates })
     },
     [articleId],
   )
